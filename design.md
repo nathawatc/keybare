@@ -15,8 +15,8 @@ The proposed implementation is deliberately small:
 - One immutable, compile-time keyboard data set; no XML keyboard parser or generic layout engine.
 - One main-thread editor session around the current `InputConnection`; no background text worker.
 - One native, programmatically built settings `Activity`; no AndroidX preference framework.
-- Device-protected `SharedPreferences` for nine appearance/layout/gesture settings and the active language enum (`EN_US` / `TH_TH`); no database and no user-text storage. Always follows system theme (`Configuration.UI_MODE_NIGHT_MASK`).
-- Android framework `InputConnection`, `EditorInfo`, ICU `BreakIterator` for cursor/delete swipes, Canvas text shaping + platform `VectorDrawable` functional icons, and accessibility APIs.
+- Device-protected `SharedPreferences` for nine appearance/layout/gesture settings and the active language enum (`EN_US` / `TH_TH`); no database and no user-text storage. Always follows system DayNight theme (`Configuration.UI_MODE_NIGHT_MASK`) mapped directly to native `android.R.color.system_*` dynamic colors without hardcoded palettes.
+- Android framework `InputConnection`, `EditorInfo`, ICU `BreakIterator` for cursor/delete swipes, single-Canvas text shaping + transient key-press previews + platform `VectorDrawable` functional icons, and accessibility APIs.
 - No dictionaries, composing language model, suggestions, autocorrection, spell checking, gesture typing, emoji/GIF UI, clipboard history, networking, telemetry, analytics, NDK, JNI, or background service.
 - No haptic feedback and no `VIBRATE` permission.
 - Release R8/resource shrinking enabled; regression tests remain in test source sets and are not packaged in the release APK.
@@ -35,6 +35,7 @@ The requested projects were cloned and inspected before this design was written.
 | --- | --- | --- | --- |
 | AOSP LatinIME | `127336e9f29d69607eab55982324b210279ae8c5` (`2025-02-26`) | [android.googlesource.com/platform/packages/inputmethods/LatinIME](https://android.googlesource.com/platform/packages/inputmethods/LatinIME/) | Correct, production-oriented baseline with a very broad feature and compatibility surface. |
 | Simple Keyboard | `d07976a6768db390a8fc2b834349ae7cf1009860` (`2026-12-06`) | [github.com/rkkr/simple-keyboard](https://github.com/rkkr/simple-keyboard) | Useful reduced fork and source of practical fixes, but still much larger and more abstract than this project needs. |
+| LeanType | `ab77c24312b45bc7364d73d70e8c22d1b4ac6429` (`2026-12-07`) | [github.com/LeanBitLab/LeanType](https://github.com/LeanBitLab/LeanType) | Reference for Rounded visual style (`10dp`/`25dp` radii patterns, accent Enter & active Shift, dynamic `android.R.color.system_*` tokens, rounded secondary panels, and key-press previews). |
 
 The audit examined the service manifests, lifecycle code, `RichInputConnection`, input logic, keyboard data/model classes, Canvas renderer, pointer handling, timers, settings, build configuration, and English/Thai resources.
 
@@ -262,9 +263,9 @@ Resource cost: a handful of primitives and one enum-like byte. No observer list 
 
 #### `KeyboardView`
 
-A final custom `View` that owns `Paint` objects, the current `LayoutGeometry`, pressed/selected key state, accessibility provider, and the long-press/repeat callbacks.
+A final custom `View` that owns `Paint` objects, cached `KeyboardPalette` + `BlendModeColorFilter`s resolved from `KeyboardTheme`, the current `LayoutGeometry`, pressed/selected key state, transient key-press preview state, accessibility provider, and the long-press/repeat/preview-dismiss callbacks.
 
-Resource cost: one view and a few reusable `Paint`, `Rect`, and primitive-array objects. No child key views, bitmap cache, animation objects, or popup window.
+Resource cost: one view and a few reusable `Paint`, `Rect`, `BlendModeColorFilter`, and primitive-array objects. No child key views, bitmap cache, animation objects, or popup window.
 
 #### `ConfigStore`
 
@@ -535,15 +536,15 @@ A native-view fallback should be reconsidered only if accessibility testing show
 
 1. Draw the keyboard background color.
 2. Iterate the current layout's flat key arrays.
-3. Draw each visual key rectangle with a simple `Paint` shape.
-4. Draw the label with `Canvas.drawText` (horizontally centering spaced combining marks on ink bounds) or a cached pure-white 24dp `VectorDrawable` tinted via `BlendModeColorFilter` (`SRC_IN`) for functional keys (alphabet Shift off/active/locked, Delete, Language globe, and Enter variants `return`, `search`, `done`, `go`, `send`, `next`, `previous`; Symbols-page Shift retains text). Android performs shaping and bidi handling for text labels.
+3. Draw each visual key rectangle with a simple `Paint` round-rect shape (`6dp` normal & space keys; `25dp` functional & action keys). Enter/action keys use the dynamic accent fill and content color; active Shift keeps functional-key background while tinting its icon in the accent color.
+4. Draw the label with `Canvas.drawText` (horizontally centering spaced combining marks on ink bounds) or a cached pure-white 24dp `VectorDrawable` tinted via cached `BlendModeColorFilter` (`SRC_IN`) for functional keys (alphabet Shift off/active/locked, Delete, Language globe, and Enter variants `return`, `search`, `done`, `go`, `send`, `next`, `previous`; Symbols-page Shift retains text). Android performs shaping and bidi handling for text labels.
 5. Draw secondary hint text only when the layout definition supplies one.
 6. Draw pressed state for active keys.
-7. Draw the secondary panel when active.
+7. Draw the redesigned rounded secondary panel (`14dp` surface container with `1dp` outline border and concentric `10dp` accent selection highlight) when active, or the transient key-press preview (`10dp` rounded stem-and-bubble overlay) when a preview-eligible key is active and no secondary panel is open.
 
 No bitmap keyboard cache is used initially. The keyboard is small, hardware-accelerated, and mostly static; a bitmap cache would increase memory and complicate invalidation. It may be measured later, but it is not allowed as a speculative optimization.
 
-The view triggers `View.invalidate()` on pressed-key or panel changes rather than deprecated dirty-rect `invalidate(Rect)` (deprecated in API 28; HWUI batches display-list redraws). Layout/config/theme changes also rebuild geometry and typography first.
+The view triggers `View.invalidate()` on pressed-key, preview, or panel changes rather than deprecated dirty-rect `invalidate(Rect)` (deprecated in API 28; HWUI batches display-list redraws). Layout, config, or theme configuration changes refresh geometry, typography, and `KeyboardTheme` dynamic colors outside `onDraw()`.
 
 ### 7.3 Touch state machine
 
@@ -560,12 +561,13 @@ Rules:
 
 - `ACTION_DOWN` selects the key from hit geometry and schedules one long-press or repeat callback if applicable.
 - Pointer movement within hysteresis keeps the original key; horizontal movement on enabled Space or leftward movement on enabled Delete transitions into `SPACE_CURSOR_DRAG` or `DELETE_SWIPE` (cancelling Delete repeat); movement outside hysteresis on other keys before long press may select a neighbor.
-- Long press cancels normal commit and draws the secondary panel above the anchor key (using the transparent top headroom strip when opened on row 0). The first secondary item (`index 0`) is positioned directly above the anchor key and pre-selected, with remaining items fanned outward, so immediate release commits item `0`.
+- `ACTION_DOWN` on a preview-eligible primary key shows the transient key-press preview above the anchor key within view/inset bounds (functional keys and spacebar have `FLAG_NO_PREVIEW`). Moving outside hysteresis onto another preview-eligible key transfers the preview; entering `CANCELLED` or opening the secondary panel clears it immediately.
+- Long press cancels normal commit, dismisses any transient key-press preview immediately, and draws the rounded secondary panel above the anchor key (using the transparent top headroom strip when opened on row 0). The first secondary item (`index 0`) is positioned directly above the anchor key and pre-selected, with remaining items fanned outward, so immediate release commits item `0`.
 - `ACTION_MOVE` in the secondary panel changes only the highlighted secondary index.
-- `ACTION_UP` / `ACTION_POINTER_UP` for the active pointer commits once for an eligible primary tap or selected secondary key, commits a Delete-swipe selection deletion (`commit = true`), and returns the active state to `IDLE` immediately so fast overlapping lifts do not block subsequent taps. If a repeat tick already dispatched a delete or a Delete swipe deleted/started, release never dispatches another tap delete. If a space drag crossed its threshold or the gesture was cancelled, release commits nothing. Always clear timers cleanly.
-- `ACTION_CANCEL`, window close, or language change dispatches no further editor operation (cancelling any active Delete swipe with `commit = false` to restore the cursor) and clears all state. Already dispatched repeat deletions cannot be rolled back.
+- `ACTION_UP` / `ACTION_POINTER_UP` for the active pointer commits once for an eligible primary tap or selected secondary key, commits a Delete-swipe selection deletion (`commit = true`), and returns the active state to `IDLE` immediately so fast overlapping lifts do not block subsequent taps. If a preview-eligible tap completed on the same layout epoch/generation without opening a panel, the preview remains briefly visible (`60ms`) and dismisses via `mainHandler`. If a repeat tick already dispatched a delete or a Delete swipe deleted/started, release never dispatches another tap delete. If a space drag crossed its threshold or the gesture was cancelled, release commits nothing. Always clear timers cleanly.
+- `ACTION_CANCEL`, window close, layout/generation change, or language change dispatches no further editor operation (cancelling any active Delete swipe with `commit = false` to restore the cursor), dismisses any active preview/panel immediately, and clears all state. Already dispatched repeat deletions cannot be rolled back.
 - Backspace repeat uses one main-thread callback with a generation, layout epoch and pointer check. A short release before the first tick deletes once; the first tick and later ticks each delete once while held. A rejected operation stops the timer. No `Timer`, executor, or thread is created.
-- Two-finger rollover typing (`ACTION_POINTER_DOWN`): if a primary key is currently `PRESSED` and the new pointer hits a key, `prepareForRollover` commits the first key cleanly in press order (respecting `alreadyRepeated` on Delete) and begins tracking the new pointer on the updated layout/epoch; otherwise, if a long-press secondary panel, spacebar cursor drag, or delete swipe is active, the additional pointer cancels it without committing (`CANCELLED`, restoring any delete-swipe cursor).
+- Two-finger rollover typing (`ACTION_POINTER_DOWN`): if a primary key is currently `PRESSED` and the new pointer hits a key, `prepareForRollover` commits the first key cleanly in press order (respecting `alreadyRepeated` on Delete) and begins tracking the new pointer on the updated layout/epoch (transferring the key preview if the new key is preview-eligible or clearing it if `FLAG_NO_PREVIEW`); otherwise, if a long-press secondary panel, spacebar cursor drag, or delete swipe is active, the additional pointer cancels it without committing (`CANCELLED`, restoring any delete-swipe cursor).
 
 ### 7.4 Accessibility
 
@@ -584,7 +586,7 @@ The keyboard has no haptic feedback, including under accessibility mode.
 
 ### 7.5 Insets and window geometry
 
-`KeyboardView` reserves a transparent popup headroom strip above row 0 when screen height permits, keeping the headroom outside the opaque keyboard background except when a secondary panel opens into it. `onComputeInsets` places `contentTopInsets` and `visibleTopInsets` at the interactive keyboard top (below the transparent headroom) so opening a popup above row 0 never shifts or resizes host content, and sets `touchableRegion` to the interactive keyboard unioned with any currently open secondary panel. Exclude non-interactive padding and system navigation areas from the touchable region. Recompute after measure/layout or inset changes. The keyboard view requests/applies window insets and uses the actual available size; it does not add navigation-bar/device-model offsets.
+`KeyboardView` reserves a transparent popup headroom strip above row 0 when screen height permits, keeping the headroom outside the opaque keyboard background except when a secondary panel or key-press preview opens into it. `onComputeInsets` places `contentTopInsets` and `visibleTopInsets` at the interactive keyboard top (below the transparent headroom) so opening a secondary panel or key-press preview above row 0 never shifts or resizes host content, and sets `touchableRegion` to the interactive keyboard unioned with any currently open interactive secondary panel (excluding non-interactive transient key-press previews). Exclude non-interactive padding and system navigation areas from the touchable region. Recompute after measure/layout or inset changes. The keyboard view requests/applies window insets and uses the actual available size; it does not add navigation-bar/device-model offsets.
 
 ---
 
@@ -616,7 +618,8 @@ The settings activity writes preferences using `apply()` to the device-protected
 
 ### 8.3 Theme and typography
 
-- Color palette always follows the system DayNight theme (`Configuration.UI_MODE_NIGHT_MASK` in the keyboard, `Theme_DeviceDefault_DayNight` in Settings); no user theme preference exists.
+- Color palette always follows the system DayNight theme (`Configuration.UI_MODE_NIGHT_MASK` in the keyboard, `Theme_DeviceDefault_DayNight` in Settings) via `KeyboardTheme`'s lightweight mapping to native `android.R.color.system_*` dynamic color resources (`system_surface*`, `system_primary*`, `system_secondary_container*`, `system_on_*`, `system_outline_variant*`, `system_accent*`), resolved outside `onDraw()` on creation, bind, and configuration changes with zero hardcoded palettes or external dependencies.
+- Key corner radii use `6dp` for normal keys and `25dp` for functional/action keys (LeanType Rounded style reference), with dynamic accent fill (`system_primary_*`) on Enter/action keys and accent tint on active Shift icons over functional-key fill.
 - The same typeface and baseline policy are used in all layouts, but text size is constrained by both key width and row height.
 - `fontScalePercent` is independent of keyboard height and is applied before the bounded width/height fit in §4.5.
 - Supported layouts must pass final glyph and font-metric bounds checks. A compact functional label, tinted vector icon, or omission of an optional hint is allowed; clipping primary text is not a passing result.
@@ -847,10 +850,10 @@ There are no pre-approved micro-optimizations. The benchmark report must record 
 
 No speculative optimization was added; current build and footprint measurements (`Medium_Phone_API_37.0`, API 37, 1080×2400, 420 dpi, Gradle `9.9.3`, AGP `9.5.3`, KGP `2.5.0`):
 
-- **Release APK size:** `99,724` bytes unsigned; `classes.dex` = `84,492` bytes; `resources.arsc` = `4,412` bytes; `AndroidManifest.xml` = `3,036` bytes; `18` compiled binary XML resources = `17,936` bytes uncompressed; zero permissions (`aapt2 dump permissions`); zero test classes or `closeConnection` calls in release DEX.
+- **Release APK size:** `109,220` bytes unsigned; `classes.dex` = `93,988` bytes; `resources.arsc` = `4,412` bytes; `AndroidManifest.xml` = `3,036` bytes; `18` compiled binary XML resources = `17,936` bytes uncompressed; zero permissions (`aapt2 dump permissions`); zero test classes or `closeConnection` calls in release DEX.
 - **Process PSS & latency (recorded on initial pre-icon/swipe V1 release APK, `JBR 25.0.4.1`):** `19,691` KB total PSS (`Native Heap` `9,744` KB, `Dalvik Heap` `1,586` KB); touch-up to `commitText` (`1,000` events) `p50 = 7 µs`, `p95 = 17 µs`, `p99 = 39 µs`; real `EditText` backspace (`200` calls) `p50 = 126 µs`, `p95 = 306 µs`; Canvas `KeyboardView.draw` (`100` draws) `p50 = 661 µs`, `p95 = 1,252 µs`.
 - **IPC counts:** cold start `0` reads, commit `1` IPC, direct backspace `2` IPCs, password backspace `1` key-event pair (`0` reads), space cursor step `2` IPCs (`1` key-event pair / `0` reads on password/legacy editors), delete swipe step `2` IPCs (`1` key-event pair / `0` reads on password/legacy editors).
-- **Code footprint:** `5,288` production Kotlin lines across `15` files (`app/src/main/java/io/github/nathawatc/keybare/*.kt`).
+- **Code footprint:** `5,540` production Kotlin lines across `15` files (`app/src/main/java/io/github/nathawatc/keybare/*.kt`).
 
 ---
 
@@ -896,7 +899,7 @@ The architecture is settled for V1. Begin the build skeleton now; do not require
 
 - Selection-dependent backspace now uses an operation-local editor snapshot rather than callback-only offsets. Unknown/sensitive selection delegates one logical delete; a rejected mutation is not retried. Direct Thai deletion remains code-point based. The public API does not provide atomic selection-check-and-mutate semantics.
 - Space dragging compares each fresh snapshot with the prior accepted target, tolerating delayed callbacks without retaining editor text. Unknown offsets, external changes, insufficient boundary context and rejection stop movement.
-- Typography now centers primary glyphs symmetrically regardless of hints, places optional hints neatly in the top-right corner (`hintLabel == secondaryLabel(0)` when `secondaryCount > 0`), centers spaced Thai combining marks (`" " + mark`) on ink bounds without a dotted circle, fits with advance/ink/font-metric bounds, renders functional keys with tinted `VectorDrawable` icons, and anchors popup item `0` directly above the key inside transparent headroom above row 0. Font scale remains 50–100%.
+- Typography now centers primary glyphs symmetrically regardless of hints, places optional hints neatly in the top-right corner (`hintLabel == secondaryLabel(0)` when `secondaryCount > 0`), centers spaced Thai combining marks (`" " + mark`) on ink bounds without a dotted circle, fits with advance/ink/font-metric bounds, renders functional keys with tinted `VectorDrawable` icons, adopts LeanType Rounded key/panel styling (`6dp` normal / `25dp` functional & action radii, native `android.R.color.system_*` dynamic colors, accent Enter background, accent active-Shift icon, `14dp`/`10dp` rounded secondary panel with accent selection pill), adds single-Canvas transient key-press previews (`10dp` rounded bubble), and anchors popup item `0` directly above the key inside transparent headroom above row 0. Font scale remains 50–100%.
 - Each primary with secondary outputs exposes `ACTION_LONG_CLICK`; virtual descendants remain individually accessible and use the same generation/epoch guard.
 - The Thai layout is explicitly conventional mobile Kedmanee, not a falsely labeled TIS-2538 physical chart; English QWERTY derives from conventional QWERTY plus Simple Keyboard long-press special characters. The NECTEC standard reproduction and CLDR/mobile/Simple Keyboard sources are recorded with the concrete differences.
 - The latest stable toolchain candidate is explicit. Its unsupported-by-the-fully-tested-matrix combination is disclosed and must pass the build gate, rather than reverting to AGP defaults without justification.
@@ -904,12 +907,12 @@ The architecture is settled for V1. Begin the build skeleton now; do not require
 
 ## 16. Implementation acceptance and remaining verification
 
-Proceed with the incremental milestones. The design decisions are made: one Canvas with platform accessibility (using pure-white tinted `VectorDrawable` icons for functional keys), conventional EN/TH mobile layouts (with optional separate number row and QWERTY special characters), two-finger rollover typing, space/delete swipes, code-point direct deletion with an editor-owned unknown-selection fallback, nine validated settings, system-only DayNight theme, and Direct Boot. No further architecture approval round is required unless implementation evidence shows a genuine blocker.
+Proceed with the incremental milestones. The design decisions are made: one Canvas with platform accessibility (using pure-white tinted `VectorDrawable` icons for functional keys, LeanType Rounded `6dp`/`25dp` corner radii, native `android.R.color.system_*` dynamic palettes, rounded secondary panels, and transient key-press previews), conventional EN/TH mobile layouts (with optional separate number row and QWERTY special characters), two-finger rollover typing, space/delete swipes, code-point direct deletion with an editor-owned unknown-selection fallback, nine validated settings, system-only DayNight theme, and Direct Boot. No further architecture approval round is required unless implementation evidence shows a genuine blocker.
 
 Completed verification on this host:
 
 - Toolchain gate (§10) passed: Gradle `9.9.3`, AGP `9.5.3`, KGP/stdlib `2.5.0`, JBR OpenJDK `25.0.4.1` GA, SDK `android-37.0` rev 2, R8 `9.5.29`, zero permissions, and clean release DEX audit.
-- 57 pure JVM unit tests across 10 test suites and 10 instrumented tests across 4 suites on `Medium_Phone_API_37.0` (including real font/metric bounds across all 24 layouts with spaced Thai combining marks and hold hints, popup headroom & anchor-aligned first secondary selection, two-finger rollover typing, 5/6-row number row, QWERTY special characters, Space/Delete swipes on `EditText` and DPAD/delete fallback on password `EditText`, language-toggle touch events, accessibility virtual nodes, failing editor behavior, Direct Boot 9-setting storage, zero leaked user text in logcat, and `KeybareBench` latency/IPC checks) passed with 0 failures and 0 skipped tests.
+- 59 pure JVM unit tests across 11 test suites (`KeyboardThemeTest` added) and 12 instrumented tests across 4 suites on `Medium_Phone_API_37.0` (including Light/Dark dynamic color & corner-radius/accent-Shift/accent-Enter/panel pixel checks, visual PNG verification across Light & Dark renders, transient key-press preview & rollover/cancel lifecycle checks, real font/metric bounds across all 24 layouts with spaced Thai combining marks and hold hints, popup headroom & anchor-aligned first secondary selection, two-finger rollover typing, 5/6-row number row, QWERTY special characters, Space/Delete swipes on `EditText` and DPAD/delete fallback on password `EditText`, language-toggle touch events, accessibility virtual nodes, failing editor behavior, Direct Boot 9-setting storage, zero leaked user text in logcat, and `KeybareBench` latency/IPC checks) passed with 0 failures and 0 skipped tests.
 
 Remaining open verification tasks (host environment gaps):
 
