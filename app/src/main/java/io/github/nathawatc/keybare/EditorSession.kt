@@ -87,9 +87,7 @@ class PlatformEditorConnection(
             0,
             KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE,
         )
-        if (!ic.sendKeyEvent(down)) {
-            return false
-        }
+        val downOk = ic.sendKeyEvent(down)
         val up = KeyEvent(
             eventTime,
             eventTime,
@@ -101,7 +99,8 @@ class PlatformEditorConnection(
             0,
             KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE,
         )
-        return ic.sendKeyEvent(up)
+        val upOk = ic.sendKeyEvent(up)
+        return downOk && upOk
     }
 }
 

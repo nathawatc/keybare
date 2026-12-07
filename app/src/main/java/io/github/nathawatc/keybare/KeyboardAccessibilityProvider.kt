@@ -184,6 +184,7 @@ class KeyboardAccessibilityProvider(
         node.isClickable = true
         node.isFocusable = true
         node.isVisibleToUser = view.isShown
+        node.isAccessibilityFocused = (accessibilityFocusedId == virtualViewId)
 
         geom.copyVisualRect(keyIndex, localRect)
         applyBounds(node, localRect)
@@ -243,6 +244,7 @@ class KeyboardAccessibilityProvider(
         node.isFocusable = true
         node.isVisibleToUser = view.isShown
         node.isSelected = (view.openPanelSelectedIndex == secIndex)
+        node.isAccessibilityFocused = (accessibilityFocusedId == virtualViewId)
         applyBounds(node, localRect)
 
         node.contentDescription = describeTextOutput(spec.secondaryOutput(parentKey, secIndex))
