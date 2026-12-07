@@ -1,0 +1,722 @@
+package io.github.nathawatc.keybare
+
+import io.github.nathawatc.keybare.LayoutSpec.Companion.FLAG_FUNCTIONAL
+import io.github.nathawatc.keybare.LayoutSpec.Companion.FLAG_HAS_SECONDARIES
+import io.github.nathawatc.keybare.LayoutSpec.Companion.FLAG_NONE
+import io.github.nathawatc.keybare.LayoutSpec.Companion.FLAG_NO_PREVIEW
+import io.github.nathawatc.keybare.LayoutSpec.Companion.FLAG_REPEATABLE
+import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_DELETE
+import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_ENTER
+import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_LANGUAGE
+import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_NUMERIC_TOGGLE
+import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_SHIFT
+import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_SPACE
+import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_SYMBOLS
+import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_TEXT
+
+/** Compile-time immutable layout catalog for English QWERTY, Thai Kedmanee, symbols, and numeric variants. */
+object Layouts {
+    private const val DOTTED_CIRCLE = "\u25CC"
+
+    val EN_BASE: LayoutSpec = buildEnglishLayout(id = "EN_BASE", shifted = false)
+    val EN_SHIFT: LayoutSpec = buildEnglishLayout(id = "EN_SHIFT", shifted = true)
+
+    val TH_BASE: LayoutSpec = buildThaiBaseLayout()
+    val TH_SHIFT: LayoutSpec = buildThaiShiftLayout()
+
+    val SYM_BASE: LayoutSpec = buildSymbolsBaseLayout()
+    val SYM_SHIFT: LayoutSpec = buildSymbolsShiftLayout(forceAscii = false)
+    val SYM_SHIFT_ASCII: LayoutSpec = buildSymbolsShiftLayout(forceAscii = true)
+
+    val NUM_PLAIN: LayoutSpec = buildNumericPlain()
+    val NUM_DECIMAL: LayoutSpec = buildNumericDecimal()
+    val NUM_SIGNED: LayoutSpec = buildNumericSigned()
+    val NUM_DECIMAL_SIGNED: LayoutSpec = buildNumericDecimalSigned()
+    val NUM_PHONE: LayoutSpec = buildNumericPhone()
+    val NUM_PHONE_SYMBOLS: LayoutSpec = buildNumericPhoneSymbols()
+    val NUM_DATE: LayoutSpec = buildNumericDate()
+    val NUM_TIME: LayoutSpec = buildNumericTime()
+    val NUM_DATETIME: LayoutSpec = buildNumericDatetime()
+
+    /** Resolves the immutable layout corresponding to [state]. */
+    fun resolve(state: KeyboardState): LayoutSpec = when (state.page) {
+        KeyboardPage.ALPHABET -> {
+            val isShifted = state.shiftState != ShiftState.OFF
+            when (state.effectiveAlphabetSubtype) {
+                SubtypeId.EN_US -> if (isShifted) EN_SHIFT else EN_BASE
+                SubtypeId.TH_TH -> if (isShifted) TH_SHIFT else TH_BASE
+            }
+        }
+
+        KeyboardPage.SYMBOLS -> {
+            if (!state.symbolsShifted) {
+                SYM_BASE
+            } else if (state.fieldSpec.forceAscii) {
+                SYM_SHIFT_ASCII
+            } else {
+                SYM_SHIFT
+            }
+        }
+
+        KeyboardPage.NUMERIC -> when (state.fieldSpec.numericVariant) {
+            NumericVariant.PLAIN -> NUM_PLAIN
+            NumericVariant.DECIMAL -> NUM_DECIMAL
+            NumericVariant.SIGNED -> NUM_SIGNED
+            NumericVariant.DECIMAL_SIGNED -> NUM_DECIMAL_SIGNED
+            NumericVariant.PHONE -> if (state.phoneSymbols) NUM_PHONE_SYMBOLS else NUM_PHONE
+            NumericVariant.DATE -> NUM_DATE
+            NumericVariant.TIME -> NUM_TIME
+            NumericVariant.DATETIME -> NUM_DATETIME
+        }
+    }
+
+    private fun buildEnglishLayout(id: String, shifted: Boolean): LayoutSpec {
+        val b = LayoutBuilder(id, rowCount = 4)
+        val row0 = arrayOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
+        val row0Digits = arrayOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+        for (i in row0.indices) {
+            val ch = if (shifted) row0[i].uppercase() else row0[i]
+            val digit = row0Digits[i]
+            b.text(
+                row = 0,
+                output = ch,
+                hint = digit,
+                secondaries = arrayOf(digit),
+                width = 100,
+                a11y = englishLetterDescription(ch),
+            )
+        }
+
+        val row1 = arrayOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
+        for (letter in row1) {
+            val ch = if (shifted) letter.uppercase() else letter
+            b.text(row = 1, output = ch, width = 100, a11y = englishLetterDescription(ch))
+        }
+
+        b.functional(row = 2, kind = KEY_SHIFT, label = "\u21E7", compact = "\u21E7", width = 150, a11y = "Shift")
+        val row2 = arrayOf("z", "x", "c", "v", "b", "n", "m")
+        for (letter in row2) {
+            val ch = if (shifted) letter.uppercase() else letter
+            b.text(row = 2, output = ch, width = 100, a11y = englishLetterDescription(ch))
+        }
+        b.delete(row = 2, width = 150)
+
+        b.functional(row = 3, kind = KEY_SYMBOLS, label = "?123", compact = "123", width = 150, a11y = "Symbols")
+        b.functional(row = 3, kind = KEY_LANGUAGE, label = "EN", compact = "EN", width = 110, a11y = "Switch language")
+        b.text(
+            row = 3,
+            output = ",",
+            secondaries = arrayOf(";", ":"),
+            width = 90,
+            a11y = "Comma",
+        )
+        b.space(row = 3, label = "English", width = 410)
+        b.text(
+            row = 3,
+            output = ".",
+            hint = "?",
+            secondaries = arrayOf("?", "!", ",", ":", ";", "'", "\"", "-", "/", "@"),
+            width = 90,
+            a11y = "Period",
+        )
+        b.enter(row = 3, width = 150)
+        return b.build()
+    }
+
+    private fun buildThaiBaseLayout(): LayoutSpec {
+        val b = LayoutBuilder("TH_BASE", rowCount = 5)
+        val thaiSignsOutputs = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", "\u0E4E")
+        val thaiSignsLabels = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", DOTTED_CIRCLE + "\u0E4E")
+
+        // Row 0: ๅ / - ภ ถ ุ ึ ค ต จ ข ช
+        b.text(
+            row = 0,
+            output = "\u0E45",
+            secondaries = thaiSignsOutputs,
+            secondaryLabels = thaiSignsLabels,
+            width = 100,
+            a11y = thaiDescription("\u0E45"),
+        )
+        b.text(row = 0, output = "/", hint = "1", secondaries = arrayOf("1", "\u0E51"), width = 100, a11y = "Slash")
+        b.text(row = 0, output = "-", hint = "2", secondaries = arrayOf("2", "\u0E52", "_"), width = 100, a11y = "Hyphen")
+        b.text(row = 0, output = "\u0E20", hint = "3", secondaries = arrayOf("3", "\u0E53"), width = 100, a11y = thaiDescription("\u0E20"))
+        b.text(row = 0, output = "\u0E16", hint = "4", secondaries = arrayOf("4", "\u0E54"), width = 100, a11y = thaiDescription("\u0E16"))
+        b.thaiMark(row = 0, mark = "\u0E38", width = 100)
+        b.thaiMark(row = 0, mark = "\u0E36", width = 100)
+        b.text(row = 0, output = "\u0E04", hint = "5", secondaries = arrayOf("5", "\u0E55"), width = 100, a11y = thaiDescription("\u0E04"))
+        b.text(row = 0, output = "\u0E15", hint = "6", secondaries = arrayOf("6", "\u0E56"), width = 100, a11y = thaiDescription("\u0E15"))
+        b.text(row = 0, output = "\u0E08", hint = "7", secondaries = arrayOf("7", "\u0E57"), width = 100, a11y = thaiDescription("\u0E08"))
+        b.text(row = 0, output = "\u0E02", hint = "8", secondaries = arrayOf("8", "\u0E58"), width = 100, a11y = thaiDescription("\u0E02"))
+        b.text(row = 0, output = "\u0E0A", hint = "9", secondaries = arrayOf("9", "\u0E59"), width = 100, a11y = thaiDescription("\u0E0A"))
+
+        // Row 1: ๆ ไ ำ พ ะ ั ี ร น ย บ ล
+        b.text(row = 1, output = "\u0E46", hint = "0", secondaries = arrayOf("0", "\u0E50"), width = 100, a11y = thaiDescription("\u0E46"))
+        b.text(row = 1, output = "\u0E44", width = 100, a11y = thaiDescription("\u0E44"))
+        b.text(row = 1, output = "\u0E33", width = 100, a11y = thaiDescription("\u0E33"))
+        b.text(row = 1, output = "\u0E1E", width = 100, a11y = thaiDescription("\u0E1E"))
+        b.text(row = 1, output = "\u0E30", width = 100, a11y = thaiDescription("\u0E30"))
+        b.thaiMark(row = 1, mark = "\u0E31", width = 100)
+        b.thaiMark(row = 1, mark = "\u0E35", width = 100)
+        b.text(row = 1, output = "\u0E23", width = 100, a11y = thaiDescription("\u0E23"))
+        b.text(row = 1, output = "\u0E19", width = 100, a11y = thaiDescription("\u0E19"))
+        b.text(row = 1, output = "\u0E22", width = 100, a11y = thaiDescription("\u0E22"))
+        b.text(row = 1, output = "\u0E1A", width = 100, a11y = thaiDescription("\u0E1A"))
+        b.text(row = 1, output = "\u0E25", width = 100, a11y = thaiDescription("\u0E25"))
+
+        // Row 2: ฟ ห ก ด เ ้ ่ า ส ว ง ฃ
+        b.text(row = 2, output = "\u0E1F", width = 100, a11y = thaiDescription("\u0E1F"))
+        b.text(row = 2, output = "\u0E2B", width = 100, a11y = thaiDescription("\u0E2B"))
+        b.text(row = 2, output = "\u0E01", width = 100, a11y = thaiDescription("\u0E01"))
+        b.text(row = 2, output = "\u0E14", width = 100, a11y = thaiDescription("\u0E14"))
+        b.text(row = 2, output = "\u0E40", width = 100, a11y = thaiDescription("\u0E40"))
+        b.thaiMark(row = 2, mark = "\u0E49", width = 100)
+        b.thaiMark(row = 2, mark = "\u0E48", width = 100)
+        b.text(row = 2, output = "\u0E32", width = 100, a11y = thaiDescription("\u0E32"))
+        b.text(row = 2, output = "\u0E2A", width = 100, a11y = thaiDescription("\u0E2A"))
+        b.text(row = 2, output = "\u0E27", width = 100, a11y = thaiDescription("\u0E27"))
+        b.text(row = 2, output = "\u0E07", width = 100, a11y = thaiDescription("\u0E07"))
+        b.text(row = 2, output = "\u0E03", width = 100, a11y = thaiDescription("\u0E03"))
+
+        // Row 3: SHIFT ผ ป แ อ ิ ื ท ม ใ ฝ DELETE
+        b.functional(row = 3, kind = KEY_SHIFT, label = "\u21E7", compact = "\u21E7", width = 100, a11y = "Shift")
+        b.text(row = 3, output = "\u0E1C", width = 100, a11y = thaiDescription("\u0E1C"))
+        b.text(row = 3, output = "\u0E1B", width = 100, a11y = thaiDescription("\u0E1B"))
+        b.text(row = 3, output = "\u0E41", width = 100, a11y = thaiDescription("\u0E41"))
+        b.text(row = 3, output = "\u0E2D", width = 100, a11y = thaiDescription("\u0E2D"))
+        b.thaiMark(row = 3, mark = "\u0E34", width = 100)
+        b.thaiMark(row = 3, mark = "\u0E37", width = 100)
+        b.text(row = 3, output = "\u0E17", width = 100, a11y = thaiDescription("\u0E17"))
+        b.text(row = 3, output = "\u0E21", width = 100, a11y = thaiDescription("\u0E21"))
+        b.text(row = 3, output = "\u0E43", width = 100, a11y = thaiDescription("\u0E43"))
+        b.text(row = 3, output = "\u0E1D", width = 100, a11y = thaiDescription("\u0E1D"))
+        b.delete(row = 3, width = 100)
+
+        appendThaiActionRow(b)
+        return b.build()
+    }
+
+    private fun buildThaiShiftLayout(): LayoutSpec {
+        val b = LayoutBuilder("TH_SHIFT", rowCount = 5)
+        val thaiSignsOutputs = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", "\u0E4E")
+        val thaiSignsLabels = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", DOTTED_CIRCLE + "\u0E4E")
+
+        // Row 0: + ๑ ๒ ๓ ๔ ู ฿ ๕ ๖ ๗ ๘ ๙
+        b.text(row = 0, output = "+", width = 100, a11y = "Plus")
+        b.text(row = 0, output = "\u0E51", width = 100, a11y = thaiDescription("\u0E51"))
+        b.text(row = 0, output = "\u0E52", width = 100, a11y = thaiDescription("\u0E52"))
+        b.text(row = 0, output = "\u0E53", width = 100, a11y = thaiDescription("\u0E53"))
+        b.text(row = 0, output = "\u0E54", width = 100, a11y = thaiDescription("\u0E54"))
+        b.thaiMark(row = 0, mark = "\u0E39", width = 100)
+        b.text(row = 0, output = "\u0E3F", width = 100, a11y = "Thai Baht sign")
+        b.text(row = 0, output = "\u0E55", width = 100, a11y = thaiDescription("\u0E55"))
+        b.text(row = 0, output = "\u0E56", width = 100, a11y = thaiDescription("\u0E56"))
+        b.text(row = 0, output = "\u0E57", width = 100, a11y = thaiDescription("\u0E57"))
+        b.text(row = 0, output = "\u0E58", width = 100, a11y = thaiDescription("\u0E58"))
+        b.text(row = 0, output = "\u0E59", width = 100, a11y = thaiDescription("\u0E59"))
+
+        // Row 1: ๐ " ฎ ฑ ธ ํ ๊ ณ ฯ ญ ฐ ,
+        b.text(row = 1, output = "\u0E50", width = 100, a11y = thaiDescription("\u0E50"))
+        b.text(row = 1, output = "\"", width = 100, a11y = "Quotation mark")
+        b.text(row = 1, output = "\u0E0E", width = 100, a11y = thaiDescription("\u0E0E"))
+        b.text(row = 1, output = "\u0E11", width = 100, a11y = thaiDescription("\u0E11"))
+        b.text(row = 1, output = "\u0E18", width = 100, a11y = thaiDescription("\u0E18"))
+        b.thaiMark(row = 1, mark = "\u0E4D", width = 100)
+        b.thaiMark(row = 1, mark = "\u0E4A", width = 100)
+        b.text(row = 1, output = "\u0E13", width = 100, a11y = thaiDescription("\u0E13"))
+        b.text(
+            row = 1,
+            output = "\u0E2F",
+            secondaries = thaiSignsOutputs,
+            secondaryLabels = thaiSignsLabels,
+            width = 100,
+            a11y = thaiDescription("\u0E2F"),
+        )
+        b.text(row = 1, output = "\u0E0D", width = 100, a11y = thaiDescription("\u0E0D"))
+        b.text(row = 1, output = "\u0E10", width = 100, a11y = thaiDescription("\u0E10"))
+        b.text(row = 1, output = ",", width = 100, a11y = "Comma")
+
+        // Row 2: ฤ ฆ ฏ โ ฌ ็ ๋ ษ ศ ซ . ฅ
+        b.text(row = 2, output = "\u0E24", width = 100, a11y = thaiDescription("\u0E24"))
+        b.text(row = 2, output = "\u0E06", width = 100, a11y = thaiDescription("\u0E06"))
+        b.text(row = 2, output = "\u0E0F", width = 100, a11y = thaiDescription("\u0E0F"))
+        b.text(row = 2, output = "\u0E42", width = 100, a11y = thaiDescription("\u0E42"))
+        b.text(row = 2, output = "\u0E0C", width = 100, a11y = thaiDescription("\u0E0C"))
+        b.thaiMark(row = 2, mark = "\u0E47", width = 100)
+        b.thaiMark(row = 2, mark = "\u0E4B", width = 100)
+        b.text(row = 2, output = "\u0E29", width = 100, a11y = thaiDescription("\u0E29"))
+        b.text(row = 2, output = "\u0E28", width = 100, a11y = thaiDescription("\u0E28"))
+        b.text(row = 2, output = "\u0E0B", width = 100, a11y = thaiDescription("\u0E0B"))
+        b.text(row = 2, output = ".", width = 100, a11y = "Period")
+        b.text(row = 2, output = "\u0E05", width = 100, a11y = thaiDescription("\u0E05"))
+
+        // Row 3: SHIFT ( ) ฉ ฮ ฺ ์ ? ฒ ฬ ฦ DELETE
+        b.functional(row = 3, kind = KEY_SHIFT, label = "\u21E7", compact = "\u21E7", width = 100, a11y = "Shift")
+        b.text(row = 3, output = "(", width = 100, a11y = "Left parenthesis")
+        b.text(row = 3, output = ")", width = 100, a11y = "Right parenthesis")
+        b.text(row = 3, output = "\u0E09", width = 100, a11y = thaiDescription("\u0E09"))
+        b.text(row = 3, output = "\u0E2E", width = 100, a11y = thaiDescription("\u0E2E"))
+        b.thaiMark(row = 3, mark = "\u0E3A", width = 100)
+        b.thaiMark(row = 3, mark = "\u0E4C", width = 100)
+        b.text(row = 3, output = "?", width = 100, a11y = "Question mark")
+        b.text(row = 3, output = "\u0E12", width = 100, a11y = thaiDescription("\u0E12"))
+        b.text(row = 3, output = "\u0E2C", width = 100, a11y = thaiDescription("\u0E2C"))
+        b.text(row = 3, output = "\u0E26", width = 100, a11y = thaiDescription("\u0E26"))
+        b.delete(row = 3, width = 100)
+
+        appendThaiActionRow(b)
+        return b.build()
+    }
+
+    private fun appendThaiActionRow(b: LayoutBuilder) {
+        b.functional(row = 4, kind = KEY_SYMBOLS, label = "?123", compact = "123", width = 180, a11y = "Symbols")
+        b.functional(row = 4, kind = KEY_LANGUAGE, label = "TH", compact = "TH", width = 140, a11y = "Switch language")
+        b.text(row = 4, output = ",", width = 100, a11y = "Comma")
+        b.space(row = 4, label = "\u0E44\u0E17\u0E22", width = 500)
+        b.text(
+            row = 4,
+            output = ".",
+            hint = "?",
+            secondaries = arrayOf("?", "!", ":", ";", "-", "/", "\u0E3F"),
+            width = 100,
+            a11y = "Period",
+        )
+        b.enter(row = 4, width = 180)
+    }
+
+    private fun buildSymbolsBaseLayout(): LayoutSpec {
+        val b = LayoutBuilder("SYM_BASE", rowCount = 4)
+        for (digit in arrayOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")) {
+            b.text(row = 0, output = digit, width = 100, a11y = "Digit $digit")
+        }
+        val row1 = arrayOf("@", "#", "$", "%", "&", "-", "+", "(", ")", "/")
+        for (sym in row1) {
+            b.text(row = 1, output = sym, width = 100, a11y = symbolDescription(sym))
+        }
+        b.functional(row = 2, kind = KEY_SHIFT, label = "=\\<", compact = "=\\", width = 140, a11y = "More symbols")
+        val row2 = arrayOf("_", "*", "\"", "'", ":", ";", "!", "?")
+        for (sym in row2) {
+            b.text(row = 2, output = sym, width = 90, a11y = symbolDescription(sym))
+        }
+        b.delete(row = 2, width = 140)
+        appendSymbolsActionRow(b)
+        return b.build()
+    }
+
+    private fun buildSymbolsShiftLayout(forceAscii: Boolean): LayoutSpec {
+        val id = if (forceAscii) "SYM_SHIFT_ASCII" else "SYM_SHIFT"
+        val b = LayoutBuilder(id, rowCount = 4)
+        val row0 = arrayOf("~", "`", "|", "^", "=", "{", "}", "[", "]", "\\")
+        for (sym in row0) {
+            b.text(row = 0, output = sym, width = 100, a11y = symbolDescription(sym))
+        }
+        val row1 = if (forceAscii) {
+            arrayOf("<", ">", "(", ")", "/", "_", "-", "+", "&", "%")
+        } else {
+            arrayOf("\u20AC", "\u00A3", "\u00A5", "\u0E3F", "\u00A9", "\u00AE", "\u2122", "\u00B0", "<", ">")
+        }
+        for (sym in row1) {
+            b.text(row = 1, output = sym, width = 100, a11y = symbolDescription(sym))
+        }
+        b.functional(row = 2, kind = KEY_SHIFT, label = "?123", compact = "123", width = 150, a11y = "Primary symbols")
+        val row2 = if (forceAscii) {
+            arrayOf("$", "#", "@", "!", "?", ":", ";")
+        } else {
+            arrayOf("\u2022", "\u221A", "\u03C0", "\u00F7", "\u00D7", "\u00A7", "\u00B6")
+        }
+        for (sym in row2) {
+            b.text(row = 2, output = sym, width = 100, a11y = symbolDescription(sym))
+        }
+        b.delete(row = 2, width = 150)
+        appendSymbolsActionRow(b)
+        return b.build()
+    }
+
+    private fun appendSymbolsActionRow(b: LayoutBuilder) {
+        b.functional(row = 3, kind = KEY_SYMBOLS, label = "ABC", compact = "ABC", width = 150, a11y = "Alphabet")
+        b.functional(row = 3, kind = KEY_LANGUAGE, label = "EN/TH", compact = "LANG", width = 110, a11y = "Switch language")
+        b.text(row = 3, output = ",", width = 90, a11y = "Comma")
+        b.space(row = 3, label = "Space", width = 410)
+        b.text(row = 3, output = ".", width = 90, a11y = "Period")
+        b.enter(row = 3, width = 150)
+    }
+
+    private fun buildNumericPlain(): LayoutSpec {
+        val b = LayoutBuilder("NUM_PLAIN", rowCount = 4)
+        appendThreeByThreeDigits(b)
+        b.delete(row = 3, width = 100)
+        b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
+        b.enter(row = 3, width = 100)
+        return b.build()
+    }
+
+    private fun buildNumericDecimal(): LayoutSpec {
+        val b = LayoutBuilder("NUM_DECIMAL", rowCount = 4)
+        appendThreeByThreeDigits(b)
+        b.text(row = 3, output = ".", width = 100, a11y = "Decimal point")
+        b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
+        b.delete(row = 3, width = 100)
+        b.enter(row = 3, width = 100)
+        return b.build()
+    }
+
+    private fun buildNumericSigned(): LayoutSpec {
+        val b = LayoutBuilder("NUM_SIGNED", rowCount = 4)
+        appendThreeByThreeDigits(b)
+        b.text(row = 3, output = "-", hint = "+", secondaries = arrayOf("+"), width = 100, a11y = "Minus")
+        b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
+        b.delete(row = 3, width = 100)
+        b.enter(row = 3, width = 100)
+        return b.build()
+    }
+
+    private fun buildNumericDecimalSigned(): LayoutSpec {
+        val b = LayoutBuilder("NUM_DECIMAL_SIGNED", rowCount = 4)
+        b.text(row = 0, output = "1", width = 100, a11y = "Digit 1")
+        b.text(row = 0, output = "2", width = 100, a11y = "Digit 2")
+        b.text(row = 0, output = "3", width = 100, a11y = "Digit 3")
+        b.text(row = 0, output = "-", hint = "+", secondaries = arrayOf("+"), width = 100, a11y = "Minus")
+
+        b.text(row = 1, output = "4", width = 100, a11y = "Digit 4")
+        b.text(row = 1, output = "5", width = 100, a11y = "Digit 5")
+        b.text(row = 1, output = "6", width = 100, a11y = "Digit 6")
+        b.text(row = 1, output = ".", width = 100, a11y = "Decimal point")
+
+        b.text(row = 2, output = "7", width = 100, a11y = "Digit 7")
+        b.text(row = 2, output = "8", width = 100, a11y = "Digit 8")
+        b.text(row = 2, output = "9", width = 100, a11y = "Digit 9")
+        b.delete(row = 2, width = 100)
+
+        b.text(row = 3, output = "+", width = 100, a11y = "Plus")
+        b.text(row = 3, output = "0", width = 200, a11y = "Digit 0")
+        b.enter(row = 3, width = 100)
+        return b.build()
+    }
+
+    private fun buildNumericPhone(): LayoutSpec {
+        val b = LayoutBuilder("NUM_PHONE", rowCount = 4)
+        appendNumericPadHeaderRows(b, fourthColRow1Output = ".", fourthColRow1Hint = null, fourthColRow1Secondaries = null)
+        b.functional(row = 3, kind = KEY_NUMERIC_TOGGLE, label = "*#", compact = "*#", width = 100, a11y = "Phone symbols")
+        b.text(row = 3, output = "0", hint = "+", secondaries = arrayOf("+"), width = 100, a11y = "Digit 0")
+        b.space(row = 3, label = "Space", width = 100)
+        b.enter(row = 3, width = 100)
+        return b.build()
+    }
+
+    private fun buildNumericPhoneSymbols(): LayoutSpec {
+        val b = LayoutBuilder("NUM_PHONE_SYMBOLS", rowCount = 4)
+        b.text(row = 0, output = "(", width = 100, a11y = "Left parenthesis")
+        b.text(row = 0, output = "/", width = 100, a11y = "Slash")
+        b.text(row = 0, output = ")", width = 100, a11y = "Right parenthesis")
+        b.text(row = 0, output = "-", width = 100, a11y = "Hyphen")
+
+        b.text(row = 1, output = "N", width = 100, a11y = "Letter N")
+        b.text(row = 1, output = ",", label = "Pause", compact = ",", width = 100, a11y = "Pause")
+        b.text(row = 1, output = "*", width = 100, a11y = "Asterisk")
+        b.text(row = 1, output = ".", width = 100, a11y = "Period")
+
+        b.text(row = 2, output = "#", width = 100, a11y = "Number sign")
+        b.text(row = 2, output = ";", label = "Wait", compact = ";", width = 100, a11y = "Wait")
+        b.text(row = 2, output = "+", width = 100, a11y = "Plus")
+        b.delete(row = 2, width = 100)
+
+        b.functional(row = 3, kind = KEY_NUMERIC_TOGGLE, label = "123", compact = "123", width = 100, a11y = "Digits")
+        b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
+        b.space(row = 3, label = "Space", width = 100)
+        b.enter(row = 3, width = 100)
+        return b.build()
+    }
+
+    private fun buildNumericDate(): LayoutSpec {
+        val b = LayoutBuilder("NUM_DATE", rowCount = 4)
+        appendNumericPadHeaderRows(b, fourthColRow1Output = ".", fourthColRow1Hint = null, fourthColRow1Secondaries = null)
+        b.text(row = 3, output = "/", width = 100, a11y = "Slash")
+        b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
+        b.space(row = 3, label = "Space", width = 100)
+        b.enter(row = 3, width = 100)
+        return b.build()
+    }
+
+    private fun buildNumericTime(): LayoutSpec {
+        val b = LayoutBuilder("NUM_TIME", rowCount = 4)
+        appendNumericPadHeaderRows(
+            b,
+            fourthColRow1Output = ".",
+            fourthColRow1Hint = "AM",
+            fourthColRow1Secondaries = arrayOf("AM", "PM"),
+        )
+        b.text(row = 3, output = ":", width = 100, a11y = "Colon")
+        b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
+        b.space(row = 3, label = "Space", width = 100)
+        b.enter(row = 3, width = 100)
+        return b.build()
+    }
+
+    private fun buildNumericDatetime(): LayoutSpec {
+        val b = LayoutBuilder("NUM_DATETIME", rowCount = 4)
+        appendNumericPadHeaderRows(
+            b,
+            fourthColRow1Output = ".",
+            fourthColRow1Hint = "AM",
+            fourthColRow1Secondaries = arrayOf("AM", "PM"),
+        )
+        b.text(row = 3, output = "/", hint = ":", secondaries = arrayOf(":"), width = 100, a11y = "Slash")
+        b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
+        b.space(row = 3, label = "Space", width = 100)
+        b.enter(row = 3, width = 100)
+        return b.build()
+    }
+
+    private fun appendThreeByThreeDigits(b: LayoutBuilder) {
+        b.text(row = 0, output = "1", width = 100, a11y = "Digit 1")
+        b.text(row = 0, output = "2", width = 100, a11y = "Digit 2")
+        b.text(row = 0, output = "3", width = 100, a11y = "Digit 3")
+        b.text(row = 1, output = "4", width = 100, a11y = "Digit 4")
+        b.text(row = 1, output = "5", width = 100, a11y = "Digit 5")
+        b.text(row = 1, output = "6", width = 100, a11y = "Digit 6")
+        b.text(row = 2, output = "7", width = 100, a11y = "Digit 7")
+        b.text(row = 2, output = "8", width = 100, a11y = "Digit 8")
+        b.text(row = 2, output = "9", width = 100, a11y = "Digit 9")
+    }
+
+    private fun appendNumericPadHeaderRows(
+        b: LayoutBuilder,
+        fourthColRow1Output: String,
+        fourthColRow1Hint: String?,
+        fourthColRow1Secondaries: Array<String>?,
+    ) {
+        b.text(row = 0, output = "1", width = 100, a11y = "Digit 1")
+        b.text(row = 0, output = "2", width = 100, a11y = "Digit 2")
+        b.text(row = 0, output = "3", width = 100, a11y = "Digit 3")
+        b.text(row = 0, output = "-", width = 100, a11y = "Hyphen")
+
+        b.text(row = 1, output = "4", width = 100, a11y = "Digit 4")
+        b.text(row = 1, output = "5", width = 100, a11y = "Digit 5")
+        b.text(row = 1, output = "6", width = 100, a11y = "Digit 6")
+        b.text(
+            row = 1,
+            output = fourthColRow1Output,
+            hint = fourthColRow1Hint,
+            secondaries = fourthColRow1Secondaries,
+            width = 100,
+            a11y = symbolDescription(fourthColRow1Output),
+        )
+
+        b.text(row = 2, output = "7", width = 100, a11y = "Digit 7")
+        b.text(row = 2, output = "8", width = 100, a11y = "Digit 8")
+        b.text(row = 2, output = "9", width = 100, a11y = "Digit 9")
+        b.delete(row = 2, width = 100)
+    }
+
+    private fun englishLetterDescription(ch: String): String {
+        val c = ch[0]
+        return if (c.isUpperCase()) "Capital English letter $ch" else "English letter $ch"
+    }
+
+    private fun thaiDescription(ch: String): String = "Thai character $ch"
+
+    private fun symbolDescription(sym: String): String = when (sym) {
+        "@" -> "At sign"
+        "#" -> "Number sign"
+        "$" -> "Dollar sign"
+        "%" -> "Percent sign"
+        "&" -> "Ampersand"
+        "-" -> "Hyphen"
+        "+" -> "Plus"
+        "(" -> "Left parenthesis"
+        ")" -> "Right parenthesis"
+        "/" -> "Slash"
+        "_" -> "Underscore"
+        "*" -> "Asterisk"
+        "\"" -> "Quotation mark"
+        "'" -> "Apostrophe"
+        ":" -> "Colon"
+        ";" -> "Semicolon"
+        "!" -> "Exclamation mark"
+        "?" -> "Question mark"
+        "~" -> "Tilde"
+        "`" -> "Grave accent"
+        "|" -> "Vertical bar"
+        "^" -> "Caret"
+        "=" -> "Equals sign"
+        "{" -> "Left brace"
+        "}" -> "Right brace"
+        "[" -> "Left bracket"
+        "]" -> "Right bracket"
+        "\\" -> "Backslash"
+        "<" -> "Less than"
+        ">" -> "Greater than"
+        "." -> "Period"
+        "," -> "Comma"
+        else -> "Symbol $sym"
+    }
+
+    private class LayoutBuilder(
+        private val id: String,
+        private val rowCount: Int,
+    ) {
+        private val primaryOutputs = ArrayList<String?>(48)
+        private val displayLabels = ArrayList<String?>(48)
+        private val compactLabels = ArrayList<String?>(48)
+        private val hintLabels = ArrayList<String?>(48)
+        private val secondaryOutputs = ArrayList<Array<String>?>(48)
+        private val secondaryLabels = ArrayList<Array<String>?>(48)
+        private val kinds = ArrayList<Byte>(48)
+        private val rows = ArrayList<Byte>(48)
+        private val widths = ArrayList<Short>(48)
+        private val flags = ArrayList<Byte>(48)
+        private val a11y = ArrayList<String>(48)
+
+        fun text(
+            row: Int,
+            output: String,
+            label: String = output,
+            compact: String? = null,
+            hint: String? = null,
+            secondaries: Array<String>? = null,
+            secondaryLabels: Array<String>? = null,
+            width: Int,
+            a11y: String,
+        ) {
+            var keyFlags = FLAG_NONE.toInt()
+            if (secondaries != null && secondaries.isNotEmpty()) {
+                keyFlags = keyFlags or FLAG_HAS_SECONDARIES.toInt()
+            }
+            add(
+                row = row,
+                kind = KEY_TEXT,
+                primaryOutput = output,
+                displayLabel = label,
+                compactLabel = compact,
+                hintLabel = hint,
+                secondaries = secondaries,
+                secondaryLbls = secondaryLabels,
+                width = width,
+                flags = keyFlags.toByte(),
+                a11y = a11y,
+            )
+        }
+
+        fun thaiMark(row: Int, mark: String, width: Int) {
+            text(
+                row = row,
+                output = mark,
+                label = DOTTED_CIRCLE + mark,
+                width = width,
+                a11y = "Thai mark $DOTTED_CIRCLE$mark",
+            )
+        }
+
+        fun functional(
+            row: Int,
+            kind: Byte,
+            label: String,
+            compact: String?,
+            width: Int,
+            a11y: String,
+        ) {
+            add(
+                row = row,
+                kind = kind,
+                primaryOutput = null,
+                displayLabel = label,
+                compactLabel = compact,
+                hintLabel = null,
+                secondaries = null,
+                secondaryLbls = null,
+                width = width,
+                flags = (FLAG_NO_PREVIEW.toInt() or FLAG_FUNCTIONAL.toInt()).toByte(),
+                a11y = a11y,
+            )
+        }
+
+        fun delete(row: Int, width: Int) {
+            add(
+                row = row,
+                kind = KEY_DELETE,
+                primaryOutput = null,
+                displayLabel = "\u232B",
+                compactLabel = "\u232B",
+                hintLabel = null,
+                secondaries = null,
+                secondaryLbls = null,
+                width = width,
+                flags = (FLAG_REPEATABLE.toInt() or FLAG_NO_PREVIEW.toInt() or FLAG_FUNCTIONAL.toInt()).toByte(),
+                a11y = "Delete",
+            )
+        }
+
+        fun space(row: Int, label: String, width: Int) {
+            add(
+                row = row,
+                kind = KEY_SPACE,
+                primaryOutput = " ",
+                displayLabel = label,
+                compactLabel = "",
+                hintLabel = null,
+                secondaries = null,
+                secondaryLbls = null,
+                width = width,
+                flags = FLAG_NO_PREVIEW,
+                a11y = "Space",
+            )
+        }
+
+        fun enter(row: Int, width: Int) {
+            add(
+                row = row,
+                kind = KEY_ENTER,
+                primaryOutput = null,
+                displayLabel = "\u21B5",
+                compactLabel = "\u21B5",
+                hintLabel = null,
+                secondaries = null,
+                secondaryLbls = null,
+                width = width,
+                flags = (FLAG_NO_PREVIEW.toInt() or FLAG_FUNCTIONAL.toInt()).toByte(),
+                a11y = "Enter",
+            )
+        }
+
+        private fun add(
+            row: Int,
+            kind: Byte,
+            primaryOutput: String?,
+            displayLabel: String?,
+            compactLabel: String?,
+            hintLabel: String?,
+            secondaries: Array<String>?,
+            secondaryLbls: Array<String>?,
+            width: Int,
+            flags: Byte,
+            a11y: String,
+        ) {
+            rows.add(row.toByte())
+            kinds.add(kind)
+            primaryOutputs.add(primaryOutput)
+            displayLabels.add(displayLabel)
+            compactLabels.add(compactLabel)
+            hintLabels.add(hintLabel)
+            secondaryOutputs.add(secondaries)
+            secondaryLabels.add(secondaryLbls)
+            widths.add(width.toShort())
+            this.flags.add(flags)
+            this.a11y.add(a11y)
+        }
+
+        fun build(): LayoutSpec = LayoutSpec(
+            id = id,
+            rowCount = rowCount,
+            primaryOutputs = primaryOutputs.toTypedArray(),
+            displayLabels = displayLabels.toTypedArray(),
+            compactLabels = compactLabels.toTypedArray(),
+            hintLabels = hintLabels.toTypedArray(),
+            secondaryOutputs = secondaryOutputs.toTypedArray(),
+            secondaryLabels = secondaryLabels.toTypedArray(),
+            kinds = kinds.toByteArray(),
+            rows = rows.toByteArray(),
+            widthUnits = widths.toShortArray(),
+            flags = flags.toByteArray(),
+            accessibilityDescriptions = a11y.toTypedArray(),
+        )
+    }
+}
