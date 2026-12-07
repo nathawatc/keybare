@@ -53,11 +53,10 @@ class KeyboardView(context: Context) : View(context) {
     private var activeSpec: LayoutSpec = Layouts.resolve(state, config.showNumberRow, config.showSpecialChars)
     private var geometry: LayoutGeometry = LayoutGeometry.EMPTY
     private var fittedLabels: FittedLabels = FittedLabels.EMPTY
-    private var palette: KeyboardPalette = KeyboardTheme.resolvePalette(
-        isSystemNightMode(resources.configuration),
-    )
-    private var functionalIconFilter = BlendModeColorFilter(palette.keyFunctionalText, BlendMode.SRC_IN)
-    private var shiftActiveIconFilter = BlendModeColorFilter(palette.keyShiftActiveText, BlendMode.SRC_IN)
+    private var palette: KeyboardPalette = KeyboardTheme.resolvePalette(context)
+    private var functionalIconFilter = BlendModeColorFilter(palette.keyFunctionalContent, BlendMode.SRC_IN)
+    private var actionIconFilter = BlendModeColorFilter(palette.keyActionContent, BlendMode.SRC_IN)
+    private var shiftActiveIconFilter = BlendModeColorFilter(palette.keyShiftActiveContent, BlendMode.SRC_IN)
 
     private val shiftIcon: Drawable? = loadIcon(R.drawable.ic_key_shift)
     private val shiftActiveIcon: Drawable? = loadIcon(R.drawable.ic_key_shift_active)
@@ -74,7 +73,9 @@ class KeyboardView(context: Context) : View(context) {
 
     private val density = resources.displayMetrics.density.coerceAtLeast(1f)
     private val keyCornerRadiusPx = 6f * density
-    private val panelCornerRadiusPx = 8f * density
+    private val functionalKeyCornerRadiusPx = 25f * density
+    private val panelCornerRadiusPx = 14f * density
+    private val panelSelectedCornerRadiusPx = 10f * density
     private val panelGapPx = (6f * density).toInt().coerceAtLeast(2)
     private val panelPadPx = (4f * density).toInt().coerceAtLeast(2)
 
@@ -206,6 +207,7 @@ class KeyboardView(context: Context) : View(context) {
     internal val currentPage: KeyboardPage get() = state.page
     internal val currentEffectiveSubtype: SubtypeId get() = state.effectiveAlphabetSubtype
     internal val currentSymbolsShifted: Boolean get() = state.symbolsShifted
+    internal val currentPalette: KeyboardPalette get() = palette
     internal val openPanelKeyIndex: Int get() = panelKeyIndex
     internal val openPanelItemCount: Int get() = panelItemCount
     internal val openPanelSelectedIndex: Int get() = touchMachine.selectedSecondaryIndex
@@ -223,11 +225,7 @@ class KeyboardView(context: Context) : View(context) {
         referenceMetrics = newReferenceMetrics
         syncStateCopy(keyboardState)
 
-        palette = KeyboardTheme.resolvePalette(
-            isSystemNightMode(resources.configuration),
-        )
-        functionalIconFilter = BlendModeColorFilter(palette.keyFunctionalText, BlendMode.SRC_IN)
-        shiftActiveIconFilter = BlendModeColorFilter(palette.keyShiftActiveText, BlendMode.SRC_IN)
+        refreshPalette(resources.configuration)
         touchMachine.setGestureConfig(config.spaceSwipeEnabled, config.deleteSwipeEnabled)
         resetInteraction()
         if (configChanged) {
@@ -438,6 +436,12 @@ class KeyboardView(context: Context) : View(context) {
         super.onDetachedFromWindow()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        refreshPalette(newConfig)
+        invalidate()
+    }
+
     override fun performClick(): Boolean {
         super.performClick()
         return true
@@ -538,15 +542,16 @@ class KeyboardView(context: Context) : View(context) {
         for (i in 0 until spec.keyCount) {
             val kind = spec.kind(i)
             val isPressed = i == pressedKey
+            val isActionKey = kind == LayoutSpec.KEY_ENTER
+            val isFunctionalKey = spec.isFunctional(i) && !isActionKey
             val isShiftActive = kind == LayoutSpec.KEY_SHIFT &&
                 ((isAlphabet && shiftState != ShiftState.OFF) || isSymbolsShifted)
             val isShiftLocked = kind == LayoutSpec.KEY_SHIFT && isAlphabet && shiftState == ShiftState.LOCKED
 
             fillPaint.color = when {
-                isShiftLocked -> palette.keyShiftLockedFill
-                isShiftActive -> palette.keyShiftActiveFill
+                isActionKey -> if (isPressed) palette.keyActionPressedFill else palette.keyActionFill
+                isFunctionalKey -> if (isPressed) palette.keyFunctionalPressedFill else palette.keyFunctionalFill
                 isPressed -> palette.keyPressedFill
-                spec.isFunctional(i) -> palette.keyFunctionalFill
                 else -> palette.keyFill
             }
 
@@ -556,7 +561,8 @@ class KeyboardView(context: Context) : View(context) {
                 geometry.visualRight(i).toFloat(),
                 geometry.visualBottom(i).toFloat(),
             )
-            canvas.drawRoundRect(reusableRectF, keyCornerRadiusPx, keyCornerRadiusPx, fillPaint)
+            val cornerRadius = if (isActionKey || isFunctionalKey) functionalKeyCornerRadiusPx else keyCornerRadiusPx
+            canvas.drawRoundRect(reusableRectF, cornerRadius, cornerRadius, fillPaint)
 
             val icon = resolveKeyIcon(kind)
             if (icon != null) {
@@ -574,7 +580,11 @@ class KeyboardView(context: Context) : View(context) {
                 val cx = (pLeft + pRight) / 2
                 val cy = (pTop + pBottom) / 2
                 val half = targetSize / 2
-                icon.colorFilter = if (isShiftActive || isShiftLocked) shiftActiveIconFilter else functionalIconFilter
+                icon.colorFilter = when {
+                    isActionKey -> actionIconFilter
+                    isShiftActive || isShiftLocked -> shiftActiveIconFilter
+                    else -> functionalIconFilter
+                }
                 icon.setBounds(cx - half, cy - half, cx - half + targetSize, cy - half + targetSize)
                 icon.draw(canvas)
             } else {
@@ -582,8 +592,9 @@ class KeyboardView(context: Context) : View(context) {
                 if (label != null) {
                     textPaint.textSize = fittedLabels.primarySizes[i]
                     textPaint.color = when {
-                        isShiftActive || isShiftLocked -> palette.keyShiftActiveText
-                        spec.isFunctional(i) -> palette.keyFunctionalText
+                        isActionKey -> palette.keyActionContent
+                        isShiftActive || isShiftLocked -> palette.keyShiftActiveContent
+                        isFunctionalKey -> palette.keyFunctionalContent
                         else -> palette.keyText
                     }
                     canvas.save()
@@ -649,7 +660,7 @@ class KeyboardView(context: Context) : View(context) {
                     cellRight.toFloat(),
                     panelContentBottom.toFloat(),
                 )
-                canvas.drawRoundRect(reusableRectF, keyCornerRadiusPx, keyCornerRadiusPx, fillPaint)
+                canvas.drawRoundRect(reusableRectF, panelSelectedCornerRadiusPx, panelSelectedCornerRadiusPx, fillPaint)
             }
             textPaint.textSize = panelSizes[j]
             textPaint.color = if (secIdx == selected) palette.panelSelectedText else palette.panelText
@@ -877,6 +888,13 @@ class KeyboardView(context: Context) : View(context) {
         state.syncFrom(source)
     }
 
-    private fun isSystemNightMode(configuration: Configuration): Boolean =
-        (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    private fun refreshPalette(configuration: Configuration) {
+        palette = KeyboardTheme.resolvePalette(
+            context = context,
+            isSystemNight = KeyboardTheme.isSystemNightMode(configuration),
+        )
+        functionalIconFilter = BlendModeColorFilter(palette.keyFunctionalContent, BlendMode.SRC_IN)
+        actionIconFilter = BlendModeColorFilter(palette.keyActionContent, BlendMode.SRC_IN)
+        shiftActiveIconFilter = BlendModeColorFilter(palette.keyShiftActiveContent, BlendMode.SRC_IN)
+    }
 }

@@ -1,61 +1,141 @@
 package io.github.nathawatc.keybare
 
-/** High-contrast color palette for the Canvas keyboard view. */
+import android.content.Context
+import android.content.res.Configuration
+
+/** Resolved semantic color ints for the Canvas keyboard, derived from platform dynamic colors. */
 data class KeyboardPalette(
     val background: Int,
     val keyFill: Int,
-    val keyFunctionalFill: Int,
     val keyPressedFill: Int,
-    val keyShiftActiveFill: Int,
-    val keyShiftLockedFill: Int,
+    val keyFunctionalFill: Int,
+    val keyFunctionalPressedFill: Int,
+    val keyActionFill: Int,
+    val keyActionPressedFill: Int,
     val keyText: Int,
-    val keyFunctionalText: Int,
-    val keyShiftActiveText: Int,
+    val keyFunctionalContent: Int,
+    val keyActionContent: Int,
+    val keyShiftActiveContent: Int,
     val keyHintText: Int,
     val panelBackground: Int,
     val panelBorder: Int,
     val panelSelectedFill: Int,
     val panelText: Int,
     val panelSelectedText: Int,
+    val previewBackground: Int,
+    val previewBorder: Int,
+    val previewText: Int,
 )
 
+/** Native `android.R.color.system_*` resource IDs for each semantic keyboard color slot. */
+data class KeyboardColorResources(
+    val background: Int,
+    val keyFill: Int,
+    val keyPressedFill: Int,
+    val keyFunctionalFill: Int,
+    val keyFunctionalPressedFill: Int,
+    val keyActionFill: Int,
+    val keyActionPressedFill: Int,
+    val keyText: Int,
+    val keyFunctionalContent: Int,
+    val keyActionContent: Int,
+    val keyShiftActiveContent: Int,
+    val keyHintText: Int,
+    val panelBackground: Int,
+    val panelBorder: Int,
+    val panelSelectedFill: Int,
+    val panelText: Int,
+    val panelSelectedText: Int,
+    val previewBackground: Int,
+    val previewBorder: Int,
+    val previewText: Int,
+)
+
+/** Lightweight semantic mapping from keyboard roles to Android dynamic system color resources. */
 object KeyboardTheme {
-    val LIGHT = KeyboardPalette(
-        background = 0xFFECEFF1.toInt(),
-        keyFill = 0xFFFFFFFF.toInt(),
-        keyFunctionalFill = 0xFFD8DFE5.toInt(),
-        keyPressedFill = 0xFFCFD8DC.toInt(),
-        keyShiftActiveFill = 0xFF1A73E8.toInt(),
-        keyShiftLockedFill = 0xFF0D47A1.toInt(),
-        keyText = 0xFF1F1F1F.toInt(),
-        keyFunctionalText = 0xFF1F1F1F.toInt(),
-        keyShiftActiveText = 0xFFFFFFFF.toInt(),
-        keyHintText = 0xFF5F6368.toInt(),
-        panelBackground = 0xFFFFFFFF.toInt(),
-        panelBorder = 0xFFB0BEC5.toInt(),
-        panelSelectedFill = 0xFF1A73E8.toInt(),
-        panelText = 0xFF1F1F1F.toInt(),
-        panelSelectedText = 0xFFFFFFFF.toInt(),
+    val LIGHT_RESOURCES = KeyboardColorResources(
+        background = android.R.color.system_surface_container_light,
+        keyFill = android.R.color.system_surface_container_lowest_light,
+        keyPressedFill = android.R.color.system_surface_container_highest_light,
+        keyFunctionalFill = android.R.color.system_secondary_container_light,
+        keyFunctionalPressedFill = android.R.color.system_accent2_200,
+        keyActionFill = android.R.color.system_primary_light,
+        keyActionPressedFill = android.R.color.system_accent1_700,
+        keyText = android.R.color.system_on_surface_light,
+        keyFunctionalContent = android.R.color.system_on_secondary_container_light,
+        keyActionContent = android.R.color.system_on_primary_light,
+        keyShiftActiveContent = android.R.color.system_primary_light,
+        keyHintText = android.R.color.system_on_surface_variant_light,
+        panelBackground = android.R.color.system_surface_container_high_light,
+        panelBorder = android.R.color.system_outline_variant_light,
+        panelSelectedFill = android.R.color.system_primary_light,
+        panelText = android.R.color.system_on_surface_light,
+        panelSelectedText = android.R.color.system_on_primary_light,
+        previewBackground = android.R.color.system_surface_container_highest_light,
+        previewBorder = android.R.color.system_outline_variant_light,
+        previewText = android.R.color.system_on_surface_light,
     )
 
-    val DARK = KeyboardPalette(
-        background = 0xFF1B1C1E.toInt(),
-        keyFill = 0xFF333538.toInt(),
-        keyFunctionalFill = 0xFF27292C.toInt(),
-        keyPressedFill = 0xFF4B4E52.toInt(),
-        keyShiftActiveFill = 0xFF8AB4F8.toInt(),
-        keyShiftLockedFill = 0xFF669DF6.toInt(),
-        keyText = 0xFFE8EAED.toInt(),
-        keyFunctionalText = 0xFFE8EAED.toInt(),
-        keyShiftActiveText = 0xFF1B1C1E.toInt(),
-        keyHintText = 0xFF9AA0A6.toInt(),
-        panelBackground = 0xFF2D2F31.toInt(),
-        panelBorder = 0xFF5F6368.toInt(),
-        panelSelectedFill = 0xFF8AB4F8.toInt(),
-        panelText = 0xFFE8EAED.toInt(),
-        panelSelectedText = 0xFF1B1C1E.toInt(),
+    val DARK_RESOURCES = KeyboardColorResources(
+        background = android.R.color.system_surface_container_low_dark,
+        keyFill = android.R.color.system_surface_container_high_dark,
+        keyPressedFill = android.R.color.system_surface_bright_dark,
+        keyFunctionalFill = android.R.color.system_secondary_container_dark,
+        keyFunctionalPressedFill = android.R.color.system_accent2_600,
+        keyActionFill = android.R.color.system_primary_dark,
+        keyActionPressedFill = android.R.color.system_accent1_300,
+        keyText = android.R.color.system_on_surface_dark,
+        keyFunctionalContent = android.R.color.system_on_secondary_container_dark,
+        keyActionContent = android.R.color.system_on_primary_dark,
+        keyShiftActiveContent = android.R.color.system_primary_dark,
+        keyHintText = android.R.color.system_on_surface_variant_dark,
+        panelBackground = android.R.color.system_surface_bright_dark,
+        panelBorder = android.R.color.system_outline_variant_dark,
+        panelSelectedFill = android.R.color.system_primary_dark,
+        panelText = android.R.color.system_on_surface_dark,
+        panelSelectedText = android.R.color.system_on_primary_dark,
+        previewBackground = android.R.color.system_surface_bright_dark,
+        previewBorder = android.R.color.system_outline_variant_dark,
+        previewText = android.R.color.system_on_surface_dark,
     )
 
-    /** Resolves the effective palette from the current system night mode flag. */
-    fun resolvePalette(isSystemNight: Boolean): KeyboardPalette = if (isSystemNight) DARK else LIGHT
+    fun isSystemNightMode(configuration: Configuration): Boolean =
+        (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    fun colorResources(isSystemNight: Boolean): KeyboardColorResources =
+        if (isSystemNight) DARK_RESOURCES else LIGHT_RESOURCES
+
+    fun resolvePalette(
+        context: Context,
+        isSystemNight: Boolean = isSystemNightMode(context.resources.configuration),
+    ): KeyboardPalette = resolvePalette(isSystemNight, context::getColor)
+
+    internal fun resolvePalette(
+        isSystemNight: Boolean,
+        colorResolver: (Int) -> Int,
+    ): KeyboardPalette {
+        val res = colorResources(isSystemNight)
+        return KeyboardPalette(
+            background = colorResolver(res.background),
+            keyFill = colorResolver(res.keyFill),
+            keyPressedFill = colorResolver(res.keyPressedFill),
+            keyFunctionalFill = colorResolver(res.keyFunctionalFill),
+            keyFunctionalPressedFill = colorResolver(res.keyFunctionalPressedFill),
+            keyActionFill = colorResolver(res.keyActionFill),
+            keyActionPressedFill = colorResolver(res.keyActionPressedFill),
+            keyText = colorResolver(res.keyText),
+            keyFunctionalContent = colorResolver(res.keyFunctionalContent),
+            keyActionContent = colorResolver(res.keyActionContent),
+            keyShiftActiveContent = colorResolver(res.keyShiftActiveContent),
+            keyHintText = colorResolver(res.keyHintText),
+            panelBackground = colorResolver(res.panelBackground),
+            panelBorder = colorResolver(res.panelBorder),
+            panelSelectedFill = colorResolver(res.panelSelectedFill),
+            panelText = colorResolver(res.panelText),
+            panelSelectedText = colorResolver(res.panelSelectedText),
+            previewBackground = colorResolver(res.previewBackground),
+            previewBorder = colorResolver(res.previewBorder),
+            previewText = colorResolver(res.previewText),
+        )
+    }
 }
