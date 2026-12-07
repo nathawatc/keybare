@@ -1,0 +1,274 @@
+package io.github.nathawatc.keybare
+
+import android.content.Context
+import android.os.SystemClock
+import android.text.Selection
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View.MeasureSpec
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.SurroundingText
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.Locale
+
+@RunWith(AndroidJUnit4::class)
+class EditorAndImeInstrumentedTest {
+    @Test
+    fun realEditTextFieldsAndFailingEditorWorkCorrectly() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val host = ImeTestHostFixture(activity)
+                val session = EditorSession()
+
+                // 1. Single-line English, Thai combining marks, supplementary emoji, backspace & ICU space drag.
+                val info = EditorInfo()
+                val ic = host.singleLineEdit.onCreateInputConnection(info)
+                val spec = EditorFieldSpec.fromEditorInfo(info)
+                session.onStartInput(spec, 0, 0)
+                session.onStartInputView(PlatformEditorConnection(ic), Locale.forLanguageTag("th-TH"), spec)
+
+                assertEquals(EditorOutcome.ACCEPTED, session.commitText("a", session.generation))
+                assertEquals(EditorOutcome.ACCEPTED, session.commitText("\u0E01", session.generation))
+                assertEquals(EditorOutcome.ACCEPTED, session.commitText("\u0E49", session.generation))
+                assertEquals(EditorOutcome.ACCEPTED, session.commitText("\uD83D\uDE00", session.generation))
+                assertEquals("a\u0E01\u0E49\uD83D\uDE00", host.singleLineEdit.text.toString())
+
+                // Step left across 😀 (cursor 5 -> 3), then across ก้ (3 -> 1) using real Android ICU.
+                assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, session.generation))
+                assertEquals(3, host.singleLineEdit.selectionStart)
+                assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, session.generation))
+                assertEquals(1, host.singleLineEdit.selectionStart)
+                session.endSpaceDrag()
+
+                // Move back to end and backspace code points: removes 😀 then combining mark \u0E49.
+                Selection.setSelection(host.singleLineEdit.text, host.singleLineEdit.text.length)
+                assertEquals(EditorOutcome.ACCEPTED, session.backspace(session.generation))
+                assertEquals("a\u0E01\u0E49", host.singleLineEdit.text.toString())
+                assertEquals(EditorOutcome.ACCEPTED, session.backspace(session.generation))
+                assertEquals("a\u0E01", host.singleLineEdit.text.toString())
+
+                // Selected range deletion via commitText("", 1).
+                Selection.setSelection(host.singleLineEdit.text, 0, 1)
+                assertEquals(EditorOutcome.ACCEPTED, session.backspace(session.generation))
+                assertEquals("\u0E01", host.singleLineEdit.text.toString())
+
+                // 2. Multiline Enter commits newline.
+                val multiInfo = EditorInfo()
+                val multiIc = host.multilineEdit.onCreateInputConnection(multiInfo)
+                val multiSpec = EditorFieldSpec.fromEditorInfo(multiInfo)
+                session.onStartInput(multiSpec, 0, 0)
+                session.onStartInputView(PlatformEditorConnection(multiIc), Locale.US, multiSpec)
+                assertEquals(EditorOutcome.ACCEPTED, session.commitText("line1", session.generation))
+                assertEquals(EditorOutcome.ACCEPTED, session.performEnter(session.generation))
+                assertEquals(EditorOutcome.ACCEPTED, session.commitText("line2", session.generation))
+                assertEquals("line1\nline2", host.multilineEdit.text.toString())
+
+                // 3. Password field delegates delete and retains no text; cursor drag disabled.
+                host.passwordEdit.requestFocus()
+                val pwInfo = EditorInfo()
+                val rawPwIc = host.passwordEdit.onCreateInputConnection(pwInfo)
+                var pwSurroundingCalls = 0
+                val pwKeyEvents = ArrayList<Pair<Int, Int>>()
+                val pwIc = object : InputConnectionWrapper(rawPwIc, false) {
+                    override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? {
+                        pwSurroundingCalls++
+                        return super.getSurroundingText(beforeLength, afterLength, flags)
+                    }
+
+                    override fun sendKeyEvent(event: KeyEvent): Boolean {
+                        pwKeyEvents.add(event.action to event.keyCode)
+                        // Mirror RemoteInputConnection IPC behavior and deliver directly to the focused EditText.
+                        host.passwordEdit.dispatchKeyEvent(event)
+                        return true
+                    }
+                }
+                val pwSpec = EditorFieldSpec.fromEditorInfo(pwInfo)
+                assertTrue(pwSpec.isSensitive)
+                session.onStartInput(pwSpec, 0, 0)
+                session.onStartInputView(PlatformEditorConnection(pwIc), Locale.US, pwSpec)
+                assertEquals(EditorOutcome.ACCEPTED, session.commitText("secret", session.generation))
+                assertEquals(EditorOutcome.SURROUNDING_UNAVAILABLE, session.stepSpaceCursor(-1, session.generation))
+                assertEquals(EditorOutcome.ACCEPTED, session.backspace(session.generation))
+                assertEquals(0, pwSurroundingCalls)
+                assertEquals(
+                    listOf(
+                        KeyEvent.ACTION_DOWN to KeyEvent.KEYCODE_DEL,
+                        KeyEvent.ACTION_UP to KeyEvent.KEYCODE_DEL,
+                    ),
+                    pwKeyEvents,
+                )
+                assertEquals("secre", host.passwordEdit.text.toString())
+
+                // 4. Failing custom editor rejects without IME ever calling closeConnection().
+                val failInfo = EditorInfo()
+                val failIc = host.failingEditorView.onCreateInputConnection(failInfo)
+                val failSpec = EditorFieldSpec.fromEditorInfo(failInfo)
+                session.onStartInput(failSpec, -1, -1)
+                session.onStartInputView(PlatformEditorConnection(failIc), Locale.US, failSpec)
+                assertEquals(EditorOutcome.REJECTED, session.commitText("x", session.generation))
+                assertEquals(EditorOutcome.REJECTED, session.backspace(session.generation))
+                assertEquals(EditorOutcome.REJECTED, session.performEnter(session.generation))
+                session.onFinishInput()
+                assertEquals(0, host.failingEditorView.closeConnectionCount)
+            }
+        }
+    }
+
+    @Test
+    fun keyboardViewMotionEventsHandleSecondPointerAndSpaceDragSuppression() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val host = ImeTestHostFixture(activity)
+                val committed = ArrayList<String>()
+                val spaceSteps = ArrayList<Int>()
+                val state = KeyboardState().apply {
+                    onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+                }
+                val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
+                val config = Config()
+
+                val view = KeyboardView(activity)
+                view.actionListener = object : KeyboardActionListener {
+                    override fun onCommitText(text: String, keyKind: Byte) {
+                        committed.add(text)
+                    }
+
+                    override fun onDelete(): Boolean = true
+                    override fun onEnter() = Unit
+                    override fun onShiftTap() = Unit
+                    override fun onToggleSymbols() = Unit
+                    override fun onToggleLanguage() = Unit
+                    override fun onTogglePhoneSymbols() = Unit
+                    override fun onSpaceCursorStep(direction: Int): Boolean {
+                        spaceSteps.add(direction)
+                        return false
+                    }
+
+                    override fun onSpaceCursorDragEnd() = Unit
+                }
+
+                host.keyboardSlot.addView(view)
+                view.bindState(state, config, ref, generation = 1)
+                val h = computeDesiredKeyboardHeightPx(ref, config, 2400)
+                view.measure(
+                    MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST),
+                )
+                view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+
+                val geom = view.currentGeometry
+                val qx = (geom.visualLeft(0) + geom.visualRight(0)) * 0.5f
+                val qy = (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f
+
+                // Normal single tap on 'q'.
+                val t0 = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                view.dispatchTouchEvent(MotionEvent.obtain(t0, t0 + 20, MotionEvent.ACTION_UP, qx, qy, 0))
+                assertEquals(listOf("q"), committed)
+
+                // Second pointer down cancels gesture without committing.
+                committed.clear()
+                val props = arrayOf(
+                    MotionEvent.PointerProperties().apply { id = 0 },
+                    MotionEvent.PointerProperties().apply { id = 1 },
+                )
+                val coords = arrayOf(
+                    MotionEvent.PointerCoords().apply { x = qx; y = qy },
+                    MotionEvent.PointerCoords().apply { x = qx + 200f; y = qy },
+                )
+                val t1 = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(MotionEvent.obtain(t1, t1, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t1,
+                        t1 + 10,
+                        MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                        2,
+                        props,
+                        coords,
+                        0,
+                        0,
+                        1f,
+                        1f,
+                        0,
+                        0,
+                        0,
+                        0,
+                    ),
+                )
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t1,
+                        t1 + 20,
+                        MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                        2,
+                        props,
+                        coords,
+                        0,
+                        0,
+                        1f,
+                        1f,
+                        0,
+                        0,
+                        0,
+                        0,
+                    ),
+                )
+                view.dispatchTouchEvent(MotionEvent.obtain(t1, t1 + 30, MotionEvent.ACTION_UP, qx, qy, 0))
+                assertTrue(committed.isEmpty())
+
+                // Space drag past threshold suppresses space commit even when cursor step returns false.
+                val spaceIdx = (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.kind(it) == LayoutSpec.KEY_SPACE }
+                val sx = (geom.visualLeft(spaceIdx) + geom.visualRight(spaceIdx)) * 0.5f
+                val sy = (geom.visualTop(spaceIdx) + geom.visualBottom(spaceIdx)) * 0.5f
+                val t2 = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(MotionEvent.obtain(t2, t2, MotionEvent.ACTION_DOWN, sx, sy, 0))
+                view.dispatchTouchEvent(MotionEvent.obtain(t2, t2 + 10, MotionEvent.ACTION_MOVE, sx + 120f, sy, 0))
+                view.dispatchTouchEvent(MotionEvent.obtain(t2, t2 + 20, MotionEvent.ACTION_UP, sx + 120f, sy, 0))
+                assertEquals(listOf(1), spaceSteps)
+                assertTrue(committed.isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun deviceProtectedConfigStoreImeMetadataAndSettingsActivityWork() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val deContext = context.createDeviceProtectedStorageContext()
+        assertTrue(deContext.isDeviceProtectedStorage)
+
+        val store = ConfigStore(context)
+        val original = store.load()
+        val updated = Config(40, 85, 3, 2, 6, ThemeMode.DARK)
+        store.save(updated)
+        assertEquals(updated, store.load())
+
+        // Verify preference file contains ONLY the six configuration keys (no user text).
+        val prefs = deContext.getSharedPreferences(ConfigStore.PREFS_NAME, Context.MODE_PRIVATE)
+        assertEquals(6, prefs.all.size)
+        store.save(original)
+
+        // Verify IME service and both subtypes are registered with system InputMethodManager.
+        val imm = context.getSystemService(InputMethodManager::class.java)
+        val imi = imm.inputMethodList.first { it.packageName == context.packageName }
+        assertEquals(2, imi.subtypeCount)
+        val tags = (0 until imi.subtypeCount).map { imi.getSubtypeAt(it).languageTag }.toSet()
+        assertEquals(setOf("en-US", "th-TH"), tags)
+
+        // Launch SettingsActivity cleanly.
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                assertFalse(activity.isFinishing)
+            }
+        }
+    }
+}
