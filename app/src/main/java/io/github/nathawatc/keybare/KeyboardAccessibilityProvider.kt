@@ -202,7 +202,7 @@ class KeyboardAccessibilityProvider(
             applyCheckedState(node, view.currentSymbolsShifted)
             node.isSelected = view.currentSymbolsShifted
         } else if (kind == LayoutSpec.KEY_LANGUAGE) {
-            node.isSelected = view.currentSubtype == SubtypeId.TH_TH
+            node.isSelected = view.currentEffectiveSubtype == SubtypeId.TH_TH
         }
 
         node.addAction(AccessibilityAction.ACTION_CLICK)

@@ -172,7 +172,6 @@ class KeyboardView(context: Context) : View(context) {
     internal val currentEnterAction: EnterAction get() = state.fieldSpec.enterAction
     internal val currentShiftState: ShiftState get() = state.shiftState
     internal val currentPage: KeyboardPage get() = state.page
-    internal val currentSubtype: SubtypeId get() = state.subtype
     internal val currentEffectiveSubtype: SubtypeId get() = state.effectiveAlphabetSubtype
     internal val currentSymbolsShifted: Boolean get() = state.symbolsShifted
     internal val openPanelKeyIndex: Int get() = panelKeyIndex

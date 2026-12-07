@@ -1,14 +1,20 @@
 package io.github.nathawatc.keybare
 
-/** Supported system IME subtypes. */
+/** Supported keyboard languages (exposed as a single universal system subtype). */
 enum class SubtypeId(val languageTag: String) {
     EN_US("en-US"),
     TH_TH("th-TH"),
     ;
 
+    /** Returns the alternate keyboard language. */
+    fun toggled(): SubtypeId = if (this == EN_US) TH_TH else EN_US
+
     companion object {
         fun fromLanguageTag(tag: String?): SubtypeId =
             if (tag != null && tag.startsWith("th", ignoreCase = true)) TH_TH else EN_US
+
+        fun fromStoredName(name: String?): SubtypeId? =
+            entries.firstOrNull { it.name == name }
     }
 }
 
@@ -67,13 +73,29 @@ class KeyboardState {
         layoutEpoch++
     }
 
-    /** Applies a system subtype change without altering a numeric field's page. */
+    /** Applies a language change without altering a numeric field's page. */
     fun onSubtypeChanged(newSubtype: SubtypeId) {
         subtype = newSubtype
         shiftState = ShiftState.OFF
         symbolsShifted = false
         lastShiftTapTimeMs = Long.MIN_VALUE
         layoutEpoch++
+    }
+
+    /** Toggles between EN_US and TH_TH unless the current field forces ASCII-only or numeric input. */
+    fun onToggleLanguage(): Boolean {
+        if (fieldSpec.forceAscii || page == KeyboardPage.NUMERIC) {
+            return false
+        }
+        subtype = subtype.toggled()
+        if (page == KeyboardPage.SYMBOLS) {
+            page = KeyboardPage.ALPHABET
+        }
+        shiftState = ShiftState.OFF
+        symbolsShifted = false
+        lastShiftTapTimeMs = Long.MIN_VALUE
+        layoutEpoch++
+        return true
     }
 
     /** Handles a tap on the shift or alternate-symbols key. */

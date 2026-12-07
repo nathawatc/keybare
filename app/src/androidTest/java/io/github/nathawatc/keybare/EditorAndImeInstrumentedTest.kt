@@ -254,20 +254,111 @@ class EditorAndImeInstrumentedTest {
 
         // Verify preference file contains ONLY the six configuration keys (no user text).
         val prefs = deContext.getSharedPreferences(ConfigStore.PREFS_NAME, Context.MODE_PRIVATE)
+        val hadSavedLanguage = prefs.contains(ConfigStore.KEY_ACTIVE_LANGUAGE)
+        val originalLanguageRaw = prefs.getString(ConfigStore.KEY_ACTIVE_LANGUAGE, null)
         assertEquals(6, prefs.all.size)
+        store.saveActiveLanguage(SubtypeId.TH_TH)
+        assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.EN_US))
+        store.saveActiveLanguage(SubtypeId.EN_US)
+        assertEquals(SubtypeId.EN_US, store.loadActiveLanguage(SubtypeId.TH_TH))
+        val expectedKeys = setOf(
+            ConfigStore.KEY_HEIGHT_PERCENT,
+            ConfigStore.KEY_FONT_SCALE_PERCENT,
+            ConfigStore.KEY_SIDE_PADDING_PERCENT,
+            ConfigStore.KEY_PORTRAIT_BOTTOM_PADDING_PERCENT,
+            ConfigStore.KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT,
+            ConfigStore.KEY_THEME_MODE,
+            ConfigStore.KEY_ACTIVE_LANGUAGE,
+        )
+        assertEquals(expectedKeys, prefs.all.keys)
+        if (hadSavedLanguage && originalLanguageRaw != null) {
+            prefs.edit().putString(ConfigStore.KEY_ACTIVE_LANGUAGE, originalLanguageRaw).commit()
+        } else {
+            prefs.edit().remove(ConfigStore.KEY_ACTIVE_LANGUAGE).commit()
+        }
         store.save(original)
 
-        // Verify IME service and both subtypes are registered with system InputMethodManager.
+        // Verify IME service exposes the single universal ASCII-capable keyboard subtype.
         val imm = context.getSystemService(InputMethodManager::class.java)
         val imi = imm.inputMethodList.first { it.packageName == context.packageName }
-        assertEquals(2, imi.subtypeCount)
-        val tags = (0 until imi.subtypeCount).map { imi.getSubtypeAt(it).languageTag }.toSet()
-        assertEquals(setOf("en-US", "th-TH"), tags)
+        assertEquals(1, imi.subtypeCount)
+        val subtype = imi.getSubtypeAt(0)
+        assertEquals("keyboard", subtype.mode)
+        assertTrue(subtype.isAsciiCapable)
 
         // Launch SettingsActivity cleanly.
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 assertFalse(activity.isFinishing)
+            }
+        }
+    }
+
+    @Test
+    fun languageKeyTapTogglesBetweenEnglishThaiAndFromSymbols() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val host = ImeTestHostFixture(activity)
+                val state = KeyboardState().apply {
+                    onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+                }
+                val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
+                val config = Config()
+
+                val view = KeyboardView(activity)
+                view.actionListener = object : KeyboardActionListener {
+                    override fun onCommitText(text: String, keyKind: Byte) = Unit
+                    override fun onDelete(): Boolean = false
+                    override fun onEnter() = Unit
+                    override fun onShiftTap() = Unit
+                    override fun onToggleSymbols() {
+                        state.onToggleSymbols()
+                        view.applyStateChange(state, generation = 1)
+                    }
+
+                    override fun onToggleLanguage() {
+                        if (state.onToggleLanguage()) {
+                            view.applyStateChange(state, generation = 1)
+                        }
+                    }
+
+                    override fun onTogglePhoneSymbols() = Unit
+                    override fun onSpaceCursorStep(direction: Int): Boolean = false
+                    override fun onSpaceCursorDragEnd() = Unit
+                }
+
+                host.keyboardSlot.addView(view)
+                view.bindState(state, config, ref, generation = 1)
+                val h = computeDesiredKeyboardHeightPx(ref, config, 2400)
+                view.measure(
+                    MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST),
+                )
+                view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+
+                fun tapKey(kind: Byte) {
+                    val spec = view.currentLayoutSpec
+                    val geom = view.currentGeometry
+                    val keyIdx = (0 until spec.keyCount).first { spec.kind(it) == kind }
+                    val kx = (geom.visualLeft(keyIdx) + geom.visualRight(keyIdx)) * 0.5f
+                    val ky = (geom.visualTop(keyIdx) + geom.visualBottom(keyIdx)) * 0.5f
+                    val t = SystemClock.uptimeMillis()
+                    view.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, kx, ky, 0))
+                    view.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, kx, ky, 0))
+                }
+
+                assertEquals("EN_BASE", view.currentLayoutSpec.id)
+                tapKey(LayoutSpec.KEY_LANGUAGE)
+                assertEquals("TH_BASE", view.currentLayoutSpec.id)
+
+                tapKey(LayoutSpec.KEY_LANGUAGE)
+                assertEquals("EN_BASE", view.currentLayoutSpec.id)
+
+                tapKey(LayoutSpec.KEY_SYMBOLS)
+                assertEquals("SYM_BASE", view.currentLayoutSpec.id)
+
+                tapKey(LayoutSpec.KEY_LANGUAGE)
+                assertEquals("TH_BASE", view.currentLayoutSpec.id)
             }
         }
     }

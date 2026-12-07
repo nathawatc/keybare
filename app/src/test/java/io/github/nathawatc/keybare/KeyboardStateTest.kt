@@ -4,6 +4,7 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -135,5 +136,74 @@ class KeyboardStateTest {
         assertEquals(SubtypeId.TH_TH, SubtypeId.fromLanguageTag("th"))
         assertEquals(SubtypeId.EN_US, SubtypeId.fromLanguageTag("en-US"))
         assertEquals(SubtypeId.EN_US, SubtypeId.fromLanguageTag(null))
+        assertEquals(SubtypeId.TH_TH, SubtypeId.EN_US.toggled())
+        assertEquals(SubtypeId.EN_US, SubtypeId.TH_TH.toggled())
+        assertEquals(SubtypeId.EN_US, SubtypeId.fromStoredName("EN_US"))
+        assertEquals(SubtypeId.TH_TH, SubtypeId.fromStoredName("TH_TH"))
+        assertNull(SubtypeId.fromStoredName("invalid"))
+        assertNull(SubtypeId.fromStoredName(null))
+    }
+
+    @Test
+    fun toggleLanguageFlipsAlphabetClearsShiftAndLeavesSymbolsBackToAlphabet() {
+        val state = KeyboardState()
+        state.onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+        state.onShiftTapped(100L)
+        state.onShiftTapped(200L)
+        assertEquals(ShiftState.LOCKED, state.shiftState)
+
+        val epochBeforeToggle = state.layoutEpoch
+        assertTrue(state.onToggleLanguage())
+        assertEquals(SubtypeId.TH_TH, state.subtype)
+        assertEquals(KeyboardPage.ALPHABET, state.page)
+        assertEquals(ShiftState.OFF, state.shiftState)
+        assertEquals(epochBeforeToggle + 1, state.layoutEpoch)
+
+        assertTrue(state.onToggleLanguage())
+        assertEquals(SubtypeId.EN_US, state.subtype)
+        assertEquals(epochBeforeToggle + 2, state.layoutEpoch)
+
+        // From SYMBOLS (even when shifted), toggling language switches to alternate alphabet.
+        state.onToggleSymbols()
+        state.onShiftTapped(300L)
+        assertEquals(KeyboardPage.SYMBOLS, state.page)
+        assertTrue(state.symbolsShifted)
+        val epochBeforeSymbolsLang = state.layoutEpoch
+        assertTrue(state.onToggleLanguage())
+        assertEquals(SubtypeId.TH_TH, state.subtype)
+        assertEquals(KeyboardPage.ALPHABET, state.page)
+        assertFalse(state.symbolsShifted)
+        assertEquals(ShiftState.OFF, state.shiftState)
+        assertEquals(epochBeforeSymbolsLang + 1, state.layoutEpoch)
+    }
+
+    @Test
+    fun toggleLanguageIsIgnoredOnForceAsciiAndNumericFields() {
+        val state = KeyboardState()
+        val forceAsciiSpec = EditorFieldSpec.fromRaw(
+            inputType = InputType.TYPE_CLASS_TEXT,
+            imeOptions = EditorInfo.IME_FLAG_FORCE_ASCII,
+            actionId = 0,
+            hasActionLabel = false,
+            initialCapsMode = 0,
+        )
+        state.onStartInput(forceAsciiSpec, SubtypeId.TH_TH)
+        val forceEpoch = state.layoutEpoch
+        assertFalse(state.onToggleLanguage())
+        assertEquals(SubtypeId.TH_TH, state.subtype)
+        assertEquals(forceEpoch, state.layoutEpoch)
+
+        val numberSpec = EditorFieldSpec.fromRaw(
+            inputType = InputType.TYPE_CLASS_NUMBER,
+            imeOptions = EditorInfo.IME_ACTION_DONE,
+            actionId = 0,
+            hasActionLabel = false,
+            initialCapsMode = 0,
+        )
+        state.onStartInput(numberSpec, SubtypeId.EN_US)
+        val numEpoch = state.layoutEpoch
+        assertFalse(state.onToggleLanguage())
+        assertEquals(SubtypeId.EN_US, state.subtype)
+        assertEquals(numEpoch, state.layoutEpoch)
     }
 }

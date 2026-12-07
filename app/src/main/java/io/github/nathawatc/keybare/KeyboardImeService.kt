@@ -8,8 +8,6 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
-import android.view.inputmethod.InputMethodSubtype
 import java.util.Locale
 
 /**
@@ -31,6 +29,7 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
         super.onCreate()
         configStore = ConfigStore(this)
         currentConfig = configStore.load()
+        keyboardState.onSubtypeChanged(loadActiveLanguage())
     }
 
     override fun onCreateInputView(): View {
@@ -64,18 +63,22 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
         val initialStart = attribute?.initialSelStart ?: EditorSession.UNKNOWN_OFFSET
         val initialEnd = attribute?.initialSelEnd ?: EditorSession.UNKNOWN_OFFSET
         editorSession.onStartInput(spec, initialStart, initialEnd)
-        keyboardState.onStartInput(spec, readCurrentSubtype())
+        keyboardState.onStartInput(spec, loadActiveLanguage())
     }
 
     override fun onStartInputView(editorInfo: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(editorInfo, restarting)
         currentConfig = configStore.load()
         val spec = EditorFieldSpec.fromEditorInfo(editorInfo)
-        val subtype = readCurrentSubtype()
-        keyboardState.onStartInput(spec, subtype)
+        val language = loadActiveLanguage()
+        keyboardState.onStartInput(spec, language)
 
         val connection = currentInputConnection?.let { PlatformEditorConnection(it) }
-        editorSession.onStartInputView(connection, Locale.forLanguageTag(subtype.languageTag), spec)
+        editorSession.onStartInputView(
+            connection,
+            Locale.forLanguageTag(keyboardState.effectiveAlphabetSubtype.languageTag),
+            spec,
+        )
 
         keyboardView?.let { view ->
             view.bindState(
@@ -105,14 +108,6 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
             candidatesEnd,
         )
         editorSession.onUpdateSelection(newSelStart, newSelEnd)
-    }
-
-    override fun onCurrentInputMethodSubtypeChanged(newSubtype: InputMethodSubtype?) {
-        super.onCurrentInputMethodSubtypeChanged(newSubtype)
-        val subtypeId = SubtypeId.fromLanguageTag(newSubtype?.languageTag)
-        keyboardState.onSubtypeChanged(subtypeId)
-        editorSession.updateLocale(Locale.forLanguageTag(subtypeId.languageTag))
-        keyboardView?.applyStateChange(keyboardState, editorSession.generation)
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -213,7 +208,13 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
     }
 
     override fun onToggleLanguage() {
-        switchToNextInputMethod(true)
+        if (!keyboardState.onToggleLanguage()) {
+            return
+        }
+        val newLanguage = keyboardState.subtype
+        configStore.saveActiveLanguage(newLanguage)
+        editorSession.updateLocale(Locale.forLanguageTag(newLanguage.languageTag))
+        keyboardView?.applyStateChange(keyboardState, editorSession.generation)
     }
 
     override fun onTogglePhoneSymbols() {
@@ -228,10 +229,10 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
         editorSession.endSpaceDrag()
     }
 
-    private fun readCurrentSubtype(): SubtypeId {
-        val imm = getSystemService(InputMethodManager::class.java)
-        val subtype = imm?.currentInputMethodSubtype
-        return SubtypeId.fromLanguageTag(subtype?.languageTag)
+    private fun loadActiveLanguage(): SubtypeId {
+        val locales = resources.configuration.locales
+        val systemTag = if (locales.isEmpty) null else locales[0]?.toLanguageTag()
+        return configStore.loadActiveLanguage(SubtypeId.fromLanguageTag(systemTag))
     }
 
     private fun computeReferenceMetrics(): ReferenceMetrics {

@@ -4,8 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 
 /**
- * Persists the six appearance settings in device-protected [SharedPreferences] so
- * Direct Boot works before credential-protected storage is unlocked. Never stores user text.
+ * Persists the six appearance settings and the active language enum (`EN_US` / `TH_TH`)
+ * in device-protected [SharedPreferences] so Direct Boot works before credential-protected
+ * storage is unlocked. Never stores user text.
  */
 class ConfigStore internal constructor(
     private val prefs: SharedPreferences,
@@ -49,6 +50,15 @@ class ConfigStore internal constructor(
             .apply()
     }
 
+    fun loadActiveLanguage(fallback: SubtypeId): SubtypeId =
+        SubtypeId.fromStoredName(readString(KEY_ACTIVE_LANGUAGE)) ?: fallback
+
+    fun saveActiveLanguage(language: SubtypeId) {
+        prefs.edit()
+            .putString(KEY_ACTIVE_LANGUAGE, language.name)
+            .apply()
+    }
+
     private fun readInt(key: String, default: Int): Int = try {
         prefs.getInt(key, default)
     } catch (_: ClassCastException) {
@@ -69,5 +79,6 @@ class ConfigStore internal constructor(
         const val KEY_PORTRAIT_BOTTOM_PADDING_PERCENT = "portrait_bottom_padding_percent"
         const val KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT = "landscape_bottom_padding_percent"
         const val KEY_THEME_MODE = "theme_mode"
+        const val KEY_ACTIVE_LANGUAGE = "active_language"
     }
 }

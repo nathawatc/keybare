@@ -2,6 +2,7 @@ package io.github.nathawatc.keybare
 
 import android.content.SharedPreferences
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ConfigStoreTest {
@@ -55,6 +56,35 @@ class ConfigStoreTest {
         assertEquals(Config.DEFAULT_PORTRAIT_BOTTOM_PADDING_PERCENT, loaded.portraitBottomPaddingPercent)
         assertEquals(8, loaded.landscapeBottomPaddingPercent)
         assertEquals(ThemeMode.SYSTEM, loaded.themeMode)
+    }
+
+    @Test
+    fun activeLanguageFallsBackAndRoundTripsWithoutAffectingConfig() {
+        val prefs = InMemorySharedPreferences()
+        val store = ConfigStore(prefs)
+
+        assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.TH_TH))
+        assertEquals(SubtypeId.EN_US, store.loadActiveLanguage(SubtypeId.EN_US))
+
+        prefs.data[ConfigStore.KEY_ACTIVE_LANGUAGE] = 42
+        assertEquals(SubtypeId.EN_US, store.loadActiveLanguage(SubtypeId.EN_US))
+
+        prefs.data[ConfigStore.KEY_ACTIVE_LANGUAGE] = "FR_FR"
+        assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.TH_TH))
+
+        val customConfig = Config(heightPercent = 40, themeMode = ThemeMode.LIGHT)
+        store.save(customConfig)
+        store.saveActiveLanguage(SubtypeId.TH_TH)
+        assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.EN_US))
+        assertEquals(customConfig, store.load())
+
+        val updatedConfig = customConfig.copy(heightPercent = 36)
+        store.save(updatedConfig)
+        assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.EN_US))
+
+        store.saveActiveLanguage(SubtypeId.EN_US)
+        assertEquals(SubtypeId.EN_US, store.loadActiveLanguage(SubtypeId.TH_TH))
+        assertEquals(updatedConfig, store.load())
     }
 
     private class InMemorySharedPreferences : SharedPreferences {

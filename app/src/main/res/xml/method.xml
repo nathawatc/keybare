@@ -1,17 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
-    android:settingsActivity="io.github.nathawatc.keybare.SettingsActivity"
-    android:supportsSwitchingToNextInputMethod="true">
+    android:settingsActivity="io.github.nathawatc.keybare.SettingsActivity">
     <subtype
-        android:label="@string/subtype_en_us"
-        android:languageTag="en-US"
-        android:imeSubtypeLocale="en_US"
+        android:label="@string/subtype_en_th"
         android:imeSubtypeMode="keyboard"
         android:isAsciiCapable="true" />
-    <subtype
-        android:label="@string/subtype_th_th"
-        android:languageTag="th-TH"
-        android:imeSubtypeLocale="th_TH"
-        android:imeSubtypeMode="keyboard"
-        android:isAsciiCapable="false" />
 </input-method>
