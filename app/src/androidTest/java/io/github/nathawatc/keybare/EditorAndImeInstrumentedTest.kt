@@ -1,6 +1,7 @@
 package io.github.nathawatc.keybare
 
 import android.content.Context
+import android.graphics.Rect
 import android.os.SystemClock
 import android.text.Selection
 import android.view.KeyEvent
@@ -175,15 +176,17 @@ class EditorAndImeInstrumentedTest {
                 view.dispatchTouchEvent(MotionEvent.obtain(t0, t0 + 20, MotionEvent.ACTION_UP, qx, qy, 0))
                 assertEquals(listOf("q"), committed)
 
-                // Second pointer down cancels gesture without committing.
+                // Two-finger rollover typing: down 'q' -> pointer down 'w' -> pointer up 'q' -> up 'w' commits ['q', 'w'].
                 committed.clear()
+                val wx = (geom.visualLeft(1) + geom.visualRight(1)) * 0.5f
+                val wy = (geom.visualTop(1) + geom.visualBottom(1)) * 0.5f
                 val props = arrayOf(
                     MotionEvent.PointerProperties().apply { id = 0 },
                     MotionEvent.PointerProperties().apply { id = 1 },
                 )
                 val coords = arrayOf(
                     MotionEvent.PointerCoords().apply { x = qx; y = qy },
-                    MotionEvent.PointerCoords().apply { x = qx + 200f; y = qy },
+                    MotionEvent.PointerCoords().apply { x = wx; y = wy },
                 )
                 val t1 = SystemClock.uptimeMillis()
                 view.dispatchTouchEvent(MotionEvent.obtain(t1, t1, MotionEvent.ACTION_DOWN, qx, qy, 0))
@@ -209,6 +212,66 @@ class EditorAndImeInstrumentedTest {
                     MotionEvent.obtain(
                         t1,
                         t1 + 20,
+                        MotionEvent.ACTION_POINTER_UP or (0 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                        2,
+                        props,
+                        coords,
+                        0,
+                        0,
+                        1f,
+                        1f,
+                        0,
+                        0,
+                        0,
+                        0,
+                    ),
+                )
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t1,
+                        t1 + 30,
+                        MotionEvent.ACTION_UP,
+                        1,
+                        arrayOf(props[1]),
+                        arrayOf(coords[1]),
+                        0,
+                        0,
+                        1f,
+                        1f,
+                        0,
+                        0,
+                        0,
+                        0,
+                    ),
+                )
+                assertEquals(listOf("q", "w"), committed)
+
+                // Reverse release order: down 'q' (id=0) -> pointer down 'w' (id=1) -> pointer up 'w' (id=1) -> up 'q' (id=0).
+                committed.clear()
+                val tReverse = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(MotionEvent.obtain(tReverse, tReverse, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        tReverse,
+                        tReverse + 10,
+                        MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                        2,
+                        props,
+                        coords,
+                        0,
+                        0,
+                        1f,
+                        1f,
+                        0,
+                        0,
+                        0,
+                        0,
+                    ),
+                )
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        tReverse,
+                        tReverse + 20,
                         MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
                         2,
                         props,
@@ -223,10 +286,28 @@ class EditorAndImeInstrumentedTest {
                         0,
                     ),
                 )
-                view.dispatchTouchEvent(MotionEvent.obtain(t1, t1 + 30, MotionEvent.ACTION_UP, qx, qy, 0))
-                assertTrue(committed.isEmpty())
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        tReverse,
+                        tReverse + 30,
+                        MotionEvent.ACTION_UP,
+                        1,
+                        arrayOf(props[0]),
+                        arrayOf(coords[0]),
+                        0,
+                        0,
+                        1f,
+                        1f,
+                        0,
+                        0,
+                        0,
+                        0,
+                    ),
+                )
+                assertEquals(listOf("q", "w"), committed)
 
                 // Space drag past threshold suppresses space commit even when cursor step returns false.
+                committed.clear()
                 val spaceIdx = (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.kind(it) == LayoutSpec.KEY_SPACE }
                 val sx = (geom.visualLeft(spaceIdx) + geom.visualRight(spaceIdx)) * 0.5f
                 val sy = (geom.visualTop(spaceIdx) + geom.visualBottom(spaceIdx)) * 0.5f
@@ -248,33 +329,33 @@ class EditorAndImeInstrumentedTest {
 
         val store = ConfigStore(context)
         val original = store.load()
-        val updated = Config(40, 85, 3, 2, 6, ThemeMode.DARK)
+        val updated = Config(40, 85, 3, 2, 6, ThemeMode.DARK, showNumberRow = true)
         store.save(updated)
         assertEquals(updated, store.load())
 
-        // Verify preference file contains ONLY the six configuration keys (no user text).
+        // Verify preference file contains ONLY the seven configuration keys + optional active_language (no user text).
         val prefs = deContext.getSharedPreferences(ConfigStore.PREFS_NAME, Context.MODE_PRIVATE)
         val hadSavedLanguage = prefs.contains(ConfigStore.KEY_ACTIVE_LANGUAGE)
         val originalLanguageRaw = prefs.getString(ConfigStore.KEY_ACTIVE_LANGUAGE, null)
-        assertEquals(6, prefs.all.size)
-        store.saveActiveLanguage(SubtypeId.TH_TH)
-        assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.EN_US))
-        store.saveActiveLanguage(SubtypeId.EN_US)
-        assertEquals(SubtypeId.EN_US, store.loadActiveLanguage(SubtypeId.TH_TH))
-        val expectedKeys = setOf(
+        val configKeys = setOf(
             ConfigStore.KEY_HEIGHT_PERCENT,
             ConfigStore.KEY_FONT_SCALE_PERCENT,
             ConfigStore.KEY_SIDE_PADDING_PERCENT,
             ConfigStore.KEY_PORTRAIT_BOTTOM_PADDING_PERCENT,
             ConfigStore.KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT,
             ConfigStore.KEY_THEME_MODE,
-            ConfigStore.KEY_ACTIVE_LANGUAGE,
+            ConfigStore.KEY_SHOW_NUMBER_ROW,
         )
-        assertEquals(expectedKeys, prefs.all.keys)
+        assertEquals(configKeys, prefs.all.keys - ConfigStore.KEY_ACTIVE_LANGUAGE)
+        store.saveActiveLanguage(SubtypeId.TH_TH)
+        assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.EN_US))
+        store.saveActiveLanguage(SubtypeId.EN_US)
+        assertEquals(SubtypeId.EN_US, store.loadActiveLanguage(SubtypeId.TH_TH))
+        assertEquals(configKeys + ConfigStore.KEY_ACTIVE_LANGUAGE, prefs.all.keys)
         if (hadSavedLanguage && originalLanguageRaw != null) {
-            prefs.edit().putString(ConfigStore.KEY_ACTIVE_LANGUAGE, originalLanguageRaw).commit()
+            prefs.edit().putString(ConfigStore.KEY_ACTIVE_LANGUAGE, originalLanguageRaw).apply()
         } else {
-            prefs.edit().remove(ConfigStore.KEY_ACTIVE_LANGUAGE).commit()
+            prefs.edit().remove(ConfigStore.KEY_ACTIVE_LANGUAGE).apply()
         }
         store.save(original)
 
@@ -359,6 +440,145 @@ class EditorAndImeInstrumentedTest {
 
                 tapKey(LayoutSpec.KEY_LANGUAGE)
                 assertEquals("TH_BASE", view.currentLayoutSpec.id)
+            }
+        }
+    }
+
+    @Test
+    fun popupHeadroomPlacesRow0PopupAboveKeyAndPreselectsFirstSecondary() {
+        val committed = ArrayList<String>()
+        lateinit var view: KeyboardView
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val host = ImeTestHostFixture(activity)
+                val state = KeyboardState().apply {
+                    onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+                }
+                val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
+                val config = Config()
+
+                view = KeyboardView(activity)
+                view.actionListener = object : KeyboardActionListener {
+                    override fun onCommitText(text: String, keyKind: Byte) {
+                        committed.add(text)
+                    }
+
+                    override fun onDelete(): Boolean = false
+                    override fun onEnter() = Unit
+                    override fun onShiftTap() = Unit
+                    override fun onToggleSymbols() = Unit
+                    override fun onToggleLanguage() = Unit
+                    override fun onTogglePhoneSymbols() = Unit
+                    override fun onSpaceCursorStep(direction: Int): Boolean = false
+                    override fun onSpaceCursorDragEnd() = Unit
+                }
+
+                host.keyboardSlot.addView(view)
+                view.bindState(state, config, ref, generation = 1)
+                view.measure(
+                    MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(2400, MeasureSpec.AT_MOST),
+                )
+                view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+            }
+
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            var qx = 0f
+            var qy = 0f
+            var qVisualTop = 0
+            scenario.onActivity {
+                val geom = view.currentGeometry
+                assertTrue(geom.interactiveTop > 0)
+                qVisualTop = geom.visualTop(0)
+                qx = (geom.visualLeft(0) + geom.visualRight(0)) * 0.5f
+                qy = (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f
+                val t0 = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, qx, qy, 0))
+            }
+
+            SystemClock.sleep(430L)
+            instrumentation.waitForIdleSync()
+
+            scenario.onActivity {
+                assertTrue(view.isSecondaryPanelShowing())
+                val panelRect = Rect()
+                assertTrue(view.copySecondaryPanelRect(panelRect))
+                assertTrue("Expected popup above row 0 key ($panelRect vs top=$qVisualTop)", panelRect.top >= 0 && panelRect.bottom < qVisualTop)
+                assertEquals(0, view.openPanelSelectedIndex)
+                val tUp = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(MotionEvent.obtain(tUp - 430L, tUp, MotionEvent.ACTION_UP, qx, qy, 0))
+                assertEquals(listOf("1"), committed)
+            }
+
+            // Long-pressing '.' selects '?' (index 0) placed directly above '.'.
+            committed.clear()
+            var px = 0f
+            var py = 0f
+            var periodCenterX = 0
+            var periodVisualTop = 0
+            scenario.onActivity {
+                val spec = view.currentLayoutSpec
+                val geom = view.currentGeometry
+                val periodIdx = (0 until spec.keyCount).first { spec.primaryOutput(it) == "." }
+                periodCenterX = (geom.visualLeft(periodIdx) + geom.visualRight(periodIdx)) / 2
+                periodVisualTop = geom.visualTop(periodIdx)
+                px = periodCenterX.toFloat()
+                py = (geom.visualTop(periodIdx) + geom.visualBottom(periodIdx)) * 0.5f
+                val t0 = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, px, py, 0))
+            }
+
+            SystemClock.sleep(430L)
+            instrumentation.waitForIdleSync()
+
+            scenario.onActivity {
+                assertTrue(view.isSecondaryPanelShowing())
+                assertEquals(0, view.openPanelSelectedIndex)
+                val panelRect = Rect()
+                assertTrue(view.copySecondaryPanelRect(panelRect))
+                assertTrue(panelRect.bottom < periodVisualTop)
+                val sec0Rect = Rect()
+                assertTrue(view.copySecondaryCellRect(0, sec0Rect))
+                assertTrue(
+                    "First secondary cell $sec0Rect should lie directly above anchor center $periodCenterX",
+                    periodCenterX in sec0Rect.left..sec0Rect.right,
+                )
+                val tUp = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(MotionEvent.obtain(tUp - 430L, tUp, MotionEvent.ACTION_UP, px, py, 0))
+                assertEquals(listOf("?"), committed)
+            }
+        }
+    }
+
+    @Test
+    fun showNumberRowRendersFiveRowEnglishAndSixRowThaiCleanly() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val host = ImeTestHostFixture(activity)
+                val state = KeyboardState().apply {
+                    onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+                }
+                val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
+                val config = Config(showNumberRow = true)
+
+                val view = KeyboardView(activity)
+                host.keyboardSlot.addView(view)
+                view.bindState(state, config, ref, generation = 1)
+                view.measure(
+                    MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(2400, MeasureSpec.AT_MOST),
+                )
+                view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+
+                assertEquals("EN_BASE_NUM", view.currentLayoutSpec.id)
+                assertEquals(5, view.currentLayoutSpec.rowCount)
+                assertTrue(view.currentGeometry.isUsable)
+
+                state.onToggleLanguage()
+                view.applyStateChange(state, generation = 1)
+                assertEquals("TH_BASE_NUM", view.currentLayoutSpec.id)
+                assertEquals(6, view.currentLayoutSpec.rowCount)
+                assertTrue(view.currentGeometry.isUsable)
             }
         }
     }

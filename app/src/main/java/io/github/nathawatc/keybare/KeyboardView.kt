@@ -44,7 +44,8 @@ class KeyboardView(context: Context) : View(context) {
     private var systemInsetLeft: Int = 0
     private var systemInsetRight: Int = 0
     private var systemInsetBottom: Int = 0
-    private var activeSpec: LayoutSpec = Layouts.resolve(state)
+    private var popupHeadroomPx: Int = 0
+    private var activeSpec: LayoutSpec = Layouts.resolve(state, config.showNumberRow)
     private var geometry: LayoutGeometry = LayoutGeometry.EMPTY
     private var fittedLabels: FittedLabels = FittedLabels.EMPTY
     private var palette: KeyboardPalette = KeyboardTheme.resolvePalette(
@@ -83,6 +84,8 @@ class KeyboardView(context: Context) : View(context) {
     private var panelSizes: FloatArray = FloatArray(0)
     private var panelX: FloatArray = FloatArray(0)
     private var panelBaselineY: FloatArray = FloatArray(0)
+    private var panelCellToSecondary: IntArray = IntArray(0)
+    private var panelSecondaryToCell: IntArray = IntArray(0)
 
     private var accessibilityProvider: KeyboardAccessibilityProvider? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -254,10 +257,11 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     internal fun copySecondaryCellRect(secondaryIndex: Int, outRect: Rect): Boolean {
-        if (panelKeyIndex < 0 || secondaryIndex !in 0 until panelItemCount) {
+        if (panelKeyIndex < 0 || secondaryIndex !in 0 until panelItemCount || secondaryIndex >= panelSecondaryToCell.size) {
             return false
         }
-        val left = panelContentLeft + secondaryIndex * panelCellWidth
+        val cell = panelSecondaryToCell[secondaryIndex]
+        val left = panelContentLeft + cell * panelCellWidth
         outRect.set(left, panelContentTop, left + panelCellWidth, panelContentBottom)
         return true
     }
@@ -361,7 +365,14 @@ class KeyboardView(context: Context) : View(context) {
 
         val availableForKeyboard = (maxAvailableHeight - systemInsetBottom).coerceAtLeast(0)
         val desiredKeyboardHeight = computeDesiredKeyboardHeightPx(referenceMetrics, config, availableForKeyboard)
-        val desiredTotalHeight = (desiredKeyboardHeight + systemInsetBottom).coerceAtMost(maxAvailableHeight)
+        val spareAboveKeyboard = (maxAvailableHeight - systemInsetBottom - desiredKeyboardHeight).coerceAtLeast(0)
+        popupHeadroomPx = if (desiredKeyboardHeight > 0 && heightMode != MeasureSpec.EXACTLY) {
+            computePopupHeadroomPx(desiredKeyboardHeight).coerceAtMost(spareAboveKeyboard)
+        } else {
+            0
+        }
+        val desiredTotalHeight = (desiredKeyboardHeight + systemInsetBottom + popupHeadroomPx)
+            .coerceAtMost(maxAvailableHeight)
         val measuredHeight = if (heightMode == MeasureSpec.EXACTLY) {
             heightSize
         } else {
@@ -369,6 +380,19 @@ class KeyboardView(context: Context) : View(context) {
         }.coerceAtLeast(0)
 
         setMeasuredDimension(measuredWidth, measuredHeight)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (width > 0 && height > 0 && (
+                geometry.viewWidthPx != width ||
+                    geometry.viewHeightPx != height ||
+                    geometry.interactiveTop != popupHeadroomPx
+                )
+        ) {
+            rebuildGeometryAndLabels()
+            accessibilityProvider?.notifyLayoutChanged()
+        }
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -407,17 +431,40 @@ class KeyboardView(context: Context) : View(context) {
                 )
             }
 
-            MotionEvent.ACTION_POINTER_DOWN -> touchMachine.onPointerDown()
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                val idx = event.actionIndex
+                val pid = event.getPointerId(idx)
+                val px = event.getX(idx)
+                val py = event.getY(idx)
+                val shouldHandle = touchMachine.mode != TouchMode.PRESSED || geometry.findKeyAt(px, py) >= 0
+                if (shouldHandle && touchMachine.prepareForRollover(activeSpec)) {
+                    // Re-read layout/epoch after rollover commit (e.g., Shift or Language switch).
+                    touchMachine.onDown(
+                        pointerId = pid,
+                        pointerCount = event.pointerCount,
+                        x = px,
+                        y = py,
+                        spec = activeSpec,
+                        geometry = geometry,
+                        generation = activeGeneration,
+                        layoutEpoch = state.layoutEpoch,
+                    )
+                }
+            }
 
             MotionEvent.ACTION_MOVE -> {
-                touchMachine.onMove(
-                    pointerId = event.getPointerId(0),
-                    pointerCount = event.pointerCount,
-                    x = event.x,
-                    y = event.y,
-                    spec = spec,
-                    geometry = geometry,
-                )
+                val activeId = touchMachine.activePointerId
+                val idx = if (activeId >= 0) event.findPointerIndex(activeId) else -1
+                if (idx >= 0) {
+                    touchMachine.onMove(
+                        pointerId = activeId,
+                        pointerCount = event.pointerCount,
+                        x = event.getX(idx),
+                        y = event.getY(idx),
+                        spec = spec,
+                        geometry = geometry,
+                    )
+                }
             }
 
             MotionEvent.ACTION_POINTER_UP -> {
@@ -445,10 +492,11 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        canvas.drawColor(palette.background)
         if (!geometry.isUsable) {
             return
         }
+        fillPaint.color = palette.background
+        canvas.drawRect(0f, geometry.interactiveTop.toFloat(), width.toFloat(), height.toFloat(), fillPaint)
 
         val spec = activeSpec
         val pressedKey = touchMachine.activeKeyIndex
@@ -538,9 +586,10 @@ class KeyboardView(context: Context) : View(context) {
 
         val selected = touchMachine.selectedSecondaryIndex
         for (j in 0 until panelItemCount) {
+            val secIdx = panelCellToSecondary[j]
             val cellLeft = panelContentLeft + j * panelCellWidth
             val cellRight = cellLeft + panelCellWidth
-            if (j == selected) {
+            if (secIdx == selected) {
                 fillPaint.color = palette.panelSelectedFill
                 reusableRectF.set(
                     cellLeft.toFloat(),
@@ -551,7 +600,7 @@ class KeyboardView(context: Context) : View(context) {
                 canvas.drawRoundRect(reusableRectF, keyCornerRadiusPx, keyCornerRadiusPx, fillPaint)
             }
             textPaint.textSize = panelSizes[j]
-            textPaint.color = if (j == selected) palette.panelSelectedText else palette.panelText
+            textPaint.color = if (secIdx == selected) palette.panelSelectedText else palette.panelText
             canvas.save()
             canvas.clipRect(cellLeft, panelContentTop, cellRight, panelContentBottom)
             canvas.drawText(panelLabels[j], panelX[j], panelBaselineY[j], textPaint)
@@ -578,15 +627,21 @@ class KeyboardView(context: Context) : View(context) {
         val usableBottom = (height - systemInsetBottom).coerceAtLeast(1)
         val anchorCenterX = (geometry.visualLeft(keyIndex) + geometry.visualRight(keyIndex)) / 2
         val maxLeft = (usableRight - panelW).coerceAtLeast(systemInsetLeft)
-        val panelLeft = (anchorCenterX - panelW / 2).coerceIn(systemInsetLeft, maxLeft)
+        val idealLeft = anchorCenterX - panelPadPx - cellW / 2
+        val panelLeft = idealLeft.coerceIn(systemInsetLeft, maxLeft)
         val panelRight = (panelLeft + panelW).coerceAtMost(usableRight)
 
         val panelH = (geometry.rowHeightPx * 9 / 10).coerceIn(24.coerceAtMost(usableBottom), usableBottom)
         var panelBottom = geometry.visualTop(keyIndex) - panelGapPx
         var panelTop = panelBottom - panelH
         if (panelTop < 0) {
-            panelTop = (geometry.visualBottom(keyIndex) + panelGapPx).coerceAtMost((usableBottom - panelH).coerceAtLeast(0))
-            panelBottom = (panelTop + panelH).coerceAtMost(usableBottom)
+            if (geometry.visualTop(keyIndex) >= panelH) {
+                panelTop = 0
+                panelBottom = panelH
+            } else {
+                panelTop = (geometry.visualBottom(keyIndex) + panelGapPx).coerceAtMost((usableBottom - panelH).coerceAtLeast(0))
+                panelBottom = (panelTop + panelH).coerceAtMost(usableBottom)
+            }
         }
 
         panelRect.set(panelLeft, panelTop, panelRight, panelBottom)
@@ -597,7 +652,32 @@ class KeyboardView(context: Context) : View(context) {
         panelContentTop = panelTop + panelPadPx
         panelContentBottom = (panelBottom - panelPadPx).coerceAtLeast(panelContentTop + 1)
 
-        panelLabels = Array(count) { j -> spec.secondaryLabel(keyIndex, j) }
+        val cellToSec = IntArray(count)
+        val secToCell = IntArray(count)
+        val defaultCell = ((anchorCenterX - panelContentLeft) / cellW).coerceIn(0, count - 1)
+        cellToSec[defaultCell] = 0
+        secToCell[0] = defaultCell
+        var nextSec = 1
+        var offset = 1
+        while (nextSec < count) {
+            val rightCell = defaultCell + offset
+            if (rightCell < count) {
+                cellToSec[rightCell] = nextSec
+                secToCell[nextSec] = rightCell
+                nextSec++
+            }
+            val leftCell = defaultCell - offset
+            if (leftCell >= 0 && nextSec < count) {
+                cellToSec[leftCell] = nextSec
+                secToCell[nextSec] = leftCell
+                nextSec++
+            }
+            offset++
+        }
+        panelCellToSecondary = cellToSec
+        panelSecondaryToCell = secToCell
+
+        panelLabels = Array(count) { cell -> spec.secondaryLabel(keyIndex, cellToSec[cell]) }
         panelSizes = FloatArray(count)
         panelX = FloatArray(count)
         panelBaselineY = FloatArray(count)
@@ -628,13 +708,14 @@ class KeyboardView(context: Context) : View(context) {
             panelBaselineY[j] = fitted.baselineY
         }
 
-        return resolveSecondaryIndexAt(anchorCenterX.toFloat())
+        return 0
     }
 
     private fun resolveSecondaryIndexAt(x: Float): Int {
-        if (panelItemCount <= 0 || panelCellWidth <= 0) return -1
+        if (panelItemCount <= 0 || panelCellWidth <= 0 || panelCellToSecondary.size < panelItemCount) return -1
         val offset = (x - panelContentLeft).toInt()
-        return (offset / panelCellWidth).coerceIn(0, panelItemCount - 1)
+        val cell = (offset / panelCellWidth).coerceIn(0, panelItemCount - 1)
+        return panelCellToSecondary[cell]
     }
 
     private fun clearPanelState() {
@@ -682,8 +763,13 @@ class KeyboardView(context: Context) : View(context) {
         actionListener?.onCommitText(out, LayoutSpec.KEY_TEXT)
     }
 
+    private fun computePopupHeadroomPx(desiredKeyboardHeight: Int): Int {
+        val desired = ((desiredKeyboardHeight * 9) / 40) + panelGapPx + (4f * density).toInt()
+        return desired.coerceAtLeast((48f * density).toInt())
+    }
+
     private fun rebuildGeometryAndLabels() {
-        activeSpec = Layouts.resolve(state)
+        activeSpec = Layouts.resolve(state, config.showNumberRow)
         geometry = LayoutGeometry.compute(
             spec = activeSpec,
             config = config,
@@ -693,6 +779,7 @@ class KeyboardView(context: Context) : View(context) {
             insetLeft = systemInsetLeft,
             insetRight = systemInsetRight,
             insetBottom = systemInsetBottom,
+            topOffsetPx = popupHeadroomPx,
         )
         fittedLabels = FittedLabels.compute(
             spec = activeSpec,

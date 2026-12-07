@@ -169,12 +169,13 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
             return
         }
         interactiveRect.offset(winX, winY)
+        val keyboardTop = interactiveRect.top
         if (view.copySecondaryPanelRect(panelRect)) {
             panelRect.offset(winX, winY)
             interactiveRect.union(panelRect)
         }
-        outInsets.contentTopInsets = interactiveRect.top
-        outInsets.visibleTopInsets = interactiveRect.top
+        outInsets.contentTopInsets = keyboardTop
+        outInsets.visibleTopInsets = keyboardTop
         outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
         outInsets.touchableRegion.set(interactiveRect)
     }
