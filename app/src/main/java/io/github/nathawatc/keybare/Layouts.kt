@@ -16,12 +16,16 @@ import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_TEXT
 
 /** Compile-time immutable layout catalog for English QWERTY, Thai Kedmanee, symbols, and numeric variants. */
 object Layouts {
-    private const val DOTTED_CIRCLE = "\u25CC"
+    private const val COMBINING_DISPLAY_BASE = " "
 
-    val EN_BASE: LayoutSpec = buildEnglishLayout(id = "EN_BASE", shifted = false)
-    val EN_SHIFT: LayoutSpec = buildEnglishLayout(id = "EN_SHIFT", shifted = true)
-    val EN_BASE_NUM: LayoutSpec = buildEnglishLayout(id = "EN_BASE_NUM", shifted = false, withNumberRow = true)
-    val EN_SHIFT_NUM: LayoutSpec = buildEnglishLayout(id = "EN_SHIFT_NUM", shifted = true, withNumberRow = true)
+    val EN_BASE: LayoutSpec = buildEnglishLayout(id = "EN_BASE", shifted = false, withNumberRow = false, withSpecialChars = true)
+    val EN_SHIFT: LayoutSpec = buildEnglishLayout(id = "EN_SHIFT", shifted = true, withNumberRow = false, withSpecialChars = true)
+    val EN_BASE_NUM: LayoutSpec = buildEnglishLayout(id = "EN_BASE_NUM", shifted = false, withNumberRow = true, withSpecialChars = true)
+    val EN_SHIFT_NUM: LayoutSpec = buildEnglishLayout(id = "EN_SHIFT_NUM", shifted = true, withNumberRow = true, withSpecialChars = true)
+    val EN_BASE_PLAIN: LayoutSpec = buildEnglishLayout(id = "EN_BASE_PLAIN", shifted = false, withNumberRow = false, withSpecialChars = false)
+    val EN_SHIFT_PLAIN: LayoutSpec = buildEnglishLayout(id = "EN_SHIFT_PLAIN", shifted = true, withNumberRow = false, withSpecialChars = false)
+    val EN_BASE_NUM_PLAIN: LayoutSpec = buildEnglishLayout(id = "EN_BASE_NUM_PLAIN", shifted = false, withNumberRow = true, withSpecialChars = false)
+    val EN_SHIFT_NUM_PLAIN: LayoutSpec = buildEnglishLayout(id = "EN_SHIFT_NUM_PLAIN", shifted = true, withNumberRow = true, withSpecialChars = false)
 
     val TH_BASE: LayoutSpec = buildThaiBaseLayout()
     val TH_SHIFT: LayoutSpec = buildThaiShiftLayout()
@@ -42,16 +46,20 @@ object Layouts {
     val NUM_TIME: LayoutSpec = buildNumericTime()
     val NUM_DATETIME: LayoutSpec = buildNumericDatetime()
 
-    /** Resolves the immutable layout corresponding to [state] and number-row preference. */
-    fun resolve(state: KeyboardState, showNumberRow: Boolean = false): LayoutSpec = when (state.page) {
+    /** Resolves the immutable layout corresponding to [state] and user preferences. */
+    fun resolve(
+        state: KeyboardState,
+        showNumberRow: Boolean = false,
+        showSpecialChars: Boolean = true,
+    ): LayoutSpec = when (state.page) {
         KeyboardPage.ALPHABET -> {
             val isShifted = state.shiftState != ShiftState.OFF
             when (state.effectiveAlphabetSubtype) {
                 SubtypeId.EN_US -> when {
-                    showNumberRow && isShifted -> EN_SHIFT_NUM
-                    showNumberRow -> EN_BASE_NUM
-                    isShifted -> EN_SHIFT
-                    else -> EN_BASE
+                    showNumberRow && showSpecialChars -> if (isShifted) EN_SHIFT_NUM else EN_BASE_NUM
+                    showNumberRow -> if (isShifted) EN_SHIFT_NUM_PLAIN else EN_BASE_NUM_PLAIN
+                    showSpecialChars -> if (isShifted) EN_SHIFT else EN_BASE
+                    else -> if (isShifted) EN_SHIFT_PLAIN else EN_BASE_PLAIN
                 }
 
                 SubtypeId.TH_TH -> when {
@@ -96,6 +104,7 @@ object Layouts {
             b.text(
                 row = 0,
                 output = d,
+                hint = if (withThaiSecondaries) thaiDigits[i] else null,
                 secondaries = if (withThaiSecondaries) arrayOf(thaiDigits[i]) else null,
                 width = 100,
                 a11y = "Digit $d",
@@ -107,6 +116,7 @@ object Layouts {
         id: String,
         shifted: Boolean,
         withNumberRow: Boolean = false,
+        withSpecialChars: Boolean = true,
     ): LayoutSpec {
         val rowOffset = if (withNumberRow) 1 else 0
         val b = LayoutBuilder(id, rowCount = 4 + rowOffset)
@@ -116,30 +126,53 @@ object Layouts {
 
         val row0 = arrayOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
         val row0Digits = arrayOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+        val row0Specials = arrayOf("_", "\\", "|", "=", "[", "]", "<", ">", "{", "}")
         for (i in row0.indices) {
             val ch = if (shifted) row0[i].uppercase() else row0[i]
-            val digit = row0Digits[i]
+            val keyHint = when {
+                !withNumberRow -> row0Digits[i]
+                withSpecialChars -> row0Specials[i]
+                else -> null
+            }
             b.text(
                 row = rowOffset,
                 output = ch,
-                hint = if (withNumberRow) null else digit,
-                secondaries = if (withNumberRow) null else arrayOf(digit),
+                hint = keyHint,
+                secondaries = if (keyHint != null) arrayOf(keyHint) else null,
                 width = 100,
                 a11y = englishLetterDescription(ch),
             )
         }
 
         val row1 = arrayOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
-        for (letter in row1) {
-            val ch = if (shifted) letter.uppercase() else letter
-            b.text(row = 1 + rowOffset, output = ch, width = 100, a11y = englishLetterDescription(ch))
+        val row1Specials = arrayOf("@", "#", "$", "%", "&", "-", "+", "(", ")")
+        for (i in row1.indices) {
+            val ch = if (shifted) row1[i].uppercase() else row1[i]
+            val special = if (withSpecialChars) row1Specials[i] else null
+            b.text(
+                row = 1 + rowOffset,
+                output = ch,
+                hint = special,
+                secondaries = if (special != null) arrayOf(special) else null,
+                width = 100,
+                a11y = englishLetterDescription(ch),
+            )
         }
 
         b.functional(row = 2 + rowOffset, kind = KEY_SHIFT, label = "\u21E7", compact = "\u21E7", width = 150, a11y = "Shift")
         val row2 = arrayOf("z", "x", "c", "v", "b", "n", "m")
-        for (letter in row2) {
-            val ch = if (shifted) letter.uppercase() else letter
-            b.text(row = 2 + rowOffset, output = ch, width = 100, a11y = englishLetterDescription(ch))
+        val row2Specials = arrayOf("*", "\"", "'", ":", ";", "!", "?")
+        for (i in row2.indices) {
+            val ch = if (shifted) row2[i].uppercase() else row2[i]
+            val special = if (withSpecialChars) row2Specials[i] else null
+            b.text(
+                row = 2 + rowOffset,
+                output = ch,
+                hint = special,
+                secondaries = if (special != null) arrayOf(special) else null,
+                width = 100,
+                a11y = englishLetterDescription(ch),
+            )
         }
         b.delete(row = 2 + rowOffset, width = 150)
 
@@ -148,6 +181,7 @@ object Layouts {
         b.text(
             row = 3 + rowOffset,
             output = ",",
+            hint = ";",
             secondaries = arrayOf(";", ":"),
             width = 90,
             a11y = "Comma",
@@ -173,7 +207,7 @@ object Layouts {
             appendNumberRow(b, withThaiSecondaries = true)
         }
         val thaiSignsOutputs = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", "\u0E4E")
-        val thaiSignsLabels = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", DOTTED_CIRCLE + "\u0E4E")
+        val thaiSignsLabels = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", COMBINING_DISPLAY_BASE + "\u0E4E")
 
         fun digitHint(digit: String): String? = if (withNumberRow) null else digit
         fun digitAndThaiSecondaries(asciiDigit: String, thaiDigit: String): Array<String>? =
@@ -183,6 +217,7 @@ object Layouts {
         b.text(
             row = rowOffset,
             output = "\u0E45",
+            hint = "\u0E4F",
             secondaries = thaiSignsOutputs,
             secondaryLabels = thaiSignsLabels,
             width = 100,
@@ -192,7 +227,7 @@ object Layouts {
         b.text(
             row = rowOffset,
             output = "-",
-            hint = digitHint("2"),
+            hint = if (withNumberRow) "_" else "2",
             secondaries = if (withNumberRow) arrayOf("_") else arrayOf("2", "\u0E52", "_"),
             width = 100,
             a11y = "Hyphen",
@@ -264,7 +299,7 @@ object Layouts {
             appendNumberRow(b, withThaiSecondaries = true)
         }
         val thaiSignsOutputs = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", "\u0E4E")
-        val thaiSignsLabels = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", DOTTED_CIRCLE + "\u0E4E")
+        val thaiSignsLabels = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", COMBINING_DISPLAY_BASE + "\u0E4E")
 
         // Row 0 (+offset): + ๑ ๒ ๓ ๔ ู ฿ ๕ ๖ ๗ ๘ ๙
         b.text(row = rowOffset, output = "+", width = 100, a11y = "Plus")
@@ -293,6 +328,7 @@ object Layouts {
         b.text(
             row = r1,
             output = "\u0E2F",
+            hint = "\u0E4F",
             secondaries = thaiSignsOutputs,
             secondaryLabels = thaiSignsLabels,
             width = 100,
@@ -669,9 +705,9 @@ object Layouts {
             text(
                 row = row,
                 output = mark,
-                label = DOTTED_CIRCLE + mark,
+                label = COMBINING_DISPLAY_BASE + mark,
                 width = width,
-                a11y = "Thai mark $DOTTED_CIRCLE$mark",
+                a11y = "Thai mark $mark",
             )
         }
 

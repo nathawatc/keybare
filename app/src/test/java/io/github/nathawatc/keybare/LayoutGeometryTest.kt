@@ -11,6 +11,10 @@ class LayoutGeometryTest {
         Layouts.EN_SHIFT,
         Layouts.EN_BASE_NUM,
         Layouts.EN_SHIFT_NUM,
+        Layouts.EN_BASE_PLAIN,
+        Layouts.EN_SHIFT_PLAIN,
+        Layouts.EN_BASE_NUM_PLAIN,
+        Layouts.EN_SHIFT_NUM_PLAIN,
         Layouts.TH_BASE,
         Layouts.TH_SHIFT,
         Layouts.TH_BASE_NUM,
@@ -134,7 +138,7 @@ class LayoutGeometryTest {
     @Test
     fun calculationIsPureAndDeterministic() {
         val ref = ReferenceMetrics(1081, 2401, isLandscape = false)
-        val config = Config(37, 82, 3, 2, 5, ThemeMode.DARK)
+        val config = Config(37, 82, 3, 2, 5)
         val a = LayoutGeometry.compute(Layouts.TH_BASE, config, ref, 1081, 888)
         val b = LayoutGeometry.compute(Layouts.TH_BASE, config, ref, 1081, 888)
         assertEquals(a.keyCount, b.keyCount)

@@ -38,6 +38,8 @@ class LabelFitterTest {
             for (spec in listOf(
                 Layouts.EN_BASE,
                 Layouts.EN_BASE_NUM,
+                Layouts.EN_BASE_PLAIN,
+                Layouts.EN_BASE_NUM_PLAIN,
                 Layouts.TH_BASE,
                 Layouts.TH_SHIFT,
                 Layouts.TH_BASE_NUM,

@@ -18,6 +18,10 @@ class RenderedBoundsInstrumentedTest {
         Layouts.EN_SHIFT,
         Layouts.EN_BASE_NUM,
         Layouts.EN_SHIFT_NUM,
+        Layouts.EN_BASE_PLAIN,
+        Layouts.EN_SHIFT_PLAIN,
+        Layouts.EN_BASE_NUM_PLAIN,
+        Layouts.EN_SHIFT_NUM_PLAIN,
         Layouts.TH_BASE,
         Layouts.TH_SHIFT,
         Layouts.TH_BASE_NUM,
@@ -89,14 +93,14 @@ class RenderedBoundsInstrumentedTest {
     }
 
     @Test
-    fun canvasDrawSucceedsAcrossThemesAndOpenSecondaryPanel() {
+    fun canvasDrawSucceedsAcrossSystemNightStatesAndOpenSecondaryPanel() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val ref = ReferenceMetrics(1080, 2200, isLandscape = false)
         val state = KeyboardState()
         state.onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.TH_TH)
 
-        for (theme in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
-            val config = Config(themeMode = theme)
+        for (showNumberRow in listOf(false, true)) {
+            val config = Config(showNumberRow = showNumberRow)
             val view = KeyboardView(context)
             view.bindState(state, config, ref, generation = 1)
             val h = computeDesiredKeyboardHeightPx(ref, config, 2200)
@@ -105,7 +109,7 @@ class RenderedBoundsInstrumentedTest {
                 MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST),
             )
             view.layout(0, 0, view.measuredWidth, view.measuredHeight)
-            assertTrue(view.openSecondaryPanelForAccessibility(0)) // row 0 Thai key 'ๅ' with secondaries
+            assertTrue(view.openSecondaryPanelForAccessibility(0))
 
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)

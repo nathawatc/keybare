@@ -174,7 +174,7 @@ class FittedLabels private constructor(
                 if (rawPrimary != null && rawPrimary.isNotEmpty() && pW > 0f && pBottom > pTop) {
                     val isFunctionalOrWide = spec.isFunctional(i) ||
                         kind == LayoutSpec.KEY_SPACE ||
-                        (rawPrimary.length > 1 && rawPrimary[0] != '\u25CC')
+                        (rawPrimary.length > 1 && !(rawPrimary.length == 2 && rawPrimary[0] == ' '))
                     val heightRatio = if (isFunctionalOrWide) PRIMARY_FUNC_HEIGHT_RATIO else PRIMARY_CHAR_HEIGHT_RATIO
                     val nominalScaled = min(rowH * heightRatio, pW * PRIMARY_WIDTH_RATIO) * scaleFactor
 
@@ -301,13 +301,16 @@ class FittedLabels private constructor(
             val fits = scratch.inkWidth <= rectW + FIT_TOLERANCE_PX &&
                 scratch.inkHeight <= rectH + FIT_TOLERANCE_PX
 
+            val isSpacedMark = text.length == 2 && text[0] == ' ' && scratch.boundsRight > scratch.boundsLeft
+            val boxLeft = if (isSpacedMark) scratch.boundsLeft.toFloat() else scratch.minX
+            val boxRight = if (isSpacedMark) scratch.boundsRight.toFloat() else scratch.maxX
             val rawX = if (rightAligned) {
-                rectRight - scratch.maxX
+                rectRight - boxRight
             } else {
-                (rectLeft + rectRight) * 0.5f - (scratch.minX + scratch.maxX) * 0.5f
+                (rectLeft + rectRight) * 0.5f - (boxLeft + boxRight) * 0.5f
             }
-            val minValidX = rectLeft - scratch.minX
-            val maxValidX = rectRight - scratch.maxX
+            val minValidX = rectLeft - boxLeft
+            val maxValidX = rectRight - boxRight
             val drawX = if (minValidX <= maxValidX) rawX.coerceIn(minValidX, maxValidX) else rawX
 
             val rawBaseline = (rectTop + rectBottom) * 0.5f - (scratch.topExtent + scratch.bottomExtent) * 0.5f
