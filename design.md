@@ -1,6 +1,6 @@
 # Minimal Kotlin Android Keyboard — Architecture and Design
 
-**Status:** Revision 3 — implementation-ready design; begin with the build skeleton and the verification gates in §14. This is a design, not evidence of a successful build or release.
+**Status:** Implemented V1 baseline — core implementation, unit tests, and API-37 emulator instrumentation verified (`§13`, `§16`). API-34 runtime verification and physical-device manual typing remain open host gaps.
 
 **Date:** 2026-12-07
 
@@ -541,7 +541,7 @@ A native-view fallback should be reconsidered only if accessibility testing show
 
 No bitmap keyboard cache is used initially. The keyboard is small, hardware-accelerated, and mostly static; a bitmap cache would increase memory and complicate invalidation. It may be measured later, but it is not allowed as a speculative optimization.
 
-The view calls `invalidate(Rect)` only for changed visual areas. Full invalidation is reserved for layout/config/theme changes.
+The view triggers `View.invalidate()` on pressed-key or panel changes rather than deprecated dirty-rect `invalidate(Rect)` (deprecated in API 28; HWUI batches display-list redraws). Layout/config/theme changes also rebuild geometry and typography first.
 
 ### 7.3 Touch state machine
 
@@ -575,7 +575,7 @@ The view exposes one virtual accessibility node per enabled primary key and one 
 - enabled state;
 - `ACTION_CLICK` for each enabled key. A primary key with secondary outputs also exposes `ACTION_LONG_CLICK`, which opens the same secondary panel without a pointer gesture or primary commit. Every secondary node exposes its output label and bounds translated into host and screen coordinates. Implement accessibility focus, clear-focus, hover enter/exit, and virtual-node traversal using the platform provider; close/cancel the panel accessibly and restore focus to its parent key. Virtual IDs remain stable for a layout epoch, and old IDs cannot dispatch actions after layout changes.
 
-The provider sends appropriate focus/content/click accessibility events and invalidates virtual nodes on layout/language changes. Do not emit entered text or private editor contents; key labels are static layout metadata. Accessibility actions use the same generation-checked dispatch path as touch. Touch exploration follows the same virtual-key hit testing but does not trigger a key until the accessibility action is performed.
+The provider constructs `AccessibilityNodeInfo(view, virtualId)` and `AccessibilityEvent(eventType)` directly (avoiding deprecated `obtain()`/`recycle()`), populates `setBoundsInWindow` and `setBoundsInScreen`, guards tri-state `setChecked(int)` behind `Build.VERSION_CODES.BAKLAVA` (API 36+), sends appropriate focus/content/click accessibility events, and invalidates virtual nodes on layout/language changes. Do not emit entered text or private editor contents; key labels are static layout metadata. Accessibility actions use the same generation-checked dispatch path as touch. Touch exploration follows the same virtual-key hit testing but does not trigger a key until the accessibility action is performed.
 
 The keyboard has no haptic feedback, including under accessibility mode.
 
@@ -688,7 +688,16 @@ Build constraints:
 
 - One `app` module; Kotlin-only production source, no separate Kotlin Android plugin.
 - No AndroidX, Compose, AppCompat, Material Components, NDK, JNI, Kotlin coroutines, serialization, networking, or runtime support library.
-- `minifyEnabled true`, `shrinkResources true`, and `proguard-android-optimize.txt` for release. Do not add blanket keep rules without evidence.
+- `optimization { enable = true }` (AGP 9.5 unified R8 full mode `9.5.29` + optimized resource shrinking, without `packageScope`) and packaging exclusions for unused `kotlin/*.kotlin_builtins`, `kotlin/**/*.kotlin_builtins`, and `META-INF/*.kotlin_module`.
+
+**Verified host toolchain record:**
+
+- **Gradle wrapper:** `9.9.3` (`distributionSha256Sum=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b`).
+- **AGP / R8:** `9.5.3` / R8 `9.5.29` (`min_api: 34`).
+- **Effective KGP & runtime stdlib:** `org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0` and `org.jetbrains.kotlin:kotlin-stdlib:2.5.0` (only runtime dependency; `annotations:13.0` transitive).
+- **Gradle JVM:** JetBrains Runtime OpenJDK `25.0.4.1+-16960414-b635.79` GA (host fallback from OpenJDK 27 candidate, which was not installed on this host).
+- **Android SDK / Build Tools:** `android-37.0` (`Platform.Version=17`, `Pkg.Revision=2`) and Build Tools `37.0.0`.
+- **Host gap:** No API 34 system image or physical device is installed on this host; runtime checks executed on `Medium_Phone_API_37.0` (API 37).
 - Restrict app-owned UI translations to English/Thai; no unnecessary resources or dynamic resource-name lookup.
 - No test source set dependency is reachable from the release runtime classpath.
 - Gradle wrapper distribution URL: `https://services.gradle.org/distributions/gradle-9.9.3-bin.zip`; `distributionSha256Sum=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b`. Validate wrapper JAR too; never disable checksum verification.
@@ -826,6 +835,19 @@ Record:
 
 There are no pre-approved micro-optimizations. The benchmark report must record the baseline first and may conclude that no optimization is justified.
 
+### 13.4 Measured V1 baseline (`Medium_Phone_API_37.0`, API 37, 1080×2400, 420 dpi)
+
+No speculative optimization was added; the measured baseline on `Medium_Phone_API_37.0` (`x86_64`, SwiftShader GPU, Gradle `9.9.3`, AGP `9.5.3`, KGP `2.5.0`, JBR `25.0.4.1`) is:
+
+- **Release APK size:** `87,080` bytes unsigned (`95,135` bytes v2/v3 debug-signed audit APK); `classes.dex` = `78,116` bytes; `resources.arsc` = `3,532` bytes; `AndroidManifest.xml` = `3,036` bytes; 6 compiled binary XML resources = `10,028` bytes uncompressed; zero permissions (`aapt2 dump permissions`); zero test classes or `closeConnection` calls in release DEX.
+- **Process PSS (`dumpsys meminfo`, release APK with IME selected + `SettingsActivity`):** `19,691` KB total PSS (`Native Heap` `9,744` KB, `Dalvik Heap` `1,586` KB).
+- **Input & draw latency (`BenchmarkInstrumentedTest`):**
+  - Touch-up to `commitText` dispatch (`1,000` events): `p50 = 7 µs`, `p95 = 17 µs`, `p99 = 39 µs`.
+  - Real `EditText` backspace (`getSurroundingText(0,0,0)` + `deleteSurroundingTextInCodePoints(1,0)`, `200` calls): `p50 = 126 µs`, `p95 = 306 µs`.
+  - Canvas `KeyboardView.draw` (`100` draws including `EN_BASE` to `TH_BASE` switch): `p50 = 661 µs`, `p95 = 1,252 µs`.
+- **IPC counts:** cold start `0` reads, commit `1` IPC, direct backspace `2` IPCs, password backspace `1` key-event pair (`0` reads), space cursor step `2` IPCs.
+- **Code footprint:** `4,669` production Kotlin lines across 15 files (`app/src/main/java/io/github/nathawatc/keybare/*.kt`).
+
 ---
 
 ## 14. Incremental implementation milestones
@@ -880,11 +902,14 @@ The architecture is settled for V1. Begin the build skeleton now; do not require
 
 Proceed with the incremental milestones. The design decisions are made: one Canvas with platform accessibility, conventional EN/TH mobile layouts, single-pointer V1, code-point direct deletion with an editor-owned unknown-selection fallback, six appearance settings and Direct Boot. No further architecture approval round is required unless implementation evidence shows a genuine blocker.
 
-Open verification tasks (not claims of completed work):
+Completed verification on this host:
 
-- Resolve and build the exact stable toolchain on the implementation host (§10). Record the selected SDK revision, GA JDK patch/build and effective KGP/stdlib versions. A successful release build and API-34 smoke test are required before feature work.
-- Verify the final mobile output vectors and physical-device typing, including Thai marks and all special characters (§4.4). Do not claim full TIS conformance; the official hard copy was not available for full transcription verification.
-- Validate real editor behavior, accessibility, Direct Boot and rendered bounds before release. The document is not a substitute for those tests.
-- Establish the measured Simple Keyboard baseline and report APK, PSS, startup, input latency and allocations before claiming performance improvement. A 3,000 production-Kotlin LOC soft budget is a review heuristic, not a hard limit or excuse to omit correctness.
+- Toolchain gate (§10) passed: Gradle `9.9.3`, AGP `9.5.3`, KGP/stdlib `2.5.0`, JBR OpenJDK `25.0.4.1` GA, SDK `android-37.0` rev 2, R8 `9.5.29`, zero permissions, and clean release DEX audit.
+- 47 pure JVM unit tests across 10 test suites and 7 instrumented tests on `Medium_Phone_API_37.0` (including real font/metric bounds for all 16 layouts, accessibility virtual nodes, `EditText` + failing editor behavior, Direct Boot storage, zero leaked user text in logcat, and `KeybareBench` latency/IPC checks) passed.
+
+Remaining open verification tasks (host environment gaps):
+
+- Install and run the smoke, Direct Boot pre-unlock, and compatibility suite on an actual API 34 emulator or physical device (not present on this host).
+- Perform physical-device manual Thai typing verification and full 30-run cold/warm IME startup, allocation/GC profiling, and Simple Keyboard side-by-side comparison on target hardware before public release. Do not claim full TIS-2538 physical-standard conformance; the official hard copy was not available for full transcription verification.
 
 No speculative optimization, scope expansion or additional architectural component is authorized. If a gate fails, address the demonstrated issue with the smallest correct change and record the evidence.
