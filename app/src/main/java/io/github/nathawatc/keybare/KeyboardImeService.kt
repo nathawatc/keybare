@@ -47,6 +47,12 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
             )
             insets
         }
+        view.bindState(
+            keyboardState = keyboardState,
+            newConfig = currentConfig,
+            newReferenceMetrics = computeReferenceMetrics(),
+            generation = editorSession.generation,
+        )
         keyboardView = view
         return view
     }
@@ -69,7 +75,7 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
         keyboardState.onStartInput(spec, subtype)
 
         val connection = currentInputConnection?.let { PlatformEditorConnection(it) }
-        editorSession.onStartInputView(connection, Locale.forLanguageTag(subtype.languageTag))
+        editorSession.onStartInputView(connection, Locale.forLanguageTag(subtype.languageTag), spec)
 
         keyboardView?.let { view ->
             view.bindState(

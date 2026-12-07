@@ -184,7 +184,12 @@ class EditorSession(
         lifecycle = SessionLifecycle.INPUT_STARTED
     }
 
-    fun onStartInputView(connection: EditorConnection?, locale: Locale) {
+    fun onStartInputView(
+        connection: EditorConnection?,
+        locale: Locale,
+        spec: EditorFieldSpec = fieldSpec,
+    ) {
+        fieldSpec = spec
         activeConnection = connection
         clearSpaceDrag()
         graphemeStepper.setLocale(locale)

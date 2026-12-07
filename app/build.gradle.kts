@@ -32,6 +32,16 @@ android {
         }
     }
 
+    packaging {
+        resources {
+            excludes += listOf(
+                "kotlin/*.kotlin_builtins",
+                "kotlin/**/*.kotlin_builtins",
+                "META-INF/*.kotlin_module",
+            )
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
