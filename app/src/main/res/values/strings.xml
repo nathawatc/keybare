@@ -3,4 +3,15 @@
     <string name="subtype_en_us">English (US)</string>
     <string name="subtype_th_th">Thai (Kedmanee)</string>
     <string name="settings_title">Keybare Settings</string>
+    <string name="settings_height">Keyboard height</string>
+    <string name="settings_font_scale">Keyboard font scale</string>
+    <string name="settings_side_padding">Side padding</string>
+    <string name="settings_portrait_bottom_padding">Portrait bottom padding</string>
+    <string name="settings_landscape_bottom_padding">Landscape bottom padding</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_privacy_notice">Privacy: no network access, no learning, no typing history, and no suggestions.</string>
+    <string name="percent_format">%1$d%%</string>
 </resources>

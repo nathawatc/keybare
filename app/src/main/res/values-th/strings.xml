@@ -3,4 +3,15 @@
     <string name="subtype_en_us">อังกฤษ (สหรัฐอเมริกา)</string>
     <string name="subtype_th_th">ไทย (เกษมณี)</string>
     <string name="settings_title">การตั้งค่า Keybare</string>
+    <string name="settings_height">ความสูงแป้นพิมพ์</string>
+    <string name="settings_font_scale">ขนาดตัวอักษรแป้นพิมพ์</string>
+    <string name="settings_side_padding">ระยะขอบด้านข้าง</string>
+    <string name="settings_portrait_bottom_padding">ระยะขอบล่างแนวตั้ง</string>
+    <string name="settings_landscape_bottom_padding">ระยะขอบล่างแนวนอน</string>
+    <string name="settings_theme">ธีม</string>
+    <string name="settings_theme_system">ตามระบบ</string>
+    <string name="settings_theme_light">สว่าง</string>
+    <string name="settings_theme_dark">มืด</string>
+    <string name="settings_privacy_notice">ความเป็นส่วนตัว: ไม่เชื่อมต่อเครือข่าย ไม่เรียนรู้การพิมพ์ ไม่เก็บประวัติ และไม่มีการเดาคำ</string>
+    <string name="percent_format">%1$d%%</string>
 </resources>

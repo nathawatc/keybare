@@ -1,0 +1,73 @@
+package io.github.nathawatc.keybare
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/**
+ * Persists the six appearance settings in device-protected [SharedPreferences] so
+ * Direct Boot works before credential-protected storage is unlocked. Never stores user text.
+ */
+class ConfigStore internal constructor(
+    private val prefs: SharedPreferences,
+) {
+    constructor(context: Context) : this(
+        context.createDeviceProtectedStorageContext()
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+    )
+
+    fun load(): Config {
+        val height = readInt(KEY_HEIGHT_PERCENT, Config.DEFAULT_HEIGHT_PERCENT)
+        val fontScale = readInt(KEY_FONT_SCALE_PERCENT, Config.DEFAULT_FONT_SCALE_PERCENT)
+        val sidePad = readInt(KEY_SIDE_PADDING_PERCENT, Config.DEFAULT_SIDE_PADDING_PERCENT)
+        val portraitBottom = readInt(
+            KEY_PORTRAIT_BOTTOM_PADDING_PERCENT,
+            Config.DEFAULT_PORTRAIT_BOTTOM_PADDING_PERCENT,
+        )
+        val landscapeBottom = readInt(
+            KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT,
+            Config.DEFAULT_LANDSCAPE_BOTTOM_PADDING_PERCENT,
+        )
+        val themeName = readString(KEY_THEME_MODE)
+        return Config.fromRaw(
+            heightPercent = height,
+            fontScalePercent = fontScale,
+            sidePaddingPercent = sidePad,
+            portraitBottomPaddingPercent = portraitBottom,
+            landscapeBottomPaddingPercent = landscapeBottom,
+            themeName = themeName,
+        )
+    }
+
+    fun save(config: Config) {
+        prefs.edit()
+            .putInt(KEY_HEIGHT_PERCENT, config.heightPercent)
+            .putInt(KEY_FONT_SCALE_PERCENT, config.fontScalePercent)
+            .putInt(KEY_SIDE_PADDING_PERCENT, config.sidePaddingPercent)
+            .putInt(KEY_PORTRAIT_BOTTOM_PADDING_PERCENT, config.portraitBottomPaddingPercent)
+            .putInt(KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT, config.landscapeBottomPaddingPercent)
+            .putString(KEY_THEME_MODE, config.themeMode.name)
+            .apply()
+    }
+
+    private fun readInt(key: String, default: Int): Int = try {
+        prefs.getInt(key, default)
+    } catch (_: ClassCastException) {
+        default
+    }
+
+    private fun readString(key: String): String? = try {
+        prefs.getString(key, null)
+    } catch (_: ClassCastException) {
+        null
+    }
+
+    companion object {
+        const val PREFS_NAME = "keybare_config"
+        const val KEY_HEIGHT_PERCENT = "height_percent"
+        const val KEY_FONT_SCALE_PERCENT = "font_scale_percent"
+        const val KEY_SIDE_PADDING_PERCENT = "side_padding_percent"
+        const val KEY_PORTRAIT_BOTTOM_PADDING_PERCENT = "portrait_bottom_padding_percent"
+        const val KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT = "landscape_bottom_padding_percent"
+        const val KEY_THEME_MODE = "theme_mode"
+    }
+}
