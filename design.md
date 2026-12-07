@@ -15,7 +15,7 @@ The proposed implementation is deliberately small:
 - One immutable, compile-time keyboard data set; no XML keyboard parser or generic layout engine.
 - One main-thread editor session around the current `InputConnection`; no background text worker.
 - One native, programmatically built settings `Activity`; no AndroidX preference framework.
-- Device-protected `SharedPreferences` for six appearance settings; no database and no user-text storage.
+- Device-protected `SharedPreferences` for six appearance settings and the active language enum (`EN_US` / `TH_TH`); no database and no user-text storage.
 - Android framework `InputConnection`, `EditorInfo`, ICU `BreakIterator` for cursor movement only, Canvas text shaping, and accessibility APIs.
 - No dictionaries, composing language model, suggestions, autocorrection, spell checking, gesture typing, emoji/GIF UI, clipboard history, networking, telemetry, analytics, NDK, JNI, or background service.
 - No haptic feedback and no `VIBRATE` permission.
@@ -141,12 +141,12 @@ Simple Keyboard is much smaller, but its current tree still contains 95 Java fil
 
 ### 2.1 Supported input modes
 
-Exactly two IME subtypes are exposed:
+Keybare exposes a single universal ASCII-capable system IME subtype (`English / Thai`, `imeSubtypeMode="keyboard"`, `isAsciiCapable="true"`, without `supportsSwitchingToNextInputMethod="true"`) and manages its two languages internally:
 
-- `en-US`, English QWERTY, ASCII-capable.
-- `th-TH`, Thai Kedmanee.
+- `en-US` (`EN_US`), English QWERTY.
+- `th-TH` (`TH_TH`), Thai Kedmanee.
 
-The current system subtype is the source of truth. The language key requests the next subtype of this IME only; it must not unexpectedly cycle through unrelated installed IMEs.
+**Superseding system multi-subtype switching:** Declaring separate `en-US` and `th-TH` `<subtype>` entries with `InputMethodService.switchToNextInputMethod(true)` causes Android to implicitly enable only the subtype matching the device's system locale (leaving single-locale devices stuck on either English or Thai), while system settings routes directly to `SettingsActivity` and OEMs fragment or restrict `ACTION_INPUT_METHOD_SUBTYPE_SETTINGS`. Using one locale-agnostic ASCII-capable system subtype guarantees both QWERTY and Kedmanee are always available out of the box with 1-tap switching, persists the active language (`EN_US` / `TH_TH`, defaulting from the primary configuration locale when unset) in device-protected `ConfigStore`, and leaves cross-IME switching to Android's system IME switcher.
 
 ### 2.2 Layouts
 
@@ -164,7 +164,7 @@ The runtime layout state has these pages:
 
 - Primary text keys commit exactly their immutable output string.
 - Shift changes the alphabet/symbol page and is consumed after one alphabetic character unless locked by the explicit shift-lock transition.
-- Language switch uses `InputMethodService.switchToNextInputMethod(true)` and refreshes state from `onCurrentInputMethodSubtypeChanged`. If no other subtype is enabled, leave the current subtype unchanged and make the language setup accessible through system IME settings.
+- Language switch toggles directly in-app between `EN_US` and `TH_TH` via `KeyboardState.onToggleLanguage()`, persists the active language in device-protected `ConfigStore`, updates `EditorSession` locale, and refreshes `KeyboardView` (returning from Symbols to Alphabet and clearing shift state). Toggling is ignored on `IME_FLAG_FORCE_ASCII` and `NUMERIC` fields; cross-IME switching remains handled by Android's system IME switcher.
 - Symbol and numeric keys never invoke a dictionary or autocorrection path.
 - Long press opens a drawn secondary-key panel for keys with secondary outputs. The panel is part of the same keyboard view, not a `PopupWindow`.
 - Releasing a selected secondary key commits only that key's output.
@@ -184,7 +184,7 @@ The input classifier is a compact immutable value derived from `EditorInfo`:
 - `TYPE_CLASS_PHONE`: phone/numeric layout with the required phone punctuation.
 - `TYPE_CLASS_DATETIME`: numeric layout with the minimum date/time punctuation needed by the field.
 - `TYPE_NULL`: use the smallest safe legacy `KeyEvent` fallback only when direct text editing is not possible; this is not the normal path.
-- `IME_FLAG_FORCE_ASCII`: select ASCII-capable output where the current field requests it; when the Thai subtype is active, temporarily show the English alphabet for that field without changing the stored/system subtype. Keep symbol/numeric pages ASCII-capable while this flag is set.
+- `IME_FLAG_FORCE_ASCII`: select ASCII-capable output where the current field requests it; when Thai is active, temporarily show the English alphabet for that field without changing the stored active language. Keep symbol/numeric pages ASCII-capable while this flag is set.
 
 Enter resolution is deterministic:
 
@@ -232,7 +232,7 @@ Responsibilities:
 - Apply `KeyboardState` and `Config` to the view.
 - Set input-window insets and cancel active touch state at the correct lifecycle points.
 - Launch settings.
-- Switch subtypes.
+- Toggle and persist the active language (`EN_US` / `TH_TH`).
 
 Resource cost: one service object, one view, one main-thread `Handler` for touch timers. No service thread.
 
@@ -268,7 +268,7 @@ Resource cost: one view and a few reusable `Paint`, `Rect`, and primitive-array 
 
 #### `ConfigStore`
 
-Reads/writes the six settings from one named device-protected `SharedPreferences` file and returns an immutable `Config` snapshot. It does not observe or store input text.
+Reads/writes the six appearance settings (`Config` snapshot) and the separate `active_language` enum (`EN_US` / `TH_TH`) from one named device-protected `SharedPreferences` file so `SettingsActivity` cannot clobber the active language. It does not observe or store input text.
 
 #### `SettingsActivity`
 
@@ -397,7 +397,7 @@ Every editor operation checks both `state == VIEW_SHOWN` where a visible view is
 
 1. Call the framework superclass first.
 2. Load the current configuration snapshot from the device-protected store.
-3. Apply subtype, editor classification, orientation, theme, and geometry.
+3. Apply active language, editor classification, orientation, theme, and geometry.
 4. Bind `getCurrentInputConnection()` to the active generation.
 5. Reset the page to alphabet or numeric as appropriate and derive initial shift from `initialCapsMode`.
 
@@ -560,7 +560,7 @@ Rules:
 - Long press cancels normal commit and draws the secondary panel.
 - `ACTION_MOVE` in the secondary panel changes only the highlighted secondary index.
 - `ACTION_UP` commits once only for an eligible primary tap or selected secondary key. If a repeat tick already dispatched a delete, release never dispatches another. If a space drag crossed its threshold or the gesture was cancelled, release commits nothing. Always clear state and callbacks.
-- `ACTION_CANCEL`, window close, or subtype change dispatches no further editor operation and clears all state. Already dispatched repeat deletions cannot be rolled back.
+- `ACTION_CANCEL`, window close, or language change dispatches no further editor operation and clears all state. Already dispatched repeat deletions cannot be rolled back.
 - Backspace repeat uses one main-thread callback with a generation, layout epoch and pointer check. A short release before the first tick deletes once; the first tick and later ticks each delete once while held. A rejected operation stops the timer. No `Timer`, executor, or thread is created.
 - V1 is deliberately single-pointer. On `ACTION_POINTER_DOWN` or any event reporting more than one active pointer, cancel long press, secondary-panel selection, space dragging, and backspace repeat without committing the partial gesture. Ignore remaining pointer events until the gesture returns to `IDLE`; multi-touch typing is not a V1 requirement.
 
@@ -589,7 +589,7 @@ The keyboard has no haptic feedback, including under accessibility mode.
 
 ### 8.1 Persisted values
 
-Use one device-protected `SharedPreferences` file with these six keys and validated proportional ranges:
+Use one device-protected `SharedPreferences` file (`keybare_config`) storing these six validated appearance settings (plus the separate `active_language` enum key `EN_US` / `TH_TH`, falling back to the primary configuration locale when unset):
 
 | Setting | Stored form | Range/default | Applied to |
 | --- | --- | --- | --- |
@@ -839,14 +839,14 @@ There are no pre-approved micro-optimizations. The benchmark report must record 
 
 No speculative optimization was added; the measured baseline on `Medium_Phone_API_37.0` (`x86_64`, SwiftShader GPU, Gradle `9.9.3`, AGP `9.5.3`, KGP `2.5.0`, JBR `25.0.4.1`) is:
 
-- **Release APK size:** `87,080` bytes unsigned (`95,135` bytes v2/v3 debug-signed audit APK); `classes.dex` = `78,116` bytes; `resources.arsc` = `3,532` bytes; `AndroidManifest.xml` = `3,036` bytes; 6 compiled binary XML resources = `10,028` bytes uncompressed; zero permissions (`aapt2 dump permissions`); zero test classes or `closeConnection` calls in release DEX.
+- **Release APK size:** `86,732` bytes unsigned; `classes.dex` = `78,064` bytes; `resources.arsc` = `3,384` bytes; `AndroidManifest.xml` = `3,036` bytes; 6 compiled binary XML resources = `9,664` bytes uncompressed; zero permissions (`aapt2 dump permissions`); zero test classes or `closeConnection` calls in release DEX.
 - **Process PSS (`dumpsys meminfo`, release APK with IME selected + `SettingsActivity`):** `19,691` KB total PSS (`Native Heap` `9,744` KB, `Dalvik Heap` `1,586` KB).
 - **Input & draw latency (`BenchmarkInstrumentedTest`):**
   - Touch-up to `commitText` dispatch (`1,000` events): `p50 = 7 µs`, `p95 = 17 µs`, `p99 = 39 µs`.
   - Real `EditText` backspace (`getSurroundingText(0,0,0)` + `deleteSurroundingTextInCodePoints(1,0)`, `200` calls): `p50 = 126 µs`, `p95 = 306 µs`.
   - Canvas `KeyboardView.draw` (`100` draws including `EN_BASE` to `TH_BASE` switch): `p50 = 661 µs`, `p95 = 1,252 µs`.
 - **IPC counts:** cold start `0` reads, commit `1` IPC, direct backspace `2` IPCs, password backspace `1` key-event pair (`0` reads), space cursor step `2` IPCs.
-- **Code footprint:** `4,669` production Kotlin lines across 15 files (`app/src/main/java/io/github/nathawatc/keybare/*.kt`).
+- **Code footprint:** `4,702` production Kotlin lines across 15 files (`app/src/main/java/io/github/nathawatc/keybare/*.kt`).
 
 ---
 
@@ -905,7 +905,7 @@ Proceed with the incremental milestones. The design decisions are made: one Canv
 Completed verification on this host:
 
 - Toolchain gate (§10) passed: Gradle `9.9.3`, AGP `9.5.3`, KGP/stdlib `2.5.0`, JBR OpenJDK `25.0.4.1` GA, SDK `android-37.0` rev 2, R8 `9.5.29`, zero permissions, and clean release DEX audit.
-- 47 pure JVM unit tests across 10 test suites and 7 instrumented tests on `Medium_Phone_API_37.0` (including real font/metric bounds for all 16 layouts, accessibility virtual nodes, `EditText` + failing editor behavior, Direct Boot storage, zero leaked user text in logcat, and `KeybareBench` latency/IPC checks) passed.
+- 50 pure JVM unit tests across 10 test suites and 8 instrumented tests on `Medium_Phone_API_37.0` (including real font/metric bounds for all 16 layouts, language-toggle touch events, accessibility virtual nodes, `EditText` + failing editor behavior, Direct Boot storage, zero leaked user text in logcat, and `KeybareBench` latency/IPC checks) passed.
 
 Remaining open verification tasks (host environment gaps):
 
