@@ -47,6 +47,8 @@ class AccessibilityInstrumentedTest {
                     override fun onTogglePhoneSymbols() = Unit
                     override fun onSpaceCursorStep(direction: Int): Boolean = false
                     override fun onSpaceCursorDragEnd() = Unit
+                    override fun onDeleteSwipeStep(direction: Int): Boolean = false
+                    override fun onDeleteSwipeEnd(commit: Boolean) = Unit
                 }
 
                 hostFixture.keyboardSlot.addView(view)

@@ -42,6 +42,7 @@ interface EditorConnection {
     fun performEditorAction(editorAction: Int): Boolean
     fun sendDeleteKeyPair(): Boolean
     fun sendEnterKeyPair(): Boolean
+    fun sendDpadKeyPair(direction: Int): Boolean
 }
 
 /** Wraps the platform [InputConnection] without retaining snapshots or ever calling closeConnection(). */
@@ -73,6 +74,9 @@ class PlatformEditorConnection(
     override fun sendDeleteKeyPair(): Boolean = sendKeyPair(KeyEvent.KEYCODE_DEL)
 
     override fun sendEnterKeyPair(): Boolean = sendKeyPair(KeyEvent.KEYCODE_ENTER)
+
+    override fun sendDpadKeyPair(direction: Int): Boolean =
+        sendKeyPair(if (direction < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
 
     private fun sendKeyPair(keyCode: Int): Boolean {
         val eventTime = SystemClock.uptimeMillis()
@@ -163,12 +167,21 @@ class EditorSession(
     private var activeConnection: EditorConnection? = null
     private var dragActive: Boolean = false
     private var dragGeneration: Int = 0
+    private var dragHasAnchor: Boolean = false
+    private var dragAnchorAbs: Int = UNKNOWN_OFFSET
     private var dragExpectedCursor: Int = UNKNOWN_OFFSET
+
+    private var deleteSwipeActive: Boolean = false
+    private var deleteSwipeGeneration: Int = 0
+    private var deleteSwipeFallbackMode: Boolean = false
+    private var deleteSwipeAnchorEnd: Int = UNKNOWN_OFFSET
+    private var deleteSwipeExpectedStart: Int = UNKNOWN_OFFSET
 
     fun onStartInput(spec: EditorFieldSpec, initialSelStart: Int, initialSelEnd: Int) {
         generation++
         activeConnection = null
         clearSpaceDrag()
+        clearDeleteSwipe()
         graphemeStepper.clear()
         fieldSpec = spec
         if (initialSelStart >= 0 && initialSelEnd >= 0) {
@@ -191,6 +204,7 @@ class EditorSession(
         fieldSpec = spec
         activeConnection = connection
         clearSpaceDrag()
+        clearDeleteSwipe()
         graphemeStepper.setLocale(locale)
         graphemeStepper.clear()
         lifecycle = SessionLifecycle.VIEW_SHOWN
@@ -213,6 +227,7 @@ class EditorSession(
 
     fun onFinishInputView() {
         clearSpaceDrag()
+        clearDeleteSwipe()
         graphemeStepper.clear()
         if (lifecycle == SessionLifecycle.VIEW_SHOWN) {
             lifecycle = SessionLifecycle.INPUT_STARTED
@@ -225,6 +240,7 @@ class EditorSession(
         activeConnection = null
         fieldSpec = EditorFieldSpec.DEFAULT
         clearSpaceDrag()
+        clearDeleteSwipe()
         graphemeStepper.clear()
         reportedSelectionStart = UNKNOWN_OFFSET
         reportedSelectionEnd = UNKNOWN_OFFSET
@@ -236,6 +252,7 @@ class EditorSession(
         generation++
         activeConnection = null
         clearSpaceDrag()
+        clearDeleteSwipe()
         graphemeStepper.clear()
     }
 
@@ -284,7 +301,8 @@ class EditorSession(
 
     /**
      * Steps the cursor by one grapheme cluster using a bounded transient snapshot and
-     * absolute offset verification against the previous accepted step.
+     * absolute offset verification, clamping smoothly at document bounds and falling back
+     * to DPAD key events on sensitive, legacy, or unavailable-surrounding editors.
      */
     fun stepSpaceCursor(direction: Int, expectedGeneration: Int = generation): EditorOutcome {
         if (direction != -1 && direction != 1) {
@@ -292,7 +310,7 @@ class EditorSession(
         }
         val conn = requireActiveConnection(expectedGeneration) ?: return cancelDragWith(EditorOutcome.INVALIDATED)
         if (fieldSpec.isSensitive || fieldSpec.isLegacyTypeNull) {
-            return cancelDragWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
+            return executeMutation(conn) { it.sendDpadKeyPair(direction) }
         }
 
         val snapshot = try {
@@ -303,25 +321,29 @@ class EditorSession(
         }
 
         if (snapshot == null || snapshot.offset < 0 || !hasValidSelectionIndices(snapshot)) {
+            if (!dragActive || dragGeneration != expectedGeneration) {
+                return executeMutation(conn) { it.sendDpadKeyPair(direction) }
+            }
             return cancelDragWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
         }
 
-        if (snapshot.selectionStart != snapshot.selectionEnd) {
-            return cancelDragWith(EditorOutcome.REJECTED)
-        }
-
-        val localCursor = snapshot.selectionStart
+        val localAnchor = minOf(snapshot.selectionStart, snapshot.selectionEnd)
+        val localCursor = maxOf(snapshot.selectionStart, snapshot.selectionEnd)
+        val absAnchorLong = snapshot.offset.toLong() + localAnchor.toLong()
         val absCursorLong = snapshot.offset.toLong() + localCursor.toLong()
-        if (absCursorLong < 0L || absCursorLong > Int.MAX_VALUE.toLong()) {
+        if (absAnchorLong < 0L || absCursorLong > Int.MAX_VALUE.toLong()) {
             return cancelDragWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
         }
+        val absAnchor = absAnchorLong.toInt()
         val absCursor = absCursorLong.toInt()
 
         if (!dragActive || dragGeneration != expectedGeneration) {
             dragActive = true
             dragGeneration = expectedGeneration
+            dragHasAnchor = (absAnchor != absCursor)
+            dragAnchorAbs = absAnchor
             dragExpectedCursor = absCursor
-        } else if (absCursor != dragExpectedCursor) {
+        } else if (absCursor != dragExpectedCursor || (dragHasAnchor && absAnchor != dragAnchorAbs)) {
             return cancelDragWith(EditorOutcome.REJECTED)
         }
 
@@ -330,9 +352,11 @@ class EditorSession(
             graphemeStepper.setText(snapshot.text)
             if (direction < 0) {
                 if (localCursor == 0) {
-                    return cancelDragWith(
-                        if (snapshot.offset > 0) EditorOutcome.SURROUNDING_UNAVAILABLE else EditorOutcome.REJECTED,
-                    )
+                    return if (snapshot.offset == 0) {
+                        EditorOutcome.ACCEPTED
+                    } else {
+                        cancelDragWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
+                    }
                 }
                 val candidate = graphemeStepper.preceding(localCursor)
                 if (candidate < 0 || candidate >= localCursor) {
@@ -345,9 +369,7 @@ class EditorSession(
             } else {
                 val charsAfter = snapshot.text.length - localCursor
                 if (localCursor == snapshot.text.length) {
-                    return cancelDragWith(
-                        if (charsAfter >= SPACE_CONTEXT_WINDOW) EditorOutcome.SURROUNDING_UNAVAILABLE else EditorOutcome.REJECTED,
-                    )
+                    return EditorOutcome.ACCEPTED
                 }
                 val candidate = graphemeStepper.following(localCursor)
                 if (candidate <= localCursor || candidate > snapshot.text.length) {
@@ -372,10 +394,28 @@ class EditorSession(
         }
         val targetAbs = targetAbsLong.toInt()
 
-        val outcome = executeMutation(conn) { it.setSelection(targetAbs, targetAbs) }
+        val nextStart: Int
+        val nextEnd: Int
+        val nextHasAnchor: Boolean
+        if (dragHasAnchor && targetAbs > dragAnchorAbs) {
+            nextStart = dragAnchorAbs
+            nextEnd = targetAbs
+            nextHasAnchor = true
+        } else if (dragHasAnchor) {
+            nextStart = dragAnchorAbs
+            nextEnd = dragAnchorAbs
+            nextHasAnchor = false
+        } else {
+            nextStart = targetAbs
+            nextEnd = targetAbs
+            nextHasAnchor = false
+        }
+
+        val outcome = executeMutation(conn) { it.setSelection(nextStart, nextEnd) }
         return when (outcome) {
             EditorOutcome.ACCEPTED -> {
-                dragExpectedCursor = targetAbs
+                dragHasAnchor = nextHasAnchor
+                dragExpectedCursor = nextEnd
                 EditorOutcome.ACCEPTED
             }
 
@@ -384,6 +424,168 @@ class EditorSession(
             EditorOutcome.INVALIDATED,
             -> cancelDragWith(outcome)
         }
+    }
+
+    /**
+     * Adjusts backward deletion highlight during a Delete swipe by one ICU grapheme cluster,
+     * falling back to `KEYCODE_DEL` on sensitive, legacy, or unavailable-surrounding editors.
+     */
+    fun stepDeleteSwipe(direction: Int, expectedGeneration: Int = generation): EditorOutcome {
+        if (direction != -1 && direction != 1) {
+            return cancelDeleteSwipeWith(EditorOutcome.REJECTED)
+        }
+        val conn = requireActiveConnection(expectedGeneration)
+            ?: return cancelDeleteSwipeWith(EditorOutcome.INVALIDATED)
+
+        val useFallback = fieldSpec.isSensitive ||
+            fieldSpec.isLegacyTypeNull ||
+            (deleteSwipeActive && deleteSwipeGeneration == expectedGeneration && deleteSwipeFallbackMode)
+        if (useFallback) {
+            deleteSwipeActive = true
+            deleteSwipeGeneration = expectedGeneration
+            deleteSwipeFallbackMode = true
+            return if (direction < 0) {
+                val outcome = executeMutation(conn) { it.sendDeleteKeyPair() }
+                if (outcome == EditorOutcome.REJECTED) cancelDeleteSwipeWith(outcome) else outcome
+            } else {
+                EditorOutcome.ACCEPTED
+            }
+        }
+
+        val snapshot = try {
+            conn.getSurroundingText(SPACE_CONTEXT_WINDOW, SPACE_CONTEXT_WINDOW, 0)
+        } catch (_: RuntimeException) {
+            invalidateTransport()
+            return EditorOutcome.INVALIDATED
+        }
+
+        if (snapshot == null || snapshot.offset < 0 || !hasValidSelectionIndices(snapshot)) {
+            if (!deleteSwipeActive || deleteSwipeGeneration != expectedGeneration) {
+                deleteSwipeActive = true
+                deleteSwipeGeneration = expectedGeneration
+                deleteSwipeFallbackMode = true
+                return if (direction < 0) {
+                    val outcome = executeMutation(conn) { it.sendDeleteKeyPair() }
+                    if (outcome == EditorOutcome.REJECTED) cancelDeleteSwipeWith(outcome) else outcome
+                } else {
+                    EditorOutcome.ACCEPTED
+                }
+            }
+            return cancelDeleteSwipeWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
+        }
+
+        val snapStart = minOf(snapshot.selectionStart, snapshot.selectionEnd)
+        val snapEnd = maxOf(snapshot.selectionStart, snapshot.selectionEnd)
+        val absStartLong = snapshot.offset.toLong() + snapStart.toLong()
+        val absEndLong = snapshot.offset.toLong() + snapEnd.toLong()
+        if (absStartLong < 0L || absEndLong > Int.MAX_VALUE.toLong()) {
+            return cancelDeleteSwipeWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
+        }
+        val absStart = absStartLong.toInt()
+        val absEnd = absEndLong.toInt()
+
+        if (!deleteSwipeActive || deleteSwipeGeneration != expectedGeneration) {
+            deleteSwipeActive = true
+            deleteSwipeGeneration = expectedGeneration
+            deleteSwipeFallbackMode = false
+            deleteSwipeAnchorEnd = absEnd
+            deleteSwipeExpectedStart = absStart
+        } else if (absStart != deleteSwipeExpectedStart || absEnd != deleteSwipeAnchorEnd) {
+            return cancelDeleteSwipeWith(EditorOutcome.REJECTED)
+        }
+
+        val targetLocalStart: Int
+        try {
+            graphemeStepper.setText(snapshot.text)
+            if (direction < 0) {
+                if (snapStart == 0) {
+                    return if (snapshot.offset == 0) {
+                        EditorOutcome.ACCEPTED
+                    } else {
+                        cancelDeleteSwipeWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
+                    }
+                }
+                val candidate = graphemeStepper.preceding(snapStart)
+                if (candidate < 0 || candidate >= snapStart) {
+                    return cancelDeleteSwipeWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
+                }
+                if (snapshot.offset > 0 && candidate == 0) {
+                    return cancelDeleteSwipeWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
+                }
+                targetLocalStart = candidate
+            } else {
+                if (absStart >= deleteSwipeAnchorEnd) {
+                    return EditorOutcome.ACCEPTED
+                }
+                val localAnchorEnd = (deleteSwipeAnchorEnd - snapshot.offset).coerceAtMost(snapshot.text.length)
+                val charsAfterStart = snapshot.text.length - snapStart
+                val candidate = graphemeStepper.following(snapStart)
+                if (candidate <= snapStart || candidate > snapshot.text.length) {
+                    return cancelDeleteSwipeWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
+                }
+                if (charsAfterStart >= SPACE_CONTEXT_WINDOW && candidate == snapshot.text.length && localAnchorEnd > candidate) {
+                    return cancelDeleteSwipeWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
+                }
+                targetLocalStart = candidate.coerceAtMost(localAnchorEnd)
+            }
+        } finally {
+            graphemeStepper.clear()
+        }
+
+        if (bisectsSurrogatePair(snapshot.text, targetLocalStart)) {
+            return cancelDeleteSwipeWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
+        }
+
+        val targetAbsLong = snapshot.offset.toLong() + targetLocalStart.toLong()
+        if (targetAbsLong < 0L || targetAbsLong > deleteSwipeAnchorEnd.toLong()) {
+            return cancelDeleteSwipeWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
+        }
+        val targetAbsStart = targetAbsLong.toInt()
+
+        val outcome = executeMutation(conn) { it.setSelection(targetAbsStart, deleteSwipeAnchorEnd) }
+        return when (outcome) {
+            EditorOutcome.ACCEPTED -> {
+                deleteSwipeExpectedStart = targetAbsStart
+                EditorOutcome.ACCEPTED
+            }
+
+            EditorOutcome.REJECTED,
+            EditorOutcome.SURROUNDING_UNAVAILABLE,
+            EditorOutcome.INVALIDATED,
+            -> cancelDeleteSwipeWith(outcome)
+        }
+    }
+
+    /** Completes an active Delete swipe, deleting the highlighted range if [commit] is true or restoring the cursor. */
+    fun endDeleteSwipe(commit: Boolean, expectedGeneration: Int = generation): EditorOutcome {
+        val wasActive = deleteSwipeActive && deleteSwipeGeneration == expectedGeneration
+        val wasFallback = deleteSwipeFallbackMode
+        val anchorEnd = deleteSwipeAnchorEnd
+        val expectedStart = deleteSwipeExpectedStart
+        clearDeleteSwipe()
+
+        if (!wasActive || wasFallback || expectedStart >= anchorEnd) {
+            return EditorOutcome.ACCEPTED
+        }
+        val conn = requireActiveConnection(expectedGeneration) ?: return EditorOutcome.INVALIDATED
+        if (fieldSpec.isSensitive || fieldSpec.isLegacyTypeNull) {
+            return EditorOutcome.ACCEPTED
+        }
+
+        if (!commit) {
+            return executeMutation(conn) { it.setSelection(anchorEnd, anchorEnd) }
+        }
+
+        val snapshot = try {
+            conn.getSurroundingText(0, 0, 0)
+        } catch (_: RuntimeException) {
+            invalidateTransport()
+            return EditorOutcome.INVALIDATED
+        }
+        if (snapshot != null && hasValidSelectionIndices(snapshot) && snapshot.selectionStart != snapshot.selectionEnd) {
+            return executeMutation(conn) { it.commitText("", 1) }
+        }
+        return EditorOutcome.ACCEPTED
     }
 
     /** Dispatches Enter deterministically according to the current [fieldSpec]. */
@@ -429,17 +631,33 @@ class EditorSession(
         activeConnection = null
         reportedSelectionConfirmed = false
         clearSpaceDrag()
+        clearDeleteSwipe()
         graphemeStepper.clear()
     }
 
     private fun clearSpaceDrag() {
         dragActive = false
         dragGeneration = 0
+        dragHasAnchor = false
+        dragAnchorAbs = UNKNOWN_OFFSET
         dragExpectedCursor = UNKNOWN_OFFSET
     }
 
     private fun cancelDragWith(outcome: EditorOutcome): EditorOutcome {
         clearSpaceDrag()
+        return outcome
+    }
+
+    private fun clearDeleteSwipe() {
+        deleteSwipeActive = false
+        deleteSwipeGeneration = 0
+        deleteSwipeFallbackMode = false
+        deleteSwipeAnchorEnd = UNKNOWN_OFFSET
+        deleteSwipeExpectedStart = UNKNOWN_OFFSET
+    }
+
+    private fun cancelDeleteSwipeWith(outcome: EditorOutcome): EditorOutcome {
+        clearDeleteSwipe()
         return outcome
     }
 

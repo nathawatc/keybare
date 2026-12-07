@@ -25,9 +25,15 @@ import java.util.Locale
 class EditorAndImeInstrumentedTest {
     @Test
     fun realEditTextFieldsAndFailingEditorWorkCorrectly() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            lateinit var host: ImeTestHostFixture
             scenario.onActivity { activity ->
-                val host = ImeTestHostFixture(activity)
+                host = ImeTestHostFixture(activity)
+            }
+            instrumentation.waitForIdleSync()
+
+            scenario.onActivity {
                 val session = EditorSession()
 
                 // 1. Single-line English, Thai combining marks, supplementary emoji, backspace & ICU space drag.
@@ -57,10 +63,30 @@ class EditorAndImeInstrumentedTest {
                 assertEquals(EditorOutcome.ACCEPTED, session.backspace(session.generation))
                 assertEquals("a\u0E01", host.singleLineEdit.text.toString())
 
-                // Selected range deletion via commitText("", 1).
+                // Selected range deletion via commitText("", 1), then Delete swipe on real EditText.
                 Selection.setSelection(host.singleLineEdit.text, 0, 1)
                 assertEquals(EditorOutcome.ACCEPTED, session.backspace(session.generation))
                 assertEquals("\u0E01", host.singleLineEdit.text.toString())
+
+                Selection.setSelection(host.singleLineEdit.text, 0, host.singleLineEdit.text.length)
+                assertEquals(EditorOutcome.ACCEPTED, session.commitText("x\u0E01\u0E49\uD83D\uDE00", session.generation))
+                assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, session.generation))
+                assertEquals(3, host.singleLineEdit.selectionStart)
+                assertEquals(5, host.singleLineEdit.selectionEnd)
+                assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, session.generation))
+                assertEquals(1, host.singleLineEdit.selectionStart)
+                assertEquals(5, host.singleLineEdit.selectionEnd)
+                assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(1, session.generation))
+                assertEquals(3, host.singleLineEdit.selectionStart)
+                assertEquals(EditorOutcome.ACCEPTED, session.endDeleteSwipe(commit = true, session.generation))
+                assertEquals("x\u0E01\u0E49", host.singleLineEdit.text.toString())
+
+                // Cancelled Delete swipe restores collapsed cursor without deleting.
+                assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, session.generation))
+                assertEquals(EditorOutcome.ACCEPTED, session.endDeleteSwipe(commit = false, session.generation))
+                assertEquals("x\u0E01\u0E49", host.singleLineEdit.text.toString())
+                assertEquals(3, host.singleLineEdit.selectionStart)
+                assertEquals(3, host.singleLineEdit.selectionEnd)
 
                 // 2. Multiline Enter commits newline.
                 val multiInfo = EditorInfo()
@@ -97,17 +123,20 @@ class EditorAndImeInstrumentedTest {
                 session.onStartInput(pwSpec, 0, 0)
                 session.onStartInputView(PlatformEditorConnection(pwIc), Locale.US, pwSpec)
                 assertEquals(EditorOutcome.ACCEPTED, session.commitText("secret", session.generation))
-                assertEquals(EditorOutcome.SURROUNDING_UNAVAILABLE, session.stepSpaceCursor(-1, session.generation))
+                assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, session.generation))
+                session.endSpaceDrag()
                 assertEquals(EditorOutcome.ACCEPTED, session.backspace(session.generation))
                 assertEquals(0, pwSurroundingCalls)
                 assertEquals(
                     listOf(
+                        KeyEvent.ACTION_DOWN to KeyEvent.KEYCODE_DPAD_LEFT,
+                        KeyEvent.ACTION_UP to KeyEvent.KEYCODE_DPAD_LEFT,
                         KeyEvent.ACTION_DOWN to KeyEvent.KEYCODE_DEL,
                         KeyEvent.ACTION_UP to KeyEvent.KEYCODE_DEL,
                     ),
                     pwKeyEvents,
                 )
-                assertEquals("secre", host.passwordEdit.text.toString())
+                assertEquals("secrt", host.passwordEdit.text.toString())
 
                 // 4. Failing custom editor rejects without IME ever calling closeConnection().
                 val failInfo = EditorInfo()
@@ -155,6 +184,8 @@ class EditorAndImeInstrumentedTest {
                     }
 
                     override fun onSpaceCursorDragEnd() = Unit
+                    override fun onDeleteSwipeStep(direction: Int): Boolean = false
+                    override fun onDeleteSwipeEnd(commit: Boolean) = Unit
                 }
 
                 host.keyboardSlot.addView(view)
@@ -329,35 +360,48 @@ class EditorAndImeInstrumentedTest {
 
         val store = ConfigStore(context)
         val original = store.load()
-        val updated = Config(40, 85, 3, 2, 6, ThemeMode.DARK, showNumberRow = true)
-        store.save(updated)
-        assertEquals(updated, store.load())
-
-        // Verify preference file contains ONLY the seven configuration keys + optional active_language (no user text).
         val prefs = deContext.getSharedPreferences(ConfigStore.PREFS_NAME, Context.MODE_PRIVATE)
         val hadSavedLanguage = prefs.contains(ConfigStore.KEY_ACTIVE_LANGUAGE)
         val originalLanguageRaw = prefs.getString(ConfigStore.KEY_ACTIVE_LANGUAGE, null)
+        prefs.edit().clear().apply()
+
+        val updated = Config(
+            heightPercent = 40,
+            fontScalePercent = 85,
+            sidePaddingPercent = 3,
+            portraitBottomPaddingPercent = 2,
+            landscapeBottomPaddingPercent = 6,
+            showNumberRow = true,
+            showSpecialChars = false,
+            spaceSwipeEnabled = false,
+            deleteSwipeEnabled = false,
+        )
+        store.save(updated)
+        assertEquals(updated, store.load())
+
+        // Verify preference file contains ONLY the nine configuration keys + optional active_language (no user text).
         val configKeys = setOf(
             ConfigStore.KEY_HEIGHT_PERCENT,
             ConfigStore.KEY_FONT_SCALE_PERCENT,
             ConfigStore.KEY_SIDE_PADDING_PERCENT,
             ConfigStore.KEY_PORTRAIT_BOTTOM_PADDING_PERCENT,
             ConfigStore.KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT,
-            ConfigStore.KEY_THEME_MODE,
             ConfigStore.KEY_SHOW_NUMBER_ROW,
+            ConfigStore.KEY_SHOW_SPECIAL_CHARS,
+            ConfigStore.KEY_SPACE_SWIPE_ENABLED,
+            ConfigStore.KEY_DELETE_SWIPE_ENABLED,
         )
-        assertEquals(configKeys, prefs.all.keys - ConfigStore.KEY_ACTIVE_LANGUAGE)
+        assertEquals(configKeys, prefs.all.keys)
         store.saveActiveLanguage(SubtypeId.TH_TH)
         assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.EN_US))
         store.saveActiveLanguage(SubtypeId.EN_US)
         assertEquals(SubtypeId.EN_US, store.loadActiveLanguage(SubtypeId.TH_TH))
         assertEquals(configKeys + ConfigStore.KEY_ACTIVE_LANGUAGE, prefs.all.keys)
+        prefs.edit().clear().apply()
+        store.save(original)
         if (hadSavedLanguage && originalLanguageRaw != null) {
             prefs.edit().putString(ConfigStore.KEY_ACTIVE_LANGUAGE, originalLanguageRaw).apply()
-        } else {
-            prefs.edit().remove(ConfigStore.KEY_ACTIVE_LANGUAGE).apply()
         }
-        store.save(original)
 
         // Verify IME service exposes the single universal ASCII-capable keyboard subtype.
         val imm = context.getSystemService(InputMethodManager::class.java)
@@ -406,6 +450,8 @@ class EditorAndImeInstrumentedTest {
                     override fun onTogglePhoneSymbols() = Unit
                     override fun onSpaceCursorStep(direction: Int): Boolean = false
                     override fun onSpaceCursorDragEnd() = Unit
+                    override fun onDeleteSwipeStep(direction: Int): Boolean = false
+                    override fun onDeleteSwipeEnd(commit: Boolean) = Unit
                 }
 
                 host.keyboardSlot.addView(view)
@@ -471,6 +517,8 @@ class EditorAndImeInstrumentedTest {
                     override fun onTogglePhoneSymbols() = Unit
                     override fun onSpaceCursorStep(direction: Int): Boolean = false
                     override fun onSpaceCursorDragEnd() = Unit
+                    override fun onDeleteSwipeStep(direction: Int): Boolean = false
+                    override fun onDeleteSwipeEnd(commit: Boolean) = Unit
                 }
 
                 host.keyboardSlot.addView(view)
@@ -559,7 +607,7 @@ class EditorAndImeInstrumentedTest {
                     onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
                 }
                 val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
-                val config = Config(showNumberRow = true)
+                val config = Config(showNumberRow = true, showSpecialChars = true)
 
                 val view = KeyboardView(activity)
                 host.keyboardSlot.addView(view)
@@ -573,12 +621,19 @@ class EditorAndImeInstrumentedTest {
                 assertEquals("EN_BASE_NUM", view.currentLayoutSpec.id)
                 assertEquals(5, view.currentLayoutSpec.rowCount)
                 assertTrue(view.currentGeometry.isUsable)
+                val qIdx = (0 until view.currentLayoutSpec.keyCount).first { view.currentLayoutSpec.primaryOutput(it) == "q" }
+                val aIdx = (0 until view.currentLayoutSpec.keyCount).first { view.currentLayoutSpec.primaryOutput(it) == "a" }
+                val zIdx = (0 until view.currentLayoutSpec.keyCount).first { view.currentLayoutSpec.primaryOutput(it) == "z" }
+                assertEquals("_", view.currentFittedLabels.hintLabels[qIdx])
+                assertEquals("@", view.currentFittedLabels.hintLabels[aIdx])
+                assertEquals("*", view.currentFittedLabels.hintLabels[zIdx])
 
                 state.onToggleLanguage()
                 view.applyStateChange(state, generation = 1)
                 assertEquals("TH_BASE_NUM", view.currentLayoutSpec.id)
                 assertEquals(6, view.currentLayoutSpec.rowCount)
                 assertTrue(view.currentGeometry.isUsable)
+                assertEquals("\u0E51", view.currentFittedLabels.hintLabels[0])
             }
         }
     }

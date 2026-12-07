@@ -3,20 +3,17 @@ package io.github.nathawatc.keybare
 import android.app.Activity
 import android.os.Bundle
 import android.util.TypedValue
-import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 
 /**
- * Native programmatic settings activity for Keybare's seven appearance settings.
- * Persists directly to device-protected preferences without AndroidX or fragment dependencies.
+ * Native programmatic settings activity for Keybare's layout and gesture settings.
+ * Follows the system DayNight theme and persists directly to device-protected preferences.
  */
 class SettingsActivity : Activity() {
     private lateinit var store: ConfigStore
@@ -25,13 +22,7 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         store = ConfigStore(this)
         currentConfig = store.load()
-        setTheme(
-            when (currentConfig.themeMode) {
-                ThemeMode.SYSTEM -> android.R.style.Theme_DeviceDefault_DayNight
-                ThemeMode.LIGHT -> android.R.style.Theme_DeviceDefault_Light
-                ThemeMode.DARK -> android.R.style.Theme_DeviceDefault
-            },
-        )
+        setTheme(android.R.style.Theme_DeviceDefault_DayNight)
         super.onCreate(savedInstanceState)
 
         val density = resources.displayMetrics.density
@@ -124,82 +115,45 @@ class SettingsActivity : Activity() {
             store.save(currentConfig)
         }
 
-        val numberRowSwitch = Switch(this).apply {
-            text = getString(R.string.settings_show_number_row)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            isChecked = currentConfig.showNumberRow
-            setOnCheckedChangeListener { _, isChecked ->
-                if (isChecked != currentConfig.showNumberRow) {
-                    currentConfig = currentConfig.copy(showNumberRow = isChecked)
-                    store.save(currentConfig)
-                }
-            }
+        addSwitch(
+            parent = container,
+            title = getString(R.string.settings_show_number_row),
+            initial = currentConfig.showNumberRow,
+            bottomMargin = itemGap,
+        ) { isChecked ->
+            currentConfig = currentConfig.copy(showNumberRow = isChecked)
+            store.save(currentConfig)
         }
-        val switchParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply {
-            bottomMargin = itemGap
-        }
-        container.addView(numberRowSwitch, switchParams)
 
-        val themeLabel = TextView(this).apply {
-            text = getString(R.string.settings_theme)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        addSwitch(
+            parent = container,
+            title = getString(R.string.settings_show_special_chars),
+            initial = currentConfig.showSpecialChars,
+            bottomMargin = itemGap,
+        ) { isChecked ->
+            currentConfig = currentConfig.copy(showSpecialChars = isChecked)
+            store.save(currentConfig)
         }
-        container.addView(themeLabel)
 
-        val systemId = View.generateViewId()
-        val lightId = View.generateViewId()
-        val darkId = View.generateViewId()
+        addSwitch(
+            parent = container,
+            title = getString(R.string.settings_space_swipe),
+            initial = currentConfig.spaceSwipeEnabled,
+            bottomMargin = itemGap,
+        ) { isChecked ->
+            currentConfig = currentConfig.copy(spaceSwipeEnabled = isChecked)
+            store.save(currentConfig)
+        }
 
-        val radioGroup = RadioGroup(this).apply {
-            orientation = RadioGroup.VERTICAL
-            addView(
-                RadioButton(context).apply {
-                    id = systemId
-                    text = getString(R.string.settings_theme_system)
-                },
-            )
-            addView(
-                RadioButton(context).apply {
-                    id = lightId
-                    text = getString(R.string.settings_theme_light)
-                },
-            )
-            addView(
-                RadioButton(context).apply {
-                    id = darkId
-                    text = getString(R.string.settings_theme_dark)
-                },
-            )
-            check(
-                when (currentConfig.themeMode) {
-                    ThemeMode.SYSTEM -> systemId
-                    ThemeMode.LIGHT -> lightId
-                    ThemeMode.DARK -> darkId
-                },
-            )
-            setOnCheckedChangeListener { _, checkedId ->
-                val newTheme = when (checkedId) {
-                    lightId -> ThemeMode.LIGHT
-                    darkId -> ThemeMode.DARK
-                    else -> ThemeMode.SYSTEM
-                }
-                if (newTheme != currentConfig.themeMode) {
-                    currentConfig = currentConfig.copy(themeMode = newTheme)
-                    store.save(currentConfig)
-                    recreate()
-                }
-            }
+        addSwitch(
+            parent = container,
+            title = getString(R.string.settings_delete_swipe),
+            initial = currentConfig.deleteSwipeEnabled,
+            bottomMargin = itemGap,
+        ) { isChecked ->
+            currentConfig = currentConfig.copy(deleteSwipeEnabled = isChecked)
+            store.save(currentConfig)
         }
-        val groupParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply {
-            bottomMargin = itemGap
-        }
-        container.addView(radioGroup, groupParams)
 
         val privacyText = TextView(this).apply {
             text = getString(R.string.settings_privacy_notice)
@@ -209,6 +163,30 @@ class SettingsActivity : Activity() {
 
         setContentView(scrollView)
         scrollView.requestApplyInsets()
+    }
+
+    private fun addSwitch(
+        parent: LinearLayout,
+        title: String,
+        initial: Boolean,
+        bottomMargin: Int,
+        onValueChanged: (Boolean) -> Unit,
+    ) {
+        val rowSwitch = Switch(this).apply {
+            text = title
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            isChecked = initial
+            setOnCheckedChangeListener { _, isChecked ->
+                onValueChanged(isChecked)
+            }
+        }
+        val switchParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            this.bottomMargin = bottomMargin
+        }
+        parent.addView(rowSwitch, switchParams)
     }
 
     private fun addPercentSlider(

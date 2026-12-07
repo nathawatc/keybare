@@ -9,6 +9,7 @@ enum class TouchMode {
     PRESSED,
     LONG_PRESS_PANEL,
     SPACE_CURSOR_DRAG,
+    DELETE_SWIPE,
     CANCELLED,
 }
 
@@ -31,6 +32,8 @@ interface TouchCallbacks {
     fun onDelete(): Boolean
     fun onSpaceCursorStep(direction: Int): Boolean
     fun onSpaceCursorDragEnd()
+    fun onDeleteSwipeStep(direction: Int): Boolean
+    fun onDeleteSwipeEnd(commit: Boolean)
     fun openSecondaryPanel(keyIndex: Int): Int
     fun findSecondaryIndex(keyIndex: Int, x: Float, y: Float): Int
     fun onVisualStateChanged(oldKey: Int, newKey: Int, panelChanged: Boolean)
@@ -47,6 +50,8 @@ class TouchStateMachine(
     private val moveHysteresisPx: Float = DEFAULT_HYSTERESIS_PX,
     private val spaceDragThresholdPx: Float = DEFAULT_SPACE_THRESHOLD_PX,
     private val spaceStepPx: Float = DEFAULT_SPACE_STEP_PX,
+    private val deleteDragThresholdPx: Float = DEFAULT_SPACE_THRESHOLD_PX,
+    private val deleteStepPx: Float = DEFAULT_SPACE_STEP_PX,
     private val longPressTimeoutMs: Long = DEFAULT_LONG_PRESS_MS,
     private val initialBackspaceDelayMs: Long = DEFAULT_BACKSPACE_INITIAL_DELAY_MS,
     private val repeatIntervalMs: Long = DEFAULT_BACKSPACE_REPEAT_INTERVAL_MS,
@@ -63,13 +68,25 @@ class TouchStateMachine(
     var activePointerId: Int = -1
         private set
 
+    var spaceSwipeEnabled: Boolean = true
+        private set
+
+    var deleteSwipeEnabled: Boolean = true
+        private set
+
     private var downX: Float = 0f
     private var downY: Float = 0f
     private var lastDragX: Float = 0f
     private var repeatDispatched: Boolean = false
     private var spaceMovementEnabled: Boolean = true
+    private var deleteMovementEnabled: Boolean = true
     private var currentGeneration: Int = 0
     private var currentLayoutEpoch: Int = 0
+
+    fun setGestureConfig(spaceSwipe: Boolean, deleteSwipe: Boolean) {
+        spaceSwipeEnabled = spaceSwipe
+        deleteSwipeEnabled = deleteSwipe
+    }
 
     fun onDown(
         pointerId: Int,
@@ -107,6 +124,7 @@ class TouchStateMachine(
         lastDragX = x
         repeatDispatched = false
         spaceMovementEnabled = true
+        deleteMovementEnabled = true
 
         callbacks.onVisualStateChanged(-1, key, false)
         scheduleTimersForKey(key, spec)
@@ -120,7 +138,7 @@ class TouchStateMachine(
     fun prepareForRollover(spec: LayoutSpec): Boolean = when (mode) {
         TouchMode.IDLE -> true
         TouchMode.CANCELLED -> false
-        TouchMode.LONG_PRESS_PANEL, TouchMode.SPACE_CURSOR_DRAG -> {
+        TouchMode.LONG_PRESS_PANEL, TouchMode.SPACE_CURSOR_DRAG, TouchMode.DELETE_SWIPE -> {
             cancelActiveGesture(enterCancelled = true)
             false
         }
@@ -164,6 +182,7 @@ class TouchStateMachine(
             }
 
             TouchMode.SPACE_CURSOR_DRAG -> handleMoveWhileSpaceDragging(x)
+            TouchMode.DELETE_SWIPE -> handleMoveWhileDeleteSwiping(x)
             TouchMode.IDLE, TouchMode.CANCELLED -> Unit
         }
     }
@@ -198,6 +217,7 @@ class TouchStateMachine(
         selectedSecondaryIndex = -1
         repeatDispatched = false
         spaceMovementEnabled = true
+        deleteMovementEnabled = true
         callbacks.onVisualStateChanged(key, -1, prevMode == TouchMode.LONG_PRESS_PANEL)
 
         when (prevMode) {
@@ -210,6 +230,7 @@ class TouchStateMachine(
             }
 
             TouchMode.SPACE_CURSOR_DRAG -> callbacks.onSpaceCursorDragEnd()
+            TouchMode.DELETE_SWIPE -> callbacks.onDeleteSwipeEnd(commit = true)
             TouchMode.IDLE, TouchMode.CANCELLED -> Unit
         }
     }
@@ -274,7 +295,8 @@ class TouchStateMachine(
         spec: LayoutSpec,
         geometry: LayoutGeometry,
     ) {
-        if (activeKeyIndex in 0 until spec.keyCount &&
+        if (spaceSwipeEnabled &&
+            activeKeyIndex in 0 until spec.keyCount &&
             spec.kind(activeKeyIndex) == LayoutSpec.KEY_SPACE &&
             abs(x - downX) >= spaceDragThresholdPx
         ) {
@@ -283,6 +305,19 @@ class TouchStateMachine(
             lastDragX = downX
             spaceMovementEnabled = true
             handleMoveWhileSpaceDragging(x)
+            return
+        }
+
+        if (deleteSwipeEnabled &&
+            activeKeyIndex in 0 until spec.keyCount &&
+            spec.kind(activeKeyIndex) == LayoutSpec.KEY_DELETE &&
+            (downX - x) >= deleteDragThresholdPx
+        ) {
+            cancelTimers()
+            mode = TouchMode.DELETE_SWIPE
+            lastDragX = downX
+            deleteMovementEnabled = true
+            handleMoveWhileDeleteSwiping(x)
             return
         }
 
@@ -323,6 +358,16 @@ class TouchStateMachine(
         }
     }
 
+    private fun handleMoveWhileDeleteSwiping(x: Float) {
+        while (deleteMovementEnabled && abs(x - lastDragX) >= deleteStepPx) {
+            val dir = if (x > lastDragX) 1 else -1
+            lastDragX += dir * deleteStepPx
+            if (!callbacks.onDeleteSwipeStep(dir)) {
+                deleteMovementEnabled = false
+            }
+        }
+    }
+
     private fun scheduleTimersForKey(key: Int, spec: LayoutSpec) {
         val token = TimerToken(currentGeneration, currentLayoutEpoch, activePointerId, key)
         if (spec.isRepeatable(key)) {
@@ -335,6 +380,7 @@ class TouchStateMachine(
     private fun cancelActiveGesture(enterCancelled: Boolean) {
         cancelTimers()
         val wasDraggingSpace = mode == TouchMode.SPACE_CURSOR_DRAG
+        val wasDeleteSwiping = mode == TouchMode.DELETE_SWIPE
         val oldKey = activeKeyIndex
         val hadPanel = mode == TouchMode.LONG_PRESS_PANEL
         mode = if (enterCancelled) TouchMode.CANCELLED else TouchMode.IDLE
@@ -345,8 +391,12 @@ class TouchStateMachine(
         selectedSecondaryIndex = -1
         repeatDispatched = false
         spaceMovementEnabled = true
+        deleteMovementEnabled = true
         if (wasDraggingSpace) {
             callbacks.onSpaceCursorDragEnd()
+        }
+        if (wasDeleteSwiping) {
+            callbacks.onDeleteSwipeEnd(commit = false)
         }
         if (oldKey != -1 || hadPanel) {
             callbacks.onVisualStateChanged(oldKey, -1, hadPanel)

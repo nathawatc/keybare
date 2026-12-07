@@ -55,6 +55,13 @@ class BenchmarkInstrumentedTest {
                     override fun onSpaceCursorDragEnd() {
                         session.endSpaceDrag()
                     }
+
+                    override fun onDeleteSwipeStep(direction: Int): Boolean =
+                        session.stepDeleteSwipe(direction, session.generation) == EditorOutcome.ACCEPTED
+
+                    override fun onDeleteSwipeEnd(commit: Boolean) {
+                        session.endDeleteSwipe(commit, session.generation)
+                    }
                 }
 
                 host.keyboardSlot.addView(view)
@@ -179,10 +186,11 @@ class BenchmarkInstrumentedTest {
         var performActionCalls = 0
         var deleteKeyPairCalls = 0
         var enterKeyPairCalls = 0
+        var dpadKeyPairCalls = 0
 
         val totalIpcs: Int
             get() = commitCalls + deleteCodePointsCalls + surroundingCalls +
-                setSelectionCalls + performActionCalls + deleteKeyPairCalls + enterKeyPairCalls
+                setSelectionCalls + performActionCalls + deleteKeyPairCalls + enterKeyPairCalls + dpadKeyPairCalls
 
         fun resetCounts() {
             commitCalls = 0
@@ -192,6 +200,7 @@ class BenchmarkInstrumentedTest {
             performActionCalls = 0
             deleteKeyPairCalls = 0
             enterKeyPairCalls = 0
+            dpadKeyPairCalls = 0
         }
 
         override fun commitText(text: String, newCursorPosition: Int): Boolean {
@@ -226,6 +235,11 @@ class BenchmarkInstrumentedTest {
 
         override fun sendEnterKeyPair(): Boolean {
             enterKeyPairCalls++
+            return true
+        }
+
+        override fun sendDpadKeyPair(direction: Int): Boolean {
+            dpadKeyPairCalls++
             return true
         }
     }

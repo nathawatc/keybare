@@ -230,6 +230,13 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
         editorSession.endSpaceDrag()
     }
 
+    override fun onDeleteSwipeStep(direction: Int): Boolean =
+        editorSession.stepDeleteSwipe(direction) == EditorOutcome.ACCEPTED
+
+    override fun onDeleteSwipeEnd(commit: Boolean) {
+        editorSession.endDeleteSwipe(commit)
+    }
+
     private fun loadActiveLanguage(): SubtypeId {
         val locales = resources.configuration.locales
         val systemTag = if (locales.isEmpty) null else locales[0]?.toLanguageTag()

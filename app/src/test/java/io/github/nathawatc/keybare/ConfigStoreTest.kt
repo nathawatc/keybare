@@ -13,7 +13,7 @@ class ConfigStoreTest {
     }
 
     @Test
-    fun saveAndLoadRoundTripsExactSevenSettings() {
+    fun saveAndLoadRoundTripsExactNineSettings() {
         val prefs = InMemorySharedPreferences()
         val store = ConfigStore(prefs)
         val saved = Config(
@@ -22,8 +22,10 @@ class ConfigStoreTest {
             sidePaddingPercent = 4,
             portraitBottomPaddingPercent = 3,
             landscapeBottomPaddingPercent = 9,
-            themeMode = ThemeMode.DARK,
             showNumberRow = true,
+            showSpecialChars = false,
+            spaceSwipeEnabled = false,
+            deleteSwipeEnabled = false,
         )
         store.save(saved)
         assertEquals(saved, store.load())
@@ -34,8 +36,10 @@ class ConfigStoreTest {
                 ConfigStore.KEY_SIDE_PADDING_PERCENT,
                 ConfigStore.KEY_PORTRAIT_BOTTOM_PADDING_PERCENT,
                 ConfigStore.KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT,
-                ConfigStore.KEY_THEME_MODE,
                 ConfigStore.KEY_SHOW_NUMBER_ROW,
+                ConfigStore.KEY_SHOW_SPECIAL_CHARS,
+                ConfigStore.KEY_SPACE_SWIPE_ENABLED,
+                ConfigStore.KEY_DELETE_SWIPE_ENABLED,
             ),
             prefs.all.keys,
         )
@@ -49,8 +53,10 @@ class ConfigStoreTest {
         prefs.data[ConfigStore.KEY_SIDE_PADDING_PERCENT] = 99
         prefs.data[ConfigStore.KEY_PORTRAIT_BOTTOM_PADDING_PERCENT] = -2
         prefs.data[ConfigStore.KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT] = 8
-        prefs.data[ConfigStore.KEY_THEME_MODE] = 12345
         prefs.data[ConfigStore.KEY_SHOW_NUMBER_ROW] = "not_a_boolean"
+        prefs.data[ConfigStore.KEY_SHOW_SPECIAL_CHARS] = 123
+        prefs.data[ConfigStore.KEY_SPACE_SWIPE_ENABLED] = "false"
+        prefs.data[ConfigStore.KEY_DELETE_SWIPE_ENABLED] = 0
 
         val loaded = ConfigStore(prefs).load()
         assertEquals(Config.DEFAULT_HEIGHT_PERCENT, loaded.heightPercent)
@@ -58,8 +64,10 @@ class ConfigStoreTest {
         assertEquals(Config.DEFAULT_SIDE_PADDING_PERCENT, loaded.sidePaddingPercent)
         assertEquals(Config.DEFAULT_PORTRAIT_BOTTOM_PADDING_PERCENT, loaded.portraitBottomPaddingPercent)
         assertEquals(8, loaded.landscapeBottomPaddingPercent)
-        assertEquals(ThemeMode.SYSTEM, loaded.themeMode)
         assertEquals(false, loaded.showNumberRow)
+        assertEquals(true, loaded.showSpecialChars)
+        assertEquals(true, loaded.spaceSwipeEnabled)
+        assertEquals(true, loaded.deleteSwipeEnabled)
     }
 
     @Test
@@ -76,7 +84,7 @@ class ConfigStoreTest {
         prefs.data[ConfigStore.KEY_ACTIVE_LANGUAGE] = "FR_FR"
         assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.TH_TH))
 
-        val customConfig = Config(heightPercent = 40, themeMode = ThemeMode.LIGHT)
+        val customConfig = Config(heightPercent = 40, showSpecialChars = false)
         store.save(customConfig)
         store.saveActiveLanguage(SubtypeId.TH_TH)
         assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.EN_US))

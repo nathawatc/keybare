@@ -1,21 +1,16 @@
 package io.github.nathawatc.keybare
 
-/** Color theme preference for the keyboard and settings screen. */
-enum class ThemeMode {
-    SYSTEM,
-    LIGHT,
-    DARK,
-}
-
-/** Validated immutable appearance configuration loaded from device-protected storage. */
+/** Validated immutable appearance and gesture configuration loaded from device-protected storage. */
 data class Config(
     val heightPercent: Int = DEFAULT_HEIGHT_PERCENT,
     val fontScalePercent: Int = DEFAULT_FONT_SCALE_PERCENT,
     val sidePaddingPercent: Int = DEFAULT_SIDE_PADDING_PERCENT,
     val portraitBottomPaddingPercent: Int = DEFAULT_PORTRAIT_BOTTOM_PADDING_PERCENT,
     val landscapeBottomPaddingPercent: Int = DEFAULT_LANDSCAPE_BOTTOM_PADDING_PERCENT,
-    val themeMode: ThemeMode = DEFAULT_THEME_MODE,
     val showNumberRow: Boolean = DEFAULT_SHOW_NUMBER_ROW,
+    val showSpecialChars: Boolean = DEFAULT_SHOW_SPECIAL_CHARS,
+    val spaceSwipeEnabled: Boolean = DEFAULT_SPACE_SWIPE_ENABLED,
+    val deleteSwipeEnabled: Boolean = DEFAULT_DELETE_SWIPE_ENABLED,
 ) {
     init {
         require(heightPercent in MIN_HEIGHT_PERCENT..MAX_HEIGHT_PERCENT)
@@ -50,8 +45,10 @@ data class Config(
         const val MAX_LANDSCAPE_BOTTOM_PADDING_PERCENT = 12
         const val DEFAULT_LANDSCAPE_BOTTOM_PADDING_PERCENT = 0
 
-        val DEFAULT_THEME_MODE = ThemeMode.SYSTEM
         const val DEFAULT_SHOW_NUMBER_ROW = false
+        const val DEFAULT_SHOW_SPECIAL_CHARS = true
+        const val DEFAULT_SPACE_SWIPE_ENABLED = true
+        const val DEFAULT_DELETE_SWIPE_ENABLED = true
 
         /** Sanitizes persisted raw values, falling back to defaults for any out-of-range input. */
         fun fromRaw(
@@ -60,8 +57,10 @@ data class Config(
             sidePaddingPercent: Int,
             portraitBottomPaddingPercent: Int,
             landscapeBottomPaddingPercent: Int,
-            themeName: String?,
             showNumberRow: Boolean = DEFAULT_SHOW_NUMBER_ROW,
+            showSpecialChars: Boolean = DEFAULT_SHOW_SPECIAL_CHARS,
+            spaceSwipeEnabled: Boolean = DEFAULT_SPACE_SWIPE_ENABLED,
+            deleteSwipeEnabled: Boolean = DEFAULT_DELETE_SWIPE_ENABLED,
         ): Config = Config(
             heightPercent = sanitize(heightPercent, MIN_HEIGHT_PERCENT, MAX_HEIGHT_PERCENT, DEFAULT_HEIGHT_PERCENT),
             fontScalePercent = sanitize(fontScalePercent, MIN_FONT_SCALE_PERCENT, MAX_FONT_SCALE_PERCENT, DEFAULT_FONT_SCALE_PERCENT),
@@ -78,8 +77,10 @@ data class Config(
                 MAX_LANDSCAPE_BOTTOM_PADDING_PERCENT,
                 DEFAULT_LANDSCAPE_BOTTOM_PADDING_PERCENT,
             ),
-            themeMode = ThemeMode.entries.firstOrNull { it.name == themeName } ?: DEFAULT_THEME_MODE,
             showNumberRow = showNumberRow,
+            showSpecialChars = showSpecialChars,
+            spaceSwipeEnabled = spaceSwipeEnabled,
+            deleteSwipeEnabled = deleteSwipeEnabled,
         )
 
         private fun sanitize(value: Int, min: Int, max: Int, default: Int): Int =

@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 
 /**
- * Persists the seven appearance settings and the active language enum (`EN_US` / `TH_TH`)
+ * Persists the nine layout/gesture settings and the active language enum (`EN_US` / `TH_TH`)
  * in device-protected [SharedPreferences] so Direct Boot works before credential-protected
  * storage is unlocked. Never stores user text.
  */
@@ -28,16 +28,20 @@ class ConfigStore internal constructor(
             KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT,
             Config.DEFAULT_LANDSCAPE_BOTTOM_PADDING_PERCENT,
         )
-        val themeName = readString(KEY_THEME_MODE)
         val showNumberRow = readBoolean(KEY_SHOW_NUMBER_ROW, Config.DEFAULT_SHOW_NUMBER_ROW)
+        val showSpecialChars = readBoolean(KEY_SHOW_SPECIAL_CHARS, Config.DEFAULT_SHOW_SPECIAL_CHARS)
+        val spaceSwipeEnabled = readBoolean(KEY_SPACE_SWIPE_ENABLED, Config.DEFAULT_SPACE_SWIPE_ENABLED)
+        val deleteSwipeEnabled = readBoolean(KEY_DELETE_SWIPE_ENABLED, Config.DEFAULT_DELETE_SWIPE_ENABLED)
         return Config.fromRaw(
             heightPercent = height,
             fontScalePercent = fontScale,
             sidePaddingPercent = sidePad,
             portraitBottomPaddingPercent = portraitBottom,
             landscapeBottomPaddingPercent = landscapeBottom,
-            themeName = themeName,
             showNumberRow = showNumberRow,
+            showSpecialChars = showSpecialChars,
+            spaceSwipeEnabled = spaceSwipeEnabled,
+            deleteSwipeEnabled = deleteSwipeEnabled,
         )
     }
 
@@ -48,8 +52,10 @@ class ConfigStore internal constructor(
             .putInt(KEY_SIDE_PADDING_PERCENT, config.sidePaddingPercent)
             .putInt(KEY_PORTRAIT_BOTTOM_PADDING_PERCENT, config.portraitBottomPaddingPercent)
             .putInt(KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT, config.landscapeBottomPaddingPercent)
-            .putString(KEY_THEME_MODE, config.themeMode.name)
             .putBoolean(KEY_SHOW_NUMBER_ROW, config.showNumberRow)
+            .putBoolean(KEY_SHOW_SPECIAL_CHARS, config.showSpecialChars)
+            .putBoolean(KEY_SPACE_SWIPE_ENABLED, config.spaceSwipeEnabled)
+            .putBoolean(KEY_DELETE_SWIPE_ENABLED, config.deleteSwipeEnabled)
             .apply()
     }
 
@@ -87,8 +93,10 @@ class ConfigStore internal constructor(
         const val KEY_SIDE_PADDING_PERCENT = "side_padding_percent"
         const val KEY_PORTRAIT_BOTTOM_PADDING_PERCENT = "portrait_bottom_padding_percent"
         const val KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT = "landscape_bottom_padding_percent"
-        const val KEY_THEME_MODE = "theme_mode"
         const val KEY_SHOW_NUMBER_ROW = "show_number_row"
+        const val KEY_SHOW_SPECIAL_CHARS = "show_special_chars"
+        const val KEY_SPACE_SWIPE_ENABLED = "space_swipe_enabled"
+        const val KEY_DELETE_SWIPE_ENABLED = "delete_swipe_enabled"
         const val KEY_ACTIVE_LANGUAGE = "active_language"
     }
 }

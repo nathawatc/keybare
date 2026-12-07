@@ -2,6 +2,7 @@ package io.github.nathawatc.keybare
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -268,6 +269,76 @@ class TouchStateMachineTest {
         assertEquals(1, cb.deleteCalls)
     }
 
+    @Test
+    fun deleteSwipeStepsCommitsOnReleaseAndCancelsWithoutDeleting() {
+        val cb = FakeTouchCallbacks()
+        val sm = TouchStateMachine(cb, deleteDragThresholdPx = 20f, deleteStepPx = 20f)
+        val delIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_DELETE }
+        val dx = (geometry.visualLeft(delIdx) + geometry.visualRight(delIdx)) * 0.5f
+        val dy = (geometry.visualTop(delIdx) + geometry.visualBottom(delIdx)) * 0.5f
+
+        // Swipe left enters DELETE_SWIPE, cancels repeat timer, steps left/right, and commits on up.
+        sm.onDown(0, 1, dx, dy, spec, geometry, generation = 1, layoutEpoch = 1)
+        assertTrue(cb.scheduledRepeat != null)
+        sm.onMove(0, 1, dx - 45f, dy, spec, geometry)
+        assertEquals(TouchMode.DELETE_SWIPE, sm.mode)
+        assertEquals(1, cb.repeatCancelledCount)
+        assertEquals(listOf(-1, -1), cb.deleteSwipeSteps)
+        sm.onMove(0, 1, dx - 20f, dy, spec, geometry)
+        assertEquals(listOf(-1, -1, 1), cb.deleteSwipeSteps)
+        sm.onUp(0, isLastPointerUp = true, spec)
+        assertEquals(TouchMode.IDLE, sm.mode)
+        assertEquals(0, cb.deleteCalls) // Must NOT issue extra single-char delete on release.
+        assertEquals(listOf(true), cb.deleteSwipeEnds)
+
+        // Second pointer cancels active DELETE_SWIPE with commit = false.
+        cb.deleteSwipeSteps.clear()
+        cb.deleteSwipeEnds.clear()
+        sm.onDown(0, 1, dx, dy, spec, geometry, generation = 1, layoutEpoch = 1)
+        sm.onMove(0, 1, dx - 25f, dy, spec, geometry)
+        assertEquals(TouchMode.DELETE_SWIPE, sm.mode)
+        assertFalse(sm.prepareForRollover(spec))
+        assertEquals(TouchMode.CANCELLED, sm.mode)
+        assertEquals(listOf(false), cb.deleteSwipeEnds)
+        sm.onUp(0, isLastPointerUp = false, spec)
+        sm.onUp(1, isLastPointerUp = true, spec)
+        assertEquals(TouchMode.IDLE, sm.mode)
+        assertEquals(0, cb.deleteCalls)
+    }
+
+    @Test
+    fun gestureTogglesDisableSpaceAndDeleteSwipes() {
+        val cb = FakeTouchCallbacks()
+        val sm = TouchStateMachine(
+            cb,
+            moveHysteresisPx = 8f,
+            spaceDragThresholdPx = 12f,
+            spaceStepPx = 12f,
+            deleteDragThresholdPx = 12f,
+            deleteStepPx = 12f,
+        )
+        sm.setGestureConfig(spaceSwipe = false, deleteSwipe = false)
+
+        val spaceIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_SPACE }
+        val sx = (geometry.visualLeft(spaceIdx) + geometry.visualRight(spaceIdx)) * 0.5f
+        val sy = (geometry.visualTop(spaceIdx) + geometry.visualBottom(spaceIdx)) * 0.5f
+        sm.onDown(0, 1, sx, sy, spec, geometry, generation = 1, layoutEpoch = 1)
+        sm.onMove(0, 1, sx + 40f, sy, spec, geometry)
+        assertEquals(TouchMode.PRESSED, sm.mode)
+        assertTrue(cb.spaceSteps.isEmpty())
+        sm.onUp(0, isLastPointerUp = true, spec)
+        assertEquals(listOf(spaceIdx), cb.primaryCommits)
+
+        val delIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_DELETE }
+        val dx = (geometry.visualLeft(delIdx) + geometry.visualRight(delIdx)) * 0.5f
+        val dy = (geometry.visualTop(delIdx) + geometry.visualBottom(delIdx)) * 0.5f
+        sm.onDown(0, 1, dx, dy, spec, geometry, generation = 1, layoutEpoch = 1)
+        sm.onMove(0, 1, dx - 40f, dy, spec, geometry)
+        assertNotEquals(TouchMode.DELETE_SWIPE, sm.mode)
+        assertTrue(cb.deleteSwipeSteps.isEmpty())
+        sm.onUp(0, isLastPointerUp = true, spec)
+    }
+
     private fun findKey(output: String): Int =
         (0 until spec.keyCount).first { spec.primaryOutput(it) == output }
 
@@ -283,6 +354,9 @@ class TouchStateMachineTest {
         val spaceSteps = ArrayList<Int>()
         var spaceStepReturn: Boolean = true
         var spaceDragEnds: Int = 0
+        val deleteSwipeSteps = ArrayList<Int>()
+        var deleteSwipeStepReturn: Boolean = true
+        val deleteSwipeEnds = ArrayList<Boolean>()
         var secondaryHitIndex: Int = 0
 
         override fun scheduleLongPress(token: TimerToken, delayMs: Long) {
@@ -327,6 +401,15 @@ class TouchStateMachineTest {
 
         override fun onSpaceCursorDragEnd() {
             spaceDragEnds++
+        }
+
+        override fun onDeleteSwipeStep(direction: Int): Boolean {
+            deleteSwipeSteps.add(direction)
+            return deleteSwipeStepReturn
+        }
+
+        override fun onDeleteSwipeEnd(commit: Boolean) {
+            deleteSwipeEnds.add(commit)
         }
 
         override fun openSecondaryPanel(keyIndex: Int): Int = 0

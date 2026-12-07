@@ -56,10 +56,6 @@ object KeyboardTheme {
         panelSelectedText = 0xFF1B1C1E.toInt(),
     )
 
-    /** Resolves the effective palette from [themeMode] and the current system night flag. */
-    fun resolvePalette(themeMode: ThemeMode, isSystemNight: Boolean): KeyboardPalette = when (themeMode) {
-        ThemeMode.SYSTEM -> if (isSystemNight) DARK else LIGHT
-        ThemeMode.LIGHT -> LIGHT
-        ThemeMode.DARK -> DARK
-    }
+    /** Resolves the effective palette from the current system night mode flag. */
+    fun resolvePalette(isSystemNight: Boolean): KeyboardPalette = if (isSystemNight) DARK else LIGHT
 }

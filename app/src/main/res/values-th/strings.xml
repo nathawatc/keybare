@@ -8,10 +8,9 @@
     <string name="settings_portrait_bottom_padding">ระยะขอบล่างแนวตั้ง</string>
     <string name="settings_landscape_bottom_padding">ระยะขอบล่างแนวนอน</string>
     <string name="settings_show_number_row">แสดงแถวตัวเลขแยก</string>
-    <string name="settings_theme">ธีม</string>
-    <string name="settings_theme_system">ตามระบบ</string>
-    <string name="settings_theme_light">สว่าง</string>
-    <string name="settings_theme_dark">มืด</string>
+    <string name="settings_show_special_chars">แสดงอักขระพิเศษ</string>
+    <string name="settings_space_swipe">เลื่อนเคอร์เซอร์ด้วยการปัดสเปซบาร์</string>
+    <string name="settings_delete_swipe">ปัดปุ่มลบเพื่อลบข้อความ</string>
     <string name="settings_privacy_notice">ความเป็นส่วนตัว: ไม่เชื่อมต่อเครือข่าย ไม่เรียนรู้การพิมพ์ ไม่เก็บประวัติ และไม่มีการเดาคำ</string>
     <string name="percent_format">%1$d%%</string>
 </resources>

@@ -159,17 +159,37 @@ class EditorSessionTest {
         fake.selEnd = 2
         assertEquals(EditorOutcome.REJECTED, session.stepSpaceCursor(-1, gen))
 
-        // Unknown offset (< 0) aborts drag.
+        // Unknown offset (< 0) when starting a drag falls back cleanly to DPAD without throwing.
         fake.forcedOffset = -1
-        assertEquals(EditorOutcome.SURROUNDING_UNAVAILABLE, session.stepSpaceCursor(-1, gen))
+        fake.selStart = 2
+        fake.selEnd = 2
+        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, gen))
+        assertEquals(listOf(-1), fake.dpadKeyPairs)
+        session.endSpaceDrag()
 
-        // Noncollapsed selection cancels drag.
+        // Active selection adjusts end across grapheme clusters without dropping selection until collapsed.
         fake.forcedOffset = null
+        fake.dpadKeyPairs.clear()
         fake.selStart = 1
-        fake.selEnd = 3
-        assertEquals(EditorOutcome.REJECTED, session.stepSpaceCursor(-1, gen))
+        fake.selEnd = 5
+        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, gen))
+        assertEquals(1, fake.selStart)
+        assertEquals(3, fake.selEnd)
+        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, gen))
+        assertEquals(1, fake.selStart)
+        assertEquals(1, fake.selEnd)
+        session.endSpaceDrag()
 
-        // Truncated left edge (offset > 0, window hits boundary 0) returns SURROUNDING_UNAVAILABLE.
+        // Boundary clamping at document start keeps drag alive so reversing moves forward smoothly.
+        fake.selStart = 0
+        fake.selEnd = 0
+        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, gen))
+        assertEquals(0, fake.selStart)
+        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(1, gen))
+        assertEquals(1, fake.selStart)
+        session.endSpaceDrag()
+
+        // Mid-drag truncated left edge (offset > 0, window hits boundary 0) returns SURROUNDING_UNAVAILABLE.
         val longText = "x".repeat(100) + "y"
         val edgeFake = FakeEditorConnection(longText, cursor = 1)
         edgeFake.forcedSnapshot = SurroundingSnapshot(
@@ -183,7 +203,7 @@ class EditorSessionTest {
         assertEquals(EditorOutcome.SURROUNDING_UNAVAILABLE, session.stepSpaceCursor(-1, session.generation))
         assertTrue(stepper.clearedCount > 0)
 
-        // Sensitive editor disables space cursor movement without reading text.
+        // Sensitive editor delegates space swipe via DPAD without reading text.
         val pwSpec = EditorFieldSpec.fromRaw(
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
             EditorInfo.IME_ACTION_DONE,
@@ -194,8 +214,66 @@ class EditorSessionTest {
         val pwFake = FakeEditorConnection("secret", cursor = 6)
         session.onStartInput(pwSpec, -1, -1)
         session.onStartInputView(pwFake, Locale.US)
-        assertEquals(EditorOutcome.SURROUNDING_UNAVAILABLE, session.stepSpaceCursor(-1, session.generation))
+        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, session.generation))
+        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(1, session.generation))
         assertEquals(0, pwFake.surroundingReadCount)
+        assertEquals(listOf(-1, 1), pwFake.dpadKeyPairs)
+    }
+
+    @Test
+    fun deleteSwipeSelectsGraphemesDeletesOnReleaseAndRestoresOnCancel() {
+        val text = "a\u0E01\u0E49\uD83D\uDE00"
+        val fake = FakeEditorConnection(text, cursor = 5)
+        val session = EditorSession(RecordingJvmStepper())
+        session.onStartInput(EditorFieldSpec.DEFAULT, 5, 5)
+        session.onStartInputView(fake, Locale.forLanguageTag("th-TH"))
+        val gen = session.generation
+
+        // Swipe left across 😀 (5 -> 3), then ก้ (3 -> 1), then shrink back right (1 -> 3).
+        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, gen))
+        assertEquals(3, fake.selStart)
+        assertEquals(5, fake.selEnd)
+        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, gen))
+        assertEquals(1, fake.selStart)
+        assertEquals(5, fake.selEnd)
+        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(1, gen))
+        assertEquals(3, fake.selStart)
+        assertEquals(5, fake.selEnd)
+
+        // Release commits deletion of highlighted range (😀), leaving "aก้".
+        assertEquals(EditorOutcome.ACCEPTED, session.endDeleteSwipe(commit = true, gen))
+        assertEquals("a\u0E01\u0E49", fake.document.toString())
+        assertEquals(3, fake.selStart)
+        assertEquals(3, fake.selEnd)
+
+        // Swipe left to start + clamp at 0, then cancel restores cursor without deleting.
+        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, gen))
+        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, gen))
+        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, gen)) // clamps at 0
+        assertEquals(0, fake.selStart)
+        assertEquals(3, fake.selEnd)
+        assertEquals(EditorOutcome.ACCEPTED, session.endDeleteSwipe(commit = false, gen))
+        assertEquals("a\u0E01\u0E49", fake.document.toString())
+        assertEquals(3, fake.selStart)
+        assertEquals(3, fake.selEnd)
+
+        // Password editor delegates KEYCODE_DEL with zero surrounding reads.
+        val pwSpec = EditorFieldSpec.fromRaw(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            EditorInfo.IME_ACTION_DONE,
+            0,
+            false,
+            0,
+        )
+        val pwFake = FakeEditorConnection("secret", cursor = 6)
+        session.onStartInput(pwSpec, -1, -1)
+        session.onStartInputView(pwFake, Locale.US)
+        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, session.generation))
+        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(1, session.generation))
+        assertEquals(EditorOutcome.ACCEPTED, session.endDeleteSwipe(commit = false, session.generation))
+        assertEquals(0, pwFake.surroundingReadCount)
+        assertEquals(1, pwFake.deleteKeyPairCalls)
+        assertEquals("secre", pwFake.document.toString())
     }
 
     @Test
@@ -281,6 +359,7 @@ class EditorSessionTest {
         var deleteKeyPairCalls = 0
         var enterKeyPairCalls = 0
         var closeConnectionCallCount = 0
+        val dpadKeyPairs = ArrayList<Int>()
         val commits = ArrayList<Pair<String, Int>>()
         val editorActions = ArrayList<Int>()
 
@@ -388,6 +467,19 @@ class EditorSessionTest {
                 rejectNextMutation = false
                 return false
             }
+            return true
+        }
+
+        override fun sendDpadKeyPair(direction: Int): Boolean {
+            checkThrow()
+            dpadKeyPairs.add(direction)
+            if (rejectNextMutation) {
+                rejectNextMutation = false
+                return false
+            }
+            val next = (selEnd + if (direction < 0) -1 else 1).coerceIn(0, document.length)
+            selStart = next
+            selEnd = next
             return true
         }
 

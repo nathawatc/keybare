@@ -12,46 +12,75 @@ class ConfigTest {
         assertEquals(1, config.sidePaddingPercent)
         assertEquals(0, config.portraitBottomPaddingPercent)
         assertEquals(0, config.landscapeBottomPaddingPercent)
-        assertEquals(ThemeMode.SYSTEM, config.themeMode)
         assertEquals(false, config.showNumberRow)
+        assertEquals(true, config.showSpecialChars)
+        assertEquals(true, config.spaceSwipeEnabled)
+        assertEquals(true, config.deleteSwipeEnabled)
     }
 
     @Test
     fun validBoundaryValuesAreAccepted() {
-        val minConfig = Config.fromRaw(20, 50, 0, 0, 0, "LIGHT", showNumberRow = false)
+        val minConfig = Config.fromRaw(
+            20,
+            50,
+            0,
+            0,
+            0,
+            showNumberRow = false,
+            showSpecialChars = false,
+            spaceSwipeEnabled = false,
+            deleteSwipeEnabled = false,
+        )
         assertEquals(20, minConfig.heightPercent)
         assertEquals(50, minConfig.fontScalePercent)
         assertEquals(0, minConfig.sidePaddingPercent)
         assertEquals(0, minConfig.portraitBottomPaddingPercent)
         assertEquals(0, minConfig.landscapeBottomPaddingPercent)
-        assertEquals(ThemeMode.LIGHT, minConfig.themeMode)
         assertEquals(false, minConfig.showNumberRow)
+        assertEquals(false, minConfig.showSpecialChars)
+        assertEquals(false, minConfig.spaceSwipeEnabled)
+        assertEquals(false, minConfig.deleteSwipeEnabled)
 
-        val maxConfig = Config.fromRaw(50, 100, 8, 8, 12, "DARK", showNumberRow = true)
+        val maxConfig = Config.fromRaw(
+            50,
+            100,
+            8,
+            8,
+            12,
+            showNumberRow = true,
+            showSpecialChars = true,
+            spaceSwipeEnabled = true,
+            deleteSwipeEnabled = true,
+        )
         assertEquals(50, maxConfig.heightPercent)
         assertEquals(100, maxConfig.fontScalePercent)
         assertEquals(8, maxConfig.sidePaddingPercent)
         assertEquals(8, maxConfig.portraitBottomPaddingPercent)
         assertEquals(12, maxConfig.landscapeBottomPaddingPercent)
-        assertEquals(ThemeMode.DARK, maxConfig.themeMode)
         assertEquals(true, maxConfig.showNumberRow)
+        assertEquals(true, maxConfig.showSpecialChars)
+        assertEquals(true, maxConfig.spaceSwipeEnabled)
+        assertEquals(true, maxConfig.deleteSwipeEnabled)
     }
 
     @Test
     fun invalidOrNullValuesResolveToDefaults() {
-        val low = Config.fromRaw(19, 49, -1, -1, -1, null)
+        val low = Config.fromRaw(19, 49, -1, -1, -1)
         assertEquals(Config(), low)
 
-        val high = Config.fromRaw(51, 101, 9, 9, 13, "INVALID_THEME")
+        val high = Config.fromRaw(51, 101, 9, 9, 13)
         assertEquals(Config(), high)
 
-        val wrongCase = Config.fromRaw(30, 80, 2, 3, 4, "light")
-        assertEquals(30, wrongCase.heightPercent)
-        assertEquals(80, wrongCase.fontScalePercent)
-        assertEquals(2, wrongCase.sidePaddingPercent)
-        assertEquals(3, wrongCase.portraitBottomPaddingPercent)
-        assertEquals(4, wrongCase.landscapeBottomPaddingPercent)
-        assertEquals(ThemeMode.SYSTEM, wrongCase.themeMode)
+        val valid = Config.fromRaw(30, 80, 2, 3, 4)
+        assertEquals(30, valid.heightPercent)
+        assertEquals(80, valid.fontScalePercent)
+        assertEquals(2, valid.sidePaddingPercent)
+        assertEquals(3, valid.portraitBottomPaddingPercent)
+        assertEquals(4, valid.landscapeBottomPaddingPercent)
+        assertEquals(false, valid.showNumberRow)
+        assertEquals(true, valid.showSpecialChars)
+        assertEquals(true, valid.spaceSwipeEnabled)
+        assertEquals(true, valid.deleteSwipeEnabled)
     }
 
     @Test

@@ -2,10 +2,13 @@ package io.github.nathawatc.keybare
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.BlendMode
+import android.graphics.BlendModeColorFilter
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
@@ -24,6 +27,8 @@ interface KeyboardActionListener {
     fun onTogglePhoneSymbols()
     fun onSpaceCursorStep(direction: Int): Boolean
     fun onSpaceCursorDragEnd()
+    fun onDeleteSwipeStep(direction: Int): Boolean
+    fun onDeleteSwipeEnd(commit: Boolean)
 }
 
 /**
@@ -45,13 +50,27 @@ class KeyboardView(context: Context) : View(context) {
     private var systemInsetRight: Int = 0
     private var systemInsetBottom: Int = 0
     private var popupHeadroomPx: Int = 0
-    private var activeSpec: LayoutSpec = Layouts.resolve(state, config.showNumberRow)
+    private var activeSpec: LayoutSpec = Layouts.resolve(state, config.showNumberRow, config.showSpecialChars)
     private var geometry: LayoutGeometry = LayoutGeometry.EMPTY
     private var fittedLabels: FittedLabels = FittedLabels.EMPTY
     private var palette: KeyboardPalette = KeyboardTheme.resolvePalette(
-        config.themeMode,
         isSystemNightMode(resources.configuration),
     )
+    private var functionalIconFilter = BlendModeColorFilter(palette.keyFunctionalText, BlendMode.SRC_IN)
+    private var shiftActiveIconFilter = BlendModeColorFilter(palette.keyShiftActiveText, BlendMode.SRC_IN)
+
+    private val shiftIcon: Drawable? = loadIcon(R.drawable.ic_key_shift)
+    private val shiftActiveIcon: Drawable? = loadIcon(R.drawable.ic_key_shift_active)
+    private val shiftLockedIcon: Drawable? = loadIcon(R.drawable.ic_key_shift_locked)
+    private val deleteIcon: Drawable? = loadIcon(R.drawable.ic_key_delete)
+    private val languageIcon: Drawable? = loadIcon(R.drawable.ic_key_language)
+    private val returnIcon: Drawable? = loadIcon(R.drawable.ic_key_return)
+    private val searchIcon: Drawable? = loadIcon(R.drawable.ic_key_search)
+    private val doneIcon: Drawable? = loadIcon(R.drawable.ic_key_done)
+    private val goIcon: Drawable? = loadIcon(R.drawable.ic_key_go)
+    private val sendIcon: Drawable? = loadIcon(R.drawable.ic_key_send)
+    private val nextIcon: Drawable? = loadIcon(R.drawable.ic_key_next)
+    private val previousIcon: Drawable? = loadIcon(R.drawable.ic_key_previous)
 
     private val density = resources.displayMetrics.density.coerceAtLeast(1f)
     private val keyCornerRadiusPx = 6f * density
@@ -143,6 +162,13 @@ class KeyboardView(context: Context) : View(context) {
                 actionListener?.onSpaceCursorDragEnd()
             }
 
+            override fun onDeleteSwipeStep(direction: Int): Boolean =
+                actionListener?.onDeleteSwipeStep(direction) ?: false
+
+            override fun onDeleteSwipeEnd(commit: Boolean) {
+                actionListener?.onDeleteSwipeEnd(commit)
+            }
+
             override fun openSecondaryPanel(keyIndex: Int): Int =
                 prepareSecondaryPanel(keyIndex)
 
@@ -159,12 +185,15 @@ class KeyboardView(context: Context) : View(context) {
         moveHysteresisPx = 12f * density,
         spaceDragThresholdPx = 18f * density,
         spaceStepPx = 16f * density,
+        deleteDragThresholdPx = 18f * density,
+        deleteStepPx = 16f * density,
     )
 
     init {
         isClickable = true
         isFocusable = true
         isHapticFeedbackEnabled = false
+        touchMachine.setGestureConfig(config.spaceSwipeEnabled, config.deleteSwipeEnabled)
     }
 
     internal val currentLayoutSpec: LayoutSpec get() = activeSpec
@@ -195,9 +224,11 @@ class KeyboardView(context: Context) : View(context) {
         syncStateCopy(keyboardState)
 
         palette = KeyboardTheme.resolvePalette(
-            config.themeMode,
             isSystemNightMode(resources.configuration),
         )
+        functionalIconFilter = BlendModeColorFilter(palette.keyFunctionalText, BlendMode.SRC_IN)
+        shiftActiveIconFilter = BlendModeColorFilter(palette.keyShiftActiveText, BlendMode.SRC_IN)
+        touchMachine.setGestureConfig(config.spaceSwipeEnabled, config.deleteSwipeEnabled)
         resetInteraction()
         if (configChanged) {
             requestLayout()
@@ -527,28 +558,49 @@ class KeyboardView(context: Context) : View(context) {
             )
             canvas.drawRoundRect(reusableRectF, keyCornerRadiusPx, keyCornerRadiusPx, fillPaint)
 
-            val label = fittedLabels.primaryLabels[i]
-            if (label != null) {
-                textPaint.textSize = fittedLabels.primarySizes[i]
-                textPaint.color = when {
-                    isShiftActive || isShiftLocked -> palette.keyShiftActiveText
-                    spec.isFunctional(i) -> palette.keyFunctionalText
-                    else -> palette.keyText
+            val icon = resolveKeyIcon(kind)
+            if (icon != null) {
+                val pLeft = geometry.primaryLeft(i)
+                val pTop = geometry.primaryTop(i)
+                val pRight = geometry.primaryRight(i)
+                val pBottom = geometry.primaryBottom(i)
+                val availW = pRight - pLeft
+                val availH = pBottom - pTop
+                val targetSize = minOf(
+                    availW,
+                    availH,
+                    (minOf(geometry.rowHeightPx * 0.36f, availW * 0.56f) * (config.fontScalePercent / 100f)).toInt(),
+                ).coerceAtLeast(1)
+                val cx = (pLeft + pRight) / 2
+                val cy = (pTop + pBottom) / 2
+                val half = targetSize / 2
+                icon.colorFilter = if (isShiftActive || isShiftLocked) shiftActiveIconFilter else functionalIconFilter
+                icon.setBounds(cx - half, cy - half, cx - half + targetSize, cy - half + targetSize)
+                icon.draw(canvas)
+            } else {
+                val label = fittedLabels.primaryLabels[i]
+                if (label != null) {
+                    textPaint.textSize = fittedLabels.primarySizes[i]
+                    textPaint.color = when {
+                        isShiftActive || isShiftLocked -> palette.keyShiftActiveText
+                        spec.isFunctional(i) -> palette.keyFunctionalText
+                        else -> palette.keyText
+                    }
+                    canvas.save()
+                    canvas.clipRect(
+                        geometry.primaryLeft(i),
+                        geometry.primaryTop(i),
+                        geometry.primaryRight(i),
+                        geometry.primaryBottom(i),
+                    )
+                    canvas.drawText(
+                        label,
+                        fittedLabels.primaryX[i],
+                        fittedLabels.primaryBaselineY[i],
+                        textPaint,
+                    )
+                    canvas.restore()
                 }
-                canvas.save()
-                canvas.clipRect(
-                    geometry.primaryLeft(i),
-                    geometry.primaryTop(i),
-                    geometry.primaryRight(i),
-                    geometry.primaryBottom(i),
-                )
-                canvas.drawText(
-                    label,
-                    fittedLabels.primaryX[i],
-                    fittedLabels.primaryBaselineY[i],
-                    textPaint,
-                )
-                canvas.restore()
             }
 
             val hint = fittedLabels.hintLabels[i]
@@ -768,8 +820,37 @@ class KeyboardView(context: Context) : View(context) {
         return desired.coerceAtLeast((48f * density).toInt())
     }
 
+    private fun loadIcon(resId: Int): Drawable? =
+        context.getDrawable(resId)?.mutate()
+
+    private fun resolveKeyIcon(kind: Byte): Drawable? = when (kind) {
+        LayoutSpec.KEY_SHIFT -> if (state.page == KeyboardPage.ALPHABET) {
+            when (state.shiftState) {
+                ShiftState.LOCKED -> shiftLockedIcon
+                ShiftState.ONE_SHOT -> shiftActiveIcon
+                ShiftState.OFF -> shiftIcon
+            }
+        } else {
+            null
+        }
+
+        LayoutSpec.KEY_DELETE -> deleteIcon
+        LayoutSpec.KEY_LANGUAGE -> languageIcon
+        LayoutSpec.KEY_ENTER -> when (state.fieldSpec.enterAction) {
+            EnterAction.SEARCH -> searchIcon
+            EnterAction.DONE, EnterAction.CUSTOM_ACTION -> doneIcon
+            EnterAction.GO -> goIcon
+            EnterAction.SEND -> sendIcon
+            EnterAction.NEXT -> nextIcon
+            EnterAction.PREVIOUS -> previousIcon
+            EnterAction.NEWLINE, EnterAction.LEGACY_KEY_EVENT -> returnIcon
+        }
+
+        else -> null
+    }
+
     private fun rebuildGeometryAndLabels() {
-        activeSpec = Layouts.resolve(state, config.showNumberRow)
+        activeSpec = Layouts.resolve(state, config.showNumberRow, config.showSpecialChars)
         geometry = LayoutGeometry.compute(
             spec = activeSpec,
             config = config,
