@@ -15,13 +15,13 @@ The proposed implementation is deliberately small:
 - One immutable, compile-time keyboard data set; no XML keyboard parser or generic layout engine.
 - One main-thread editor session around the current `InputConnection`; no background text worker.
 - One native, programmatically built settings `Activity`; no AndroidX preference framework.
-- Device-protected `SharedPreferences` for seven appearance settings and the active language enum (`EN_US` / `TH_TH`); no database and no user-text storage.
-- Android framework `InputConnection`, `EditorInfo`, ICU `BreakIterator` for cursor movement only, Canvas text shaping, and accessibility APIs.
+- Device-protected `SharedPreferences` for nine appearance/layout/gesture settings and the active language enum (`EN_US` / `TH_TH`); no database and no user-text storage. Always follows system theme (`Configuration.UI_MODE_NIGHT_MASK`).
+- Android framework `InputConnection`, `EditorInfo`, ICU `BreakIterator` for cursor/delete swipes, Canvas text shaping + platform `VectorDrawable` functional icons, and accessibility APIs.
 - No dictionaries, composing language model, suggestions, autocorrection, spell checking, gesture typing, emoji/GIF UI, clipboard history, networking, telemetry, analytics, NDK, JNI, or background service.
 - No haptic feedback and no `VIBRATE` permission.
 - Release R8/resource shrinking enabled; regression tests remain in test source sets and are not packaged in the release APK.
 
-The key correctness rule is more important than a micro-optimization: all editor offsets are UTF-16 offsets. Backspace uses a fresh editor selection snapshot when available and requests one Unicode code point for a collapsed selection. When the selection cannot be established safely, or the editor is sensitive or legacy, delegate one logical delete to the editor. Never deliberately issue a surrogate-splitting deletion. Spacebar cursor movement is a separate policy that may use ICU grapheme boundaries only when surrounding text is available. A legacy editor-owned key-event fallback delegates one logical delete and is not treated as a controllable multi-unit deletion.
+The key correctness rule is more important than a micro-optimization: all editor offsets are UTF-16 offsets. Tap/repeat backspace uses a fresh editor selection snapshot when available and requests one Unicode code point for a collapsed selection. When the selection cannot be established safely, or the editor is sensitive or legacy, delegate one logical delete to the editor. Never deliberately issue a surrogate-splitting deletion. Spacebar cursor movement and Delete-swipe word/grapheme range selection are separate policies that may use ICU grapheme boundaries only when surrounding text is available. On sensitive, legacy, or unavailable editors, Space swipe falls back to `KEYCODE_DPAD_LEFT`/`KEYCODE_DPAD_RIGHT` and leftward Delete swipe falls back to `KEYCODE_DEL` without requesting surrounding text.
 
 ---
 
@@ -130,9 +130,9 @@ Simple Keyboard is much smaller, but its current tree still contains 95 Java fil
 | Editor session | Reimplement as one small session object | AOSP's `RichInputConnection` contains suggestion/composition/history hooks that are out of scope. |
 | Layout data | Reimplement as flat immutable Kotlin constants | Three required layout families do not justify XML parsing or a general layout engine. |
 | Rendering | Reimplement one Canvas view | One view minimizes hierarchy and per-key allocations; accessibility is added deliberately. |
-| Touch handling | Reimplement a fixed-size rollover touch state machine | Long press, backspace repeat, space cursor movement, and two-finger rollover typing are required, while open popups and space drags still cancel on a second finger. |
+| Touch handling | Reimplement a fixed-size rollover touch state machine | Long press, backspace repeat, backspace delete-swipe selection, space cursor movement, and two-finger rollover typing are required; open popups, space drags, and delete swipes cancel on a second finger. |
 | Settings | Reimplement with native framework widgets | A small settings screen does not justify AndroidX Preferences or fragments. |
-| Unicode boundaries | Use `android.icu.text.BreakIterator` only for space cursor movement | Backspace remains code-point based for natural Thai behavior; ICU is not placed in the deletion hot path. |
+| Unicode boundaries | Use `android.icu.text.BreakIterator` only for space cursor and delete swipes | Tap/repeat backspace remains code-point based for natural Thai behavior; ICU is not placed in the tap-deletion hot path. |
 | Text shaping | Use `Canvas.drawText`/`Paint` | Android's shaping stack is safer and more complete than a custom Thai renderer. |
 
 ---
@@ -168,8 +168,8 @@ The runtime layout state has these pages:
 - Symbol and numeric keys never invoke a dictionary or autocorrection path.
 - Long press opens a drawn secondary-key panel for keys with secondary outputs. The panel is part of the same keyboard view, not a `PopupWindow`.
 - Releasing a selected secondary key commits only that key's output.
-- Backspace replaces a freshly confirmed selection or deletes one Unicode code point before a freshly confirmed collapsed cursor. For sensitive, legacy, or selection-unknown editors, delegate one logical delete to the editor (§6.3). Repeat stops on rejection; never deliberately split a surrogate pair. Thai combining marks are removed one code point at a time on the direct path.
-- Space commits U+0020 on a stationary tap. Once horizontal dragging crosses the threshold, the gesture never commits a space, even if movement is unavailable. Cursor steps use transient surrounding text and verified absolute offsets (§6.4).
+- Backspace replaces a freshly confirmed selection or deletes one Unicode code point before a freshly confirmed collapsed cursor, and supports leftward Delete swipe (selecting backward/forward by ICU grapheme cluster with release-to-delete and cancel-to-restore, or `KEYCODE_DEL` fallback on sensitive/legacy editors). For sensitive, legacy, or selection-unknown editors on tap/repeat, delegate one logical delete to the editor (§6.3). Repeat stops on rejection; never deliberately split a surrogate pair. Thai combining marks are removed one code point at a time on the direct tap/repeat path.
+- Space commits U+0020 on a stationary tap. Once horizontal dragging crosses the threshold (when enabled), the gesture never commits a space, even if movement is unavailable. Cursor steps move/resize selection using transient surrounding text and verified absolute offsets with smooth boundary clamping, or `KEYCODE_DPAD_LEFT`/`KEYCODE_DPAD_RIGHT` fallback on sensitive/legacy/unavailable editors (§6.4).
 - Enter either performs the editor action or commits U+000A according to the editor classification below.
 - No haptic or audio feedback is generated.
 
@@ -268,11 +268,11 @@ Resource cost: one view and a few reusable `Paint`, `Rect`, and primitive-array 
 
 #### `ConfigStore`
 
-Reads/writes the seven appearance settings (`Config` snapshot) and the separate `active_language` enum (`EN_US` / `TH_TH`) from one named device-protected `SharedPreferences` file so `SettingsActivity` cannot clobber the active language. It does not observe or store input text.
+Reads/writes the nine validated settings (`Config` snapshot) and the separate `active_language` enum (`EN_US` / `TH_TH`) from one named device-protected `SharedPreferences` file so `SettingsActivity` cannot clobber the active language. It does not observe or store input text.
 
 #### `SettingsActivity`
 
-A normal Android `Activity` with native framework `LinearLayout`, `TextView`, `SeekBar`, and `RadioButton`/`Switch` controls. It uses the application/system theme and writes `Config` values. It does not share the keyboard view or editor session.
+A normal Android `Activity` with native framework `LinearLayout`, `TextView`, `SeekBar`, and `Switch` controls. It always uses `Theme_DeviceDefault_DayNight` (matching the system light/dark theme) and writes `Config` values. It does not share the keyboard view or editor session.
 
 ---
 
@@ -320,7 +320,7 @@ Invariants:
 
 ### 4.3 English QWERTY
 
-The English definition contains the normal three alphabet rows plus the bottom action row (`EN_BASE` / `EN_SHIFT`), or a dedicated `1..0` row on top (`EN_BASE_NUM` / `EN_SHIFT_NUM`, 5 rows) when "Show separate number row" is enabled. When the separate number row is enabled, digit hints and digit secondaries on `q..p` are omitted. Long-press secondary characters are defined as compact immutable strings for punctuation and symbols. The alphabet output is ASCII lower/upper case; the numeric layout uses ASCII digits.
+The English definition derives from conventional English QWERTY plus Simple Keyboard's long-press special characters (`rowkeys_qwerty{0,1,2,3}.xml`). It contains the normal three alphabet rows plus the bottom action row (`EN_BASE` / `EN_SHIFT` and `EN_BASE_PLAIN` / `EN_SHIFT_PLAIN`), or a dedicated `1..0` row on top (`EN_BASE_NUM` / `EN_SHIFT_NUM` and plain variants, 5 rows) when "Show separate number row" is enabled. When the separate number row is enabled, digit hints and digit secondaries on `q..p` are omitted, and when QWERTY special characters are enabled (`Config.showSpecialChars`), `a..l` (`@ # $ % & - + ( )`), `z..m` (`* " ' : ; ! ?`), and — in separate-number-row mode — `q..p` (`_ \ | = [ ] < > { }`) provide long-press secondary characters and top-right hints (with `,` -> `;` on the bottom row). Alphabet output is ASCII lower/upper case; numeric layouts use ASCII digits.
 
 ### 4.4 Thai Kedmanee mapping and verification gate
 
@@ -338,8 +338,8 @@ For daily mobile use, V1 deliberately chooses **conventional Kedmanee mobile**, 
 The mobile vector follows conventional CLDR Kedmanee with a single ฃ/ฅ key at the end of row 3, rather than both desktop alternatives. It intentionally uses `-` (U+002D, CLDR) instead of `_` (U+005F, AOSP/Simple Keyboard row 1). `_` and `%` remain available in symbols. This is an explicit mobile design choice, not a claim of physical TIS compliance. The base and shift outputs for ฃ/ฅ are conventional Kedmanee, not the reversed TIS-2538 pair.
 
 - Add a separate action row (language, symbols, space, punctuation and Enter); put shift/delete where the four Thai rows remain usable, following the existing mobile arrangement.
-- Provide the ASCII digits 1–9 on long press of `/ - ภ ถ ค ต จ ข ช`, respectively, and `0` on `ๆ`, without changing primary/shift mappings. When "Show separate number row" is enabled (`TH_BASE_NUM` / `TH_SHIFT_NUM`, 6 rows), prepend an ASCII `1..0` row with Thai digits `๑..๐` on long press and omit those redundant digit hints/secondaries on `/ - ภ ถ ค ต จ ข ช ๆ` (retaining `_` on `-`). Thai digits remain available on the shifted layer. Other secondary symbols may be added as explicit mobile mappings, not inferred from the standard.
-- Ensure optional Thai signs `๎` (U+0E4E), `๏` (U+0E4F), `๚` (U+0E5A), `๛` (U+0E5B) are reachable through explicit secondary or symbol outputs. Keep Thai text outputs separate from visual labels (e.g. dotted-circle plus combining mark for display only).
+- Provide the ASCII digits 1–9 on long press of `/ - ภ ถ ค ต จ ข ช`, respectively, and `0` on `ๆ`, without changing primary/shift mappings. When "Show separate number row" is enabled (`TH_BASE_NUM` / `TH_SHIFT_NUM`, 6 rows), prepend an ASCII `1..0` row with Thai digits `๑..๐` (including top-right hints) on long press and omit those redundant digit hints/secondaries on `/ - ภ ถ ค ต จ ข ช ๆ` (retaining `_` on `-` with its corner hint). Thai digits remain available on the shifted layer. Every key with secondary outputs exposes its first secondary label as its top-right corner hint (`ฯ`/`ๅ` -> `๏`, `,` -> `;`, etc.), and other secondary symbols are explicit mobile mappings rather than inferred from the physical standard.
+- Ensure optional Thai signs `๎` (U+0E4E), `๏` (U+0E4F), `๚` (U+0E5A), `๛` (U+0E5B) are reachable through explicit secondary or symbol outputs. Keep Thai text outputs separate from visual labels: standalone combining marks use a display-only leading space (`" " + mark`, matching AOSP LatinIME) without a dotted circle (`◌`), horizontally centered on the glyph's rendered ink bounds.
 - Verify the product vector row by row against CLDR and the audited mobile XML, including the documented differences. Unit tests pin the exact code points of the primary/shift and secondary vectors; no separate runtime layout parser or source verification framework.
 
 The physical-standard hard-copy verification is necessary only if claiming TIS compliance or adding a strict TIS layout later. Neither is in V1. The existing source references establish the conventional mobile mapping; the final mobile character inventory and manual typing check remain release gates.
@@ -354,7 +354,7 @@ Use width- and height-aware base sizing, then apply the independent 50–100% us
 4. Never let a minimum readability threshold override the available space. If the final measured bounds still cannot fit, use a predeclared short label or icon for functional keys, with the full accessible label; omit a nonessential hint. For character keys, use a valid smaller label of the same output, or report unusable geometry and adjust the layout height/padding rather than silently replace the character. Clip drawing to the assigned region as a last safety guard, not as a passing layout test. A supported layout must pass the measured bounds check without clipping its primary labels.
 5. Apply the same policy to secondary panel labels. The secondary output remains accessible/selectable even if its inline hint is omitted.
 
-Use Android shaping and a display-only dotted-circle label for standalone combining marks. Never insert the dotted circle or a leading space into committed text. Cache only the final geometry-dependent draw parameters, not user text.
+Use Android shaping and a display-only leading-space label (`" " + mark`) for standalone combining marks, horizontally centered on glyph ink bounds rather than showing a dotted circle (`◌`). Never insert the leading space into committed text. Cache only the final geometry-dependent draw parameters, not user text.
 
 ### 4.6 Numeric layout
 
@@ -471,17 +471,19 @@ For each tap/repeat tick, while the editor generation and connection are current
 
 The direct path never asks to split a surrogate pair. An Android editor can change selection between a read and a subsequent mutation; the public IME API provides no atomic compare-and-delete primitive. This design removes reliance on stale cached selection, not all possible external editor races. Test this limitation and keep the editor-owned fallback for unknown state rather than guessing.
 
-The fresh selection read costs an IPC per direct backspace. Measure this explicitly during repeat; do not build a persistent text cache or optimistic selection-prediction protocol to save it before a demonstrated bottleneck. No ICU is needed for deletion.
+The fresh selection read costs an IPC per direct backspace. Measure this explicitly during repeat; do not build a persistent text cache or optimistic selection-prediction protocol to save it before a demonstrated bottleneck. No ICU is needed for tap/repeat deletion.
+
+Horizontal leftward swipe from the Delete key transitions into `DELETE_SWIPE`, cancelling repeat and selecting backward (and shrinking forward on rightward movement) by ICU grapheme cluster within an operation-local surrounding-text snapshot anchored at the initial selection end. Releasing after a swipe commits the deletion of the highlighted selection (when non-collapsed) rather than firing an extra tap delete; cancelling or second-finger rollover restores the original collapsed cursor without deleting. On sensitive, legacy, or selection-unavailable editors, leftward swipe steps dispatch one `KEYCODE_DEL` pair per step without requesting surrounding text.
 
 ### 6.4 Cursor movement on space
 
-Use one bounded, operation-local `getSurroundingText(64, 64, 0)` read per requested movement step, only after a horizontal gesture crosses the threshold. No text snapshot is stored between steps. Sensitive/legacy editors and missing or invalid offsets disable movement rather than guessing. Crossing the threshold always consumes the space gesture, even when movement fails.
+Use one bounded, operation-local `getSurroundingText(64, 64, 0)` read per requested movement step, only after a horizontal gesture crosses the threshold (when `spaceSwipeEnabled` is true). No text snapshot is stored between steps. Sensitive, legacy (`TYPE_NULL`), or missing/invalid surrounding-text editors fall back to `KEYCODE_DPAD_LEFT`/`KEYCODE_DPAD_RIGHT` pairs without requesting surrounding text. Crossing the threshold always consumes the space gesture, even when movement fails.
 
-Validate `SurroundingText` selection indices and `offset >= 0`; use checked arithmetic to obtain absolute positions. A noncollapsed selection cancels V1 movement rather than silently collapsing an arbitrary range. At the first step, record the actual absolute cursor. On subsequent steps, continue only if the fresh snapshot matches the previous accepted target. If the editor has not applied that target yet, or an external edit has moved it, stop the drag safely; do not queue more absolute moves or retry a rejected step. Delayed `onUpdateSelection` notifications alone do not terminate an otherwise valid drag.
+Validate `SurroundingText` selection indices and `offset >= 0`; use checked arithmetic to obtain absolute positions. When movement begins on a non-collapsed selection, record the stationary anchor and adjust only the active selection end (mirroring Simple Keyboard); otherwise record the initial cursor. On subsequent steps, continue only if the fresh snapshot matches the previous accepted cursor/end position. When a target reaches the start or end of available context/document, clamp cleanly at that boundary while keeping the drag alive so reversing direction continues smoothly. Delayed `onUpdateSelection` notifications alone do not terminate an otherwise valid drag.
 
-Use one reusable `android.icu.text.BreakIterator.getCharacterInstance(currentLocale)` to find the neighboring grapheme boundary in the supplied snapshot. Move only to a valid internal boundary whose context is present; do not assume a truncated window edge is a document boundary, or use an incomplete edge cluster. If there is insufficient context, stop movement (no unbounded reads). Check that no target bisects a surrogate pair. Bounded context does not guarantee full-document segmentation for arbitrarily long clusters; do not promise that it does.
+Use one reusable `android.icu.text.BreakIterator.getCharacterInstance(currentLocale)` to find the neighboring grapheme boundary in the supplied snapshot. Move only to a valid internal boundary or confirmed document edge whose context is present; do not assume a truncated window edge is a document boundary, or use an incomplete edge cluster. Check that no target bisects a surrogate pair.
 
-Call `setSelection(target, target)` once for the verified absolute target. On success retain only that target; on rejection cancel movement. Clear gesture state on up/cancel, view hide, layout change or generation change. Clear the iterator's text after the operation so it cannot retain editor content. A stationary release before the threshold commits one space.
+Call `setSelection(anchor, activeTarget)` (or `(target, target)` when collapsed) once for the verified absolute target. On success retain only the expected end/anchor integers; on rejection cancel movement. Clear gesture state on up/cancel, view hide, layout change or generation change. Clear the iterator's text after the operation so it cannot retain editor content. A stationary release before the threshold commits one space.
 
 ### 6.5 Editor actions and newline
 
@@ -534,7 +536,7 @@ A native-view fallback should be reconsidered only if accessibility testing show
 1. Draw the keyboard background color.
 2. Iterate the current layout's flat key arrays.
 3. Draw each visual key rectangle with a simple `Paint` shape.
-4. Draw the label with `Canvas.drawText`; Android performs shaping and bidi handling.
+4. Draw the label with `Canvas.drawText` (horizontally centering spaced combining marks on ink bounds) or a cached pure-white 24dp `VectorDrawable` tinted via `BlendModeColorFilter` (`SRC_IN`) for functional keys (alphabet Shift off/active/locked, Delete, Language globe, and Enter variants `return`, `search`, `done`, `go`, `send`, `next`, `previous`; Symbols-page Shift retains text). Android performs shaping and bidi handling for text labels.
 5. Draw secondary hint text only when the layout definition supplies one.
 6. Draw pressed state for active keys.
 7. Draw the secondary panel when active.
@@ -551,18 +553,19 @@ Touch state tracks one active foreground pointer at a time on the main thread wh
 - `PRESSED(key, pointerId)`
 - `LONG_PRESS_PANEL(key, pointerId, selectedSecondary)`
 - `SPACE_CURSOR_DRAG(pointerId, lastX)`
+- `DELETE_SWIPE(pointerId, lastX)`
 - `CANCELLED`
 
 Rules:
 
 - `ACTION_DOWN` selects the key from hit geometry and schedules one long-press or repeat callback if applicable.
-- Pointer movement within hysteresis keeps the original key; movement outside it may select a neighbor only before long press.
+- Pointer movement within hysteresis keeps the original key; horizontal movement on enabled Space or leftward movement on enabled Delete transitions into `SPACE_CURSOR_DRAG` or `DELETE_SWIPE` (cancelling Delete repeat); movement outside hysteresis on other keys before long press may select a neighbor.
 - Long press cancels normal commit and draws the secondary panel above the anchor key (using the transparent top headroom strip when opened on row 0). The first secondary item (`index 0`) is positioned directly above the anchor key and pre-selected, with remaining items fanned outward, so immediate release commits item `0`.
 - `ACTION_MOVE` in the secondary panel changes only the highlighted secondary index.
-- `ACTION_UP` / `ACTION_POINTER_UP` for the active pointer commits once for an eligible primary tap or selected secondary key and returns the active state to `IDLE` immediately so fast overlapping lifts do not block subsequent taps. If a repeat tick already dispatched a delete, release never dispatches another. If a space drag crossed its threshold or the gesture was cancelled, release commits nothing. Always clear timers cleanly.
-- `ACTION_CANCEL`, window close, or language change dispatches no further editor operation and clears all state. Already dispatched repeat deletions cannot be rolled back.
+- `ACTION_UP` / `ACTION_POINTER_UP` for the active pointer commits once for an eligible primary tap or selected secondary key, commits a Delete-swipe selection deletion (`commit = true`), and returns the active state to `IDLE` immediately so fast overlapping lifts do not block subsequent taps. If a repeat tick already dispatched a delete or a Delete swipe deleted/started, release never dispatches another tap delete. If a space drag crossed its threshold or the gesture was cancelled, release commits nothing. Always clear timers cleanly.
+- `ACTION_CANCEL`, window close, or language change dispatches no further editor operation (cancelling any active Delete swipe with `commit = false` to restore the cursor) and clears all state. Already dispatched repeat deletions cannot be rolled back.
 - Backspace repeat uses one main-thread callback with a generation, layout epoch and pointer check. A short release before the first tick deletes once; the first tick and later ticks each delete once while held. A rejected operation stops the timer. No `Timer`, executor, or thread is created.
-- Two-finger rollover typing (`ACTION_POINTER_DOWN`): if a primary key is currently `PRESSED` and the new pointer hits a key, `prepareForRollover` commits the first key cleanly in press order (respecting `alreadyRepeated` on Delete) and begins tracking the new pointer on the updated layout/epoch; otherwise, if a long-press secondary panel or spacebar cursor drag is active, the additional pointer cancels it without committing (`CANCELLED`).
+- Two-finger rollover typing (`ACTION_POINTER_DOWN`): if a primary key is currently `PRESSED` and the new pointer hits a key, `prepareForRollover` commits the first key cleanly in press order (respecting `alreadyRepeated` on Delete) and begins tracking the new pointer on the updated layout/epoch; otherwise, if a long-press secondary panel, spacebar cursor drag, or delete swipe is active, the additional pointer cancels it without committing (`CANCELLED`, restoring any delete-swipe cursor).
 
 ### 7.4 Accessibility
 
@@ -589,7 +592,7 @@ The keyboard has no haptic feedback, including under accessibility mode.
 
 ### 8.1 Persisted values
 
-Use one device-protected `SharedPreferences` file (`keybare_config`) storing these seven validated appearance settings (plus the separate `active_language` enum key `EN_US` / `TH_TH`, falling back to the primary configuration locale when unset):
+Use one device-protected `SharedPreferences` file (`keybare_config`) storing these nine validated settings (plus the separate `active_language` enum key `EN_US` / `TH_TH`, falling back to the primary configuration locale when unset):
 
 | Setting | Stored form | Range/default | Applied to |
 | --- | --- | --- | --- |
@@ -598,8 +601,10 @@ Use one device-protected `SharedPreferences` file (`keybare_config`) storing the
 | Side padding | integer percentage | `0..8`, default `1` | Fraction of reference screen width; hit expansion remains separate. |
 | Portrait bottom padding | integer percentage | `0..8`, default `0` | Fraction of reference screen height in portrait. |
 | Landscape bottom padding | integer percentage | `0..12`, default `0` | Fraction of reference screen height in landscape. |
-| Theme | enum string | `SYSTEM` | `SYSTEM`, `LIGHT`, or `DARK`; colors only. |
 | Show separate number row | boolean | `false` | Adds a dedicated `1..0` row on English and Thai alphabet layouts and hides redundant digit hints on letter keys. |
+| QWERTY special characters | boolean | `true` | Adds Simple Keyboard's long-press special characters on English QWERTY letter rows. |
+| Space swipe cursor move | boolean | `true` | Enables horizontal cursor movement by swiping on the Space key. |
+| Delete swipe | boolean | `true` | Enables leftward swipe-to-select and release-to-delete on the Delete key. |
 
 All invalid or missing values resolve to defaults without logging the user's environment. Proportional values avoid density-specific tuning and keep spacing consistent across displays.
 
@@ -611,12 +616,11 @@ The settings activity writes preferences using `apply()` to the device-protected
 
 ### 8.3 Theme and typography
 
-- `SYSTEM` reads `Configuration.UI_MODE_NIGHT_MASK`.
-- `LIGHT` and `DARK` change only the keyboard/settings color palette.
+- Color palette always follows the system DayNight theme (`Configuration.UI_MODE_NIGHT_MASK` in the keyboard, `Theme_DeviceDefault_DayNight` in Settings); no user theme preference exists.
 - The same typeface and baseline policy are used in all layouts, but text size is constrained by both key width and row height.
 - `fontScalePercent` is independent of keyboard height and is applied before the bounded width/height fit in §4.5.
-- Supported layouts must pass final glyph and font-metric bounds checks. A compact functional label or omission of an optional hint is allowed; clipping primary text is not a passing result.
-- Thai marks are rendered by Android text shaping. No locale-specific leading-space output or hardcoded baseline offset is used.
+- Supported layouts must pass final glyph and font-metric bounds checks. A compact functional label, tinted vector icon, or omission of an optional hint is allowed; clipping primary text is not a passing result.
+- Standalone Thai combining marks use a display-only leading space (`" " + mark`) horizontally centered on glyph ink bounds rather than a dotted circle (`◌`). No leading space is ever committed to the editor.
 
 ### 8.4 Settings UI
 
@@ -628,8 +632,10 @@ The settings screen contains only:
 4. Portrait bottom-padding slider.
 5. Landscape bottom-padding slider.
 6. Separate number-row switch.
-7. System/light/dark theme choices.
-8. A short privacy/feature scope text: no network, no learning, no history, no suggestions.
+7. QWERTY special-characters switch.
+8. Space-swipe cursor-move switch.
+9. Delete-swipe switch.
+10. A short privacy/feature scope text: no network, no learning, no history, no suggestions.
 
 The screen is a normal accessible native view hierarchy. It uses no fragments, AndroidX, custom preference classes, or third-party widgets.
 
@@ -739,9 +745,9 @@ Official sources consulted:
 
 ### 11.3 Touch invariants
 
-1. A primary press commits at most once (on release or rollover to a second pressed key); backspace is the explicit exception and may delete once per repeat tick while held.
-2. `ACTION_CANCEL`, window close, layout change, or a second-pointer down during an open popup or spacebar drag dispatches no further edit from the cancelled gesture. Previously dispatched repeat ticks are not reversible.
-3. Backspace repeat stops on up/cancel/rollover/window close/layout change, and also stops after the first rejected mutation. Release or rollover does not delete again after repeat started.
+1. A primary press commits at most once (on release or rollover to a second pressed key); backspace is the explicit exception and may delete once per repeat tick while held, or once on release after a Delete swipe selection.
+2. `ACTION_CANCEL`, window close, layout change, or a second-pointer down during an open popup, spacebar drag, or delete swipe dispatches no further edit from the cancelled gesture (delete swipe restores the cursor cleanly without deleting). Previously dispatched repeat ticks are not reversible.
+3. Backspace repeat stops on up/cancel/rollover/window close/layout change/leftward delete-swipe entry, and also stops after the first rejected mutation. Release or rollover does not delete again after repeat started.
 4. A long-press panel cannot commit both a primary and secondary output, and every secondary output has its own accessibility action.
 5. Space cursor movement suppresses the space commit after crossing the movement threshold.
 6. A stale pointer cannot operate a new layout.
@@ -749,8 +755,8 @@ Official sources consulted:
 ### 11.4 Text invariants
 
 1. All editor offsets are UTF-16 offsets and may be unknown (`-1`); unknown offsets are never converted into document position zero.
-2. Direct backspace uses fresh selection classification and code-point deletion for a collapsed cursor; Thai combining marks may be removed one code point at a time. Unknown/sensitive editors receive one editor-owned delete pair, with editor-defined semantics. No destructive retry after rejection.
-3. Space cursor movement uses grapheme boundaries only when a transient surrounding-text read is available; deletion and movement policies are independent.
+2. Direct tap/repeat backspace uses fresh selection classification and code-point deletion for a collapsed cursor; Thai combining marks may be removed one code point at a time. Delete swipe highlights backward/forward by ICU grapheme cluster from a local snapshot and deletes only on release. Unknown/sensitive editors receive one editor-owned `KEYCODE_DEL` pair, with editor-defined semantics, and zero surrounding-text reads. No destructive retry after rejection.
+3. Space cursor movement and delete-swipe grapheme stepping use ICU grapheme boundaries only when a transient surrounding-text read is available; sensitive/legacy/unavailable editors fall back to `KEYCODE_DPAD_LEFT`/`KEYCODE_DPAD_RIGHT` (Space swipe) or `KEYCODE_DEL` (leftward Delete swipe) with zero text reads.
 4. No operation uses an action from a previous editor generation or treats cached selection as current. Public API reads and mutations are not atomic; external editor changes between them cannot be ruled out.
 5. Text is never logged or persisted.
 6. Mutation `false`, text-read `null`, and lifecycle/transport invalidation are handled as distinct outcomes; none causes the IME to call `closeConnection()`.
@@ -775,7 +781,7 @@ Keep the unit suite small and deterministic:
 - Enter/action classification for the supported field matrix.
 - A fake `InputConnection` covering accepted mutation, rejected mutation, `null` surrounding reads, unknown offsets, selection replacement, direct-operation classification, and generation invalidation. Assert that the IME never calls `closeConnection()`.
 - Code-point deletion for ASCII, Thai combining/spacing marks, and supplementary characters; selected-range deletion; consecutive backspaces before delayed callbacks; nonempty selection after a stale collapsed callback; unavailable/sensitive snapshots use only one delete pair; rejected mutation never retries. Do not assert code-point semantics for the editor-owned fallback.
-- Space-movement tests for consecutive steps with delayed callbacks, fresh snapshot mismatch, unknown/truncated offsets, noncollapsed selection and unavailable text. A threshold-crossing gesture never inserts a space, even when movement fails.
+- Space-movement tests for consecutive steps with delayed callbacks, selection-end adjustment when noncollapsed, document-edge clamping with direction reversal, fresh snapshot mismatch, unknown/truncated offsets, and DPAD key fallback on sensitive/legacy/unavailable editors; Delete-swipe tests for ICU grapheme selection, rightward shrink, release commit, cancel restoration, and `KEYCODE_DEL` fallback on sensitive/legacy/unavailable editors. A threshold-crossing Space gesture never inserts a space, even when movement fails.
 
 ### 12.2 Focused instrumented tests
 
@@ -839,16 +845,12 @@ There are no pre-approved micro-optimizations. The benchmark report must record 
 
 ### 13.4 Measured V1 baseline (`Medium_Phone_API_37.0`, API 37, 1080×2400, 420 dpi)
 
-No speculative optimization was added; the measured baseline on `Medium_Phone_API_37.0` (`x86_64`, SwiftShader GPU, Gradle `9.9.3`, AGP `9.5.3`, KGP `2.5.0`, JBR `25.0.4.1`) is:
+No speculative optimization was added; current build and footprint measurements (`Medium_Phone_API_37.0`, API 37, 1080×2400, 420 dpi, Gradle `9.9.3`, AGP `9.5.3`, KGP `2.5.0`):
 
-- **Release APK size:** `89,448` bytes unsigned; `classes.dex` = `80,616` bytes; `resources.arsc` = `3,548` bytes; `AndroidManifest.xml` = `3,036` bytes; 6 compiled binary XML resources = `9,664` bytes uncompressed; zero permissions (`aapt2 dump permissions`); zero test classes or `closeConnection` calls in release DEX.
-- **Process PSS (`dumpsys meminfo`, release APK with IME selected + `SettingsActivity`):** `19,691` KB total PSS (`Native Heap` `9,744` KB, `Dalvik Heap` `1,586` KB).
-- **Input & draw latency (`BenchmarkInstrumentedTest`):**
-  - Touch-up to `commitText` dispatch (`1,000` events): `p50 = 7 µs`, `p95 = 17 µs`, `p99 = 39 µs`.
-  - Real `EditText` backspace (`getSurroundingText(0,0,0)` + `deleteSurroundingTextInCodePoints(1,0)`, `200` calls): `p50 = 126 µs`, `p95 = 306 µs`.
-  - Canvas `KeyboardView.draw` (`100` draws including `EN_BASE` to `TH_BASE` switch): `p50 = 661 µs`, `p95 = 1,252 µs`.
-- **IPC counts:** cold start `0` reads, commit `1` IPC, direct backspace `2` IPCs, password backspace `1` key-event pair (`0` reads), space cursor step `2` IPCs.
-- **Code footprint:** `4,910` production Kotlin lines across 15 files (`app/src/main/java/io/github/nathawatc/keybare/*.kt`).
+- **Release APK size:** `99,724` bytes unsigned; `classes.dex` = `84,492` bytes; `resources.arsc` = `4,412` bytes; `AndroidManifest.xml` = `3,036` bytes; `18` compiled binary XML resources = `17,936` bytes uncompressed; zero permissions (`aapt2 dump permissions`); zero test classes or `closeConnection` calls in release DEX.
+- **Process PSS & latency (recorded on initial pre-icon/swipe V1 release APK, `JBR 25.0.4.1`):** `19,691` KB total PSS (`Native Heap` `9,744` KB, `Dalvik Heap` `1,586` KB); touch-up to `commitText` (`1,000` events) `p50 = 7 µs`, `p95 = 17 µs`, `p99 = 39 µs`; real `EditText` backspace (`200` calls) `p50 = 126 µs`, `p95 = 306 µs`; Canvas `KeyboardView.draw` (`100` draws) `p50 = 661 µs`, `p95 = 1,252 µs`.
+- **IPC counts:** cold start `0` reads, commit `1` IPC, direct backspace `2` IPCs, password backspace `1` key-event pair (`0` reads), space cursor step `2` IPCs (`1` key-event pair / `0` reads on password/legacy editors), delete swipe step `2` IPCs (`1` key-event pair / `0` reads on password/legacy editors).
+- **Code footprint:** `5,288` production Kotlin lines across `15` files (`app/src/main/java/io/github/nathawatc/keybare/*.kt`).
 
 ---
 
@@ -880,7 +882,7 @@ The architecture is settled for V1. Begin the build skeleton now; do not require
    - Add virtual key nodes and instrumentation tests before considering the keyboard feature-complete.
 
 8. **Settings/theme**
-   - Add the seven appearance settings, validation, device-protected persistence, system theme, and configuration reload.
+   - Add the nine validated settings, device-protected persistence, system-only DayNight theme, and configuration reload.
 
 9. **Release hardening**
    - R8/resource shrinking, manifest/resource audit, device-protected Direct Boot test, APK size and PSS measurement, and clean-device installation tests.
@@ -894,20 +896,20 @@ The architecture is settled for V1. Begin the build skeleton now; do not require
 
 - Selection-dependent backspace now uses an operation-local editor snapshot rather than callback-only offsets. Unknown/sensitive selection delegates one logical delete; a rejected mutation is not retried. Direct Thai deletion remains code-point based. The public API does not provide atomic selection-check-and-mutate semantics.
 - Space dragging compares each fresh snapshot with the prior accepted target, tolerating delayed callbacks without retaining editor text. Unknown offsets, external changes, insufficient boundary context and rejection stop movement.
-- Typography now centers primary glyphs symmetrically regardless of hints, places optional hints neatly in the top-right corner, fits with advance/ink/font-metric bounds, and anchors popup item `0` directly above the key inside transparent headroom above row 0. Font scale remains 50–100%.
+- Typography now centers primary glyphs symmetrically regardless of hints, places optional hints neatly in the top-right corner (`hintLabel == secondaryLabel(0)` when `secondaryCount > 0`), centers spaced Thai combining marks (`" " + mark`) on ink bounds without a dotted circle, fits with advance/ink/font-metric bounds, renders functional keys with tinted `VectorDrawable` icons, and anchors popup item `0` directly above the key inside transparent headroom above row 0. Font scale remains 50–100%.
 - Each primary with secondary outputs exposes `ACTION_LONG_CLICK`; virtual descendants remain individually accessible and use the same generation/epoch guard.
-- The Thai layout is explicitly conventional mobile Kedmanee, not a falsely labeled TIS-2538 physical chart. The NECTEC standard reproduction and CLDR/mobile sources are recorded with the concrete differences.
+- The Thai layout is explicitly conventional mobile Kedmanee, not a falsely labeled TIS-2538 physical chart; English QWERTY derives from conventional QWERTY plus Simple Keyboard long-press special characters. The NECTEC standard reproduction and CLDR/mobile/Simple Keyboard sources are recorded with the concrete differences.
 - The latest stable toolchain candidate is explicit. Its unsupported-by-the-fully-tested-matrix combination is disclosed and must pass the build gate, rather than reverting to AGP defaults without justification.
-- No persistent surrounding-text cache, batch-edit framework, worker thread, new runtime dependency, or unmeasured optimization was added. The seven appearance settings, Direct Boot, rollover typing, and feature exclusions remain clean.
+- No persistent surrounding-text cache, batch-edit framework, worker thread, new runtime dependency, or unmeasured optimization was added. The nine validated settings, system-only theme, Direct Boot, rollover typing, and feature exclusions remain clean.
 
 ## 16. Implementation acceptance and remaining verification
 
-Proceed with the incremental milestones. The design decisions are made: one Canvas with platform accessibility, conventional EN/TH mobile layouts (with optional separate number row), two-finger rollover typing, code-point direct deletion with an editor-owned unknown-selection fallback, seven appearance settings and Direct Boot. No further architecture approval round is required unless implementation evidence shows a genuine blocker.
+Proceed with the incremental milestones. The design decisions are made: one Canvas with platform accessibility (using pure-white tinted `VectorDrawable` icons for functional keys), conventional EN/TH mobile layouts (with optional separate number row and QWERTY special characters), two-finger rollover typing, space/delete swipes, code-point direct deletion with an editor-owned unknown-selection fallback, nine validated settings, system-only DayNight theme, and Direct Boot. No further architecture approval round is required unless implementation evidence shows a genuine blocker.
 
 Completed verification on this host:
 
 - Toolchain gate (§10) passed: Gradle `9.9.3`, AGP `9.5.3`, KGP/stdlib `2.5.0`, JBR OpenJDK `25.0.4.1` GA, SDK `android-37.0` rev 2, R8 `9.5.29`, zero permissions, and clean release DEX audit.
-- 54 pure JVM unit tests across 10 test suites and 10 instrumented tests on `Medium_Phone_API_37.0` (including real font/metric bounds for all 20 layouts, popup headroom & anchor-aligned first secondary selection, two-finger rollover typing, 5/6-row number row, language-toggle touch events, accessibility virtual nodes, `EditText` + failing editor behavior, Direct Boot storage, zero leaked user text in logcat, and `KeybareBench` latency/IPC checks) passed.
+- 57 pure JVM unit tests across 10 test suites and 10 instrumented tests across 4 suites on `Medium_Phone_API_37.0` (including real font/metric bounds across all 24 layouts with spaced Thai combining marks and hold hints, popup headroom & anchor-aligned first secondary selection, two-finger rollover typing, 5/6-row number row, QWERTY special characters, Space/Delete swipes on `EditText` and DPAD/delete fallback on password `EditText`, language-toggle touch events, accessibility virtual nodes, failing editor behavior, Direct Boot 9-setting storage, zero leaked user text in logcat, and `KeybareBench` latency/IPC checks) passed with 0 failures and 0 skipped tests.
 
 Remaining open verification tasks (host environment gaps):
 
