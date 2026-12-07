@@ -1,12 +1,12 @@
 package io.github.nathawatc.keybare
 
-import android.icu.text.BreakIterator as IcuBreakIterator
 import android.os.SystemClock
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import java.util.Locale
+import android.icu.text.BreakIterator as IcuBreakIterator
 
 /** Lifecycle state of the IME's editor binding. */
 enum class SessionLifecycle {
@@ -55,7 +55,11 @@ class PlatformEditorConnection(
     override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean =
         ic.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
 
-    override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingSnapshot? {
+    override fun getSurroundingText(
+        beforeLength: Int,
+        afterLength: Int,
+        flags: Int
+    ): SurroundingSnapshot? {
         val surrounding = ic.getSurroundingText(beforeLength, afterLength, flags) ?: return null
         return SurroundingSnapshot(
             text = surrounding.text.toString(),
@@ -308,7 +312,9 @@ class EditorSession(
         if (direction != -1 && direction != 1) {
             return cancelDragWith(EditorOutcome.REJECTED)
         }
-        val conn = requireActiveConnection(expectedGeneration) ?: return cancelDragWith(EditorOutcome.INVALIDATED)
+        val conn = requireActiveConnection(expectedGeneration) ?: return cancelDragWith(
+            EditorOutcome.INVALIDATED
+        )
         if (fieldSpec.isSensitive || fieldSpec.isLegacyTypeNull) {
             return executeMutation(conn) { it.sendDpadKeyPair(direction) }
         }
@@ -422,7 +428,7 @@ class EditorSession(
             EditorOutcome.REJECTED,
             EditorOutcome.SURROUNDING_UNAVAILABLE,
             EditorOutcome.INVALIDATED,
-            -> cancelDragWith(outcome)
+                -> cancelDragWith(outcome)
         }
     }
 
@@ -438,8 +444,8 @@ class EditorSession(
             ?: return cancelDeleteSwipeWith(EditorOutcome.INVALIDATED)
 
         val useFallback = fieldSpec.isSensitive ||
-            fieldSpec.isLegacyTypeNull ||
-            (deleteSwipeActive && deleteSwipeGeneration == expectedGeneration && deleteSwipeFallbackMode)
+                fieldSpec.isLegacyTypeNull ||
+                (deleteSwipeActive && deleteSwipeGeneration == expectedGeneration && deleteSwipeFallbackMode)
         if (useFallback) {
             deleteSwipeActive = true
             deleteSwipeGeneration = expectedGeneration
@@ -517,7 +523,8 @@ class EditorSession(
                 if (absStart >= deleteSwipeAnchorEnd) {
                     return EditorOutcome.ACCEPTED
                 }
-                val localAnchorEnd = (deleteSwipeAnchorEnd - snapshot.offset).coerceAtMost(snapshot.text.length)
+                val localAnchorEnd =
+                    (deleteSwipeAnchorEnd - snapshot.offset).coerceAtMost(snapshot.text.length)
                 val charsAfterStart = snapshot.text.length - snapStart
                 val candidate = graphemeStepper.following(snapStart)
                 if (candidate <= snapStart || candidate > snapshot.text.length) {
@@ -542,7 +549,8 @@ class EditorSession(
         }
         val targetAbsStart = targetAbsLong.toInt()
 
-        val outcome = executeMutation(conn) { it.setSelection(targetAbsStart, deleteSwipeAnchorEnd) }
+        val outcome =
+            executeMutation(conn) { it.setSelection(targetAbsStart, deleteSwipeAnchorEnd) }
         return when (outcome) {
             EditorOutcome.ACCEPTED -> {
                 deleteSwipeExpectedStart = targetAbsStart
@@ -552,7 +560,7 @@ class EditorSession(
             EditorOutcome.REJECTED,
             EditorOutcome.SURROUNDING_UNAVAILABLE,
             EditorOutcome.INVALIDATED,
-            -> cancelDeleteSwipeWith(outcome)
+                -> cancelDeleteSwipeWith(outcome)
         }
     }
 
@@ -663,12 +671,12 @@ class EditorSession(
 
     private fun hasValidSelectionIndices(snapshot: SurroundingSnapshot): Boolean =
         snapshot.selectionStart in 0..snapshot.text.length &&
-            snapshot.selectionEnd in 0..snapshot.text.length
+                snapshot.selectionEnd in 0..snapshot.text.length
 
     private fun bisectsSurrogatePair(text: String, index: Int): Boolean =
         index in 1 until text.length &&
-            Character.isHighSurrogate(text[index - 1]) &&
-            Character.isLowSurrogate(text[index])
+                Character.isHighSurrogate(text[index - 1]) &&
+                Character.isLowSurrogate(text[index])
 
     companion object {
         const val UNKNOWN_OFFSET = -1

@@ -158,10 +158,10 @@ data class EditorFieldSpec(
 
                 else -> {
                     val isSensitive = inputClass == InputType.TYPE_CLASS_TEXT && (
-                        variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                            variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-                            variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
-                        )
+                            variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                                    variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                                    variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+                            )
                     EditorFieldSpec(
                         layoutFamily = LayoutFamily.ALPHABET,
                         numericVariant = NumericVariant.PLAIN,

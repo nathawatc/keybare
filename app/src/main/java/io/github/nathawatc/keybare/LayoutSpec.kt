@@ -77,13 +77,15 @@ class LayoutSpec internal constructor(
 
     fun isFunctional(index: Int): Boolean = (flags[index].toInt() and FLAG_FUNCTIONAL.toInt()) != 0
 
-    fun hasSecondaries(index: Int): Boolean = (flags[index].toInt() and FLAG_HAS_SECONDARIES.toInt()) != 0
+    fun hasSecondaries(index: Int): Boolean =
+        (flags[index].toInt() and FLAG_HAS_SECONDARIES.toInt()) != 0
 
     fun noPreview(index: Int): Boolean = (flags[index].toInt() and FLAG_NO_PREVIEW.toInt()) != 0
 
     fun secondaryCount(index: Int): Int = secondaryOutputs[index]?.size ?: 0
 
-    fun secondaryOutput(index: Int, secondaryIndex: Int): String = secondaryOutputs[index]!![secondaryIndex]
+    fun secondaryOutput(index: Int, secondaryIndex: Int): String =
+        secondaryOutputs[index]!![secondaryIndex]
 
     fun secondaryLabel(index: Int, secondaryIndex: Int): String {
         val customLabels = secondaryLabels[index]

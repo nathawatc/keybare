@@ -6,7 +6,6 @@ import android.icu.lang.UCharacter
 import android.os.Build
 import android.os.Bundle
 import android.view.MotionEvent
-import android.view.View
 import android.view.ViewParent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
@@ -83,7 +82,10 @@ class KeyboardAccessibilityProvider(
                     if (accessibilityFocusedId == HOST_VIEW_ID) return false
                     accessibilityFocusedId = HOST_VIEW_ID
                     view.invalidate()
-                    sendVirtualEvent(HOST_VIEW_ID, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED)
+                    sendVirtualEvent(
+                        HOST_VIEW_ID,
+                        AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
+                    )
                     true
                 }
 
@@ -91,7 +93,10 @@ class KeyboardAccessibilityProvider(
                     if (accessibilityFocusedId != HOST_VIEW_ID) return false
                     accessibilityFocusedId = INVALID_ID
                     view.invalidate()
-                    sendVirtualEvent(HOST_VIEW_ID, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED)
+                    sendVirtualEvent(
+                        HOST_VIEW_ID,
+                        AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED
+                    )
                     true
                 }
 
@@ -120,7 +125,7 @@ class KeyboardAccessibilityProvider(
         when (event.actionMasked) {
             MotionEvent.ACTION_HOVER_ENTER,
             MotionEvent.ACTION_HOVER_MOVE,
-            -> {
+                -> {
                 if (hitVirtualId != hoveredVirtualId) {
                     if (hoveredVirtualId != INVALID_ID) {
                         sendVirtualEvent(hoveredVirtualId, AccessibilityEvent.TYPE_VIEW_HOVER_EXIT)
@@ -263,7 +268,10 @@ class KeyboardAccessibilityProvider(
 
         return when (action) {
             AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> focusVirtualNode(virtualViewId)
-            AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS -> clearFocusVirtualNode(virtualViewId)
+            AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS -> clearFocusVirtualNode(
+                virtualViewId
+            )
+
             AccessibilityNodeInfo.ACTION_CLICK -> {
                 if (view.openPanelKeyIndex == keyIndex) {
                     view.closeSecondaryPanelForAccessibility()
@@ -315,7 +323,10 @@ class KeyboardAccessibilityProvider(
 
         return when (action) {
             AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> focusVirtualNode(virtualViewId)
-            AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS -> clearFocusVirtualNode(virtualViewId)
+            AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS -> clearFocusVirtualNode(
+                virtualViewId
+            )
+
             AccessibilityNodeInfo.ACTION_CLICK -> {
                 val gen = view.currentGeneration
                 view.closeSecondaryPanelForAccessibility()
@@ -436,36 +447,39 @@ class KeyboardAccessibilityProvider(
         parent.requestSendAccessibilityEvent(view, event)
     }
 
-    private fun describePrimaryKey(spec: LayoutSpec, keyIndex: Int): String = when (spec.kind(keyIndex)) {
-        LayoutSpec.KEY_ENTER -> when (view.currentEnterAction) {
-            EnterAction.DONE, EnterAction.CUSTOM_ACTION -> "Done"
-            EnterAction.GO -> "Go"
-            EnterAction.SEARCH -> "Search"
-            EnterAction.SEND -> "Send"
-            EnterAction.NEXT -> "Next"
-            EnterAction.PREVIOUS -> "Previous"
-            EnterAction.NEWLINE, EnterAction.LEGACY_KEY_EVENT -> "Enter"
-        }
-
-        LayoutSpec.KEY_SHIFT -> if (view.currentPage == KeyboardPage.SYMBOLS) {
-            if (view.currentSymbolsShifted) "Primary symbols" else "More symbols"
-        } else {
-            when (view.currentShiftState) {
-                ShiftState.LOCKED -> "Shift locked"
-                ShiftState.ONE_SHOT -> "Shift on"
-                ShiftState.OFF -> "Shift"
+    private fun describePrimaryKey(spec: LayoutSpec, keyIndex: Int): String =
+        when (spec.kind(keyIndex)) {
+            LayoutSpec.KEY_ENTER -> when (view.currentEnterAction) {
+                EnterAction.DONE, EnterAction.CUSTOM_ACTION -> "Done"
+                EnterAction.GO -> "Go"
+                EnterAction.SEARCH -> "Search"
+                EnterAction.SEND -> "Send"
+                EnterAction.NEXT -> "Next"
+                EnterAction.PREVIOUS -> "Previous"
+                EnterAction.NEWLINE, EnterAction.LEGACY_KEY_EVENT -> "Enter"
             }
+
+            LayoutSpec.KEY_SHIFT -> if (view.currentPage == KeyboardPage.SYMBOLS) {
+                if (view.currentSymbolsShifted) "Primary symbols" else "More symbols"
+            } else {
+                when (view.currentShiftState) {
+                    ShiftState.LOCKED -> "Shift locked"
+                    ShiftState.ONE_SHOT -> "Shift on"
+                    ShiftState.OFF -> "Shift"
+                }
+            }
+
+            LayoutSpec.KEY_LANGUAGE -> {
+                val lang =
+                    if (view.currentEffectiveSubtype == SubtypeId.TH_TH) "Thai" else "English"
+                "Switch language, $lang"
+            }
+
+            LayoutSpec.KEY_TEXT -> describeTextOutput(spec.primaryOutput(keyIndex))
+                ?: spec.accessibilityDescription(keyIndex)
+
+            else -> spec.accessibilityDescription(keyIndex)
         }
-
-        LayoutSpec.KEY_LANGUAGE -> {
-            val lang = if (view.currentEffectiveSubtype == SubtypeId.TH_TH) "Thai" else "English"
-            "Switch language, $lang"
-        }
-
-        LayoutSpec.KEY_TEXT -> describeTextOutput(spec.primaryOutput(keyIndex)) ?: spec.accessibilityDescription(keyIndex)
-
-        else -> spec.accessibilityDescription(keyIndex)
-    }
 
     private fun describeTextOutput(output: String?): String? {
         if (output.isNullOrEmpty()) return null
@@ -491,9 +505,9 @@ class KeyboardAccessibilityProvider(
 
         fun encodeSecondaryId(epoch: Int, parentKeyIndex: Int, secondaryIndex: Int): Int =
             ((epoch and EPOCH_MASK) shl 12) or
-                SECONDARY_FLAG or
-                ((parentKeyIndex and SECONDARY_PARENT_MASK) shl 4) or
-                (secondaryIndex and SECONDARY_INDEX_MASK)
+                    SECONDARY_FLAG or
+                    ((parentKeyIndex and SECONDARY_PARENT_MASK) shl 4) or
+                    (secondaryIndex and SECONDARY_INDEX_MASK)
 
         fun decodeEpoch(virtualId: Int): Int = (virtualId ushr 12) and EPOCH_MASK
 
@@ -501,7 +515,8 @@ class KeyboardAccessibilityProvider(
 
         fun decodePrimaryKeyIndex(virtualId: Int): Int = virtualId and PRIMARY_KEY_MASK
 
-        fun decodeSecondaryParentKey(virtualId: Int): Int = (virtualId ushr 4) and SECONDARY_PARENT_MASK
+        fun decodeSecondaryParentKey(virtualId: Int): Int =
+            (virtualId ushr 4) and SECONDARY_PARENT_MASK
 
         fun decodeSecondaryIndex(virtualId: Int): Int = virtualId and SECONDARY_INDEX_MASK
     }

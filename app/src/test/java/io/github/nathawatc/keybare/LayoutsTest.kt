@@ -136,12 +136,19 @@ class LayoutsTest {
             "\u0E46" to "0",
         )
         for ((primary, digit) in digitPairs) {
-            val idx = (0 until Layouts.TH_BASE.keyCount).first { Layouts.TH_BASE.primaryOutput(it) == primary }
-            val secs = (0 until Layouts.TH_BASE.secondaryCount(idx)).map { Layouts.TH_BASE.secondaryOutput(idx, it) }
+            val idx =
+                (0 until Layouts.TH_BASE.keyCount).first { Layouts.TH_BASE.primaryOutput(it) == primary }
+            val secs = (0 until Layouts.TH_BASE.secondaryCount(idx)).map {
+                Layouts.TH_BASE.secondaryOutput(
+                    idx,
+                    it
+                )
+            }
             assertTrue("Missing digit $digit on $primary", secs.contains(digit))
         }
 
-        val allThaiOutputs = collectAllOutputs(Layouts.TH_BASE) + collectAllOutputs(Layouts.TH_SHIFT)
+        val allThaiOutputs =
+            collectAllOutputs(Layouts.TH_BASE) + collectAllOutputs(Layouts.TH_SHIFT)
         for (sign in listOf("\u0E4E", "\u0E4F", "\u0E5A", "\u0E5B")) {
             assertTrue("Missing Thai sign $sign", allThaiOutputs.contains(sign))
         }
@@ -149,7 +156,12 @@ class LayoutsTest {
 
     @Test
     fun thaiCombiningMarksCommitOnlyRawCodePointAndDisplayLeadingSpaceWithoutDottedCircle() {
-        for (spec in listOf(Layouts.TH_BASE, Layouts.TH_SHIFT, Layouts.TH_BASE_NUM, Layouts.TH_SHIFT_NUM)) {
+        for (spec in listOf(
+            Layouts.TH_BASE,
+            Layouts.TH_SHIFT,
+            Layouts.TH_BASE_NUM,
+            Layouts.TH_SHIFT_NUM
+        )) {
             for (i in 0 until spec.keyCount) {
                 val out = spec.primaryOutput(i)
                 if (out != null && out.length == 1 && Character.getType(out[0]) == Character.NON_SPACING_MARK.toInt()) {
@@ -172,13 +184,16 @@ class LayoutsTest {
     @Test
     fun allPrintableAsciiReachableAndForceAsciiEmitsAsciiOnly() {
         val asciiOutputs = collectAllOutputs(Layouts.EN_BASE) +
-            collectAllOutputs(Layouts.EN_SHIFT) +
-            collectAllOutputs(Layouts.SYM_BASE) +
-            collectAllOutputs(Layouts.SYM_SHIFT_ASCII)
+                collectAllOutputs(Layouts.EN_SHIFT) +
+                collectAllOutputs(Layouts.SYM_BASE) +
+                collectAllOutputs(Layouts.SYM_SHIFT_ASCII)
 
         for (code in 0x20..0x7E) {
             val ch = code.toChar().toString()
-            assertTrue("Missing printable ASCII 0x${code.toString(16)} ($ch)", asciiOutputs.contains(ch))
+            assertTrue(
+                "Missing printable ASCII 0x${code.toString(16)} ($ch)",
+                asciiOutputs.contains(ch)
+            )
         }
 
         val forceAsciiLayouts = listOf(
@@ -227,8 +242,14 @@ class LayoutsTest {
             collectAllOutputs(Layouts.NUM_PHONE_SYMBOLS),
         )
         assertEquals(digits + setOf("-", ".", "/", " "), collectAllOutputs(Layouts.NUM_DATE))
-        assertEquals(digits + setOf("-", ".", ":", " ", "AM", "PM"), collectAllOutputs(Layouts.NUM_TIME))
-        assertEquals(digits + setOf("-", ".", "/", ":", " ", "AM", "PM"), collectAllOutputs(Layouts.NUM_DATETIME))
+        assertEquals(
+            digits + setOf("-", ".", ":", " ", "AM", "PM"),
+            collectAllOutputs(Layouts.NUM_TIME)
+        )
+        assertEquals(
+            digits + setOf("-", ".", "/", ":", " ", "AM", "PM"),
+            collectAllOutputs(Layouts.NUM_DATETIME)
+        )
     }
 
     @Test
@@ -285,62 +306,110 @@ class LayoutsTest {
 
         // EN special characters on default EN_BASE ('a'->'@', 'z'->'*', ','->';').
         val enASpecials = listOf("@", "#", "$", "%", "&", "-", "+", "(", ")")
-        val enARowStart = (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.primaryOutput(it) == "a" }
+        val enARowStart =
+            (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.primaryOutput(it) == "a" }
         for (i in enASpecials.indices) {
             assertEquals(enASpecials[i], Layouts.EN_BASE.hintLabel(enARowStart + i))
             assertEquals(enASpecials[i], Layouts.EN_BASE.secondaryOutput(enARowStart + i, 0))
         }
         val enZSpecials = listOf("*", "\"", "'", ":", ";", "!", "?")
-        val enZIdx = (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.primaryOutput(it) == "z" }
+        val enZIdx =
+            (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.primaryOutput(it) == "z" }
         for (i in enZSpecials.indices) {
             assertEquals(enZSpecials[i], Layouts.EN_BASE.hintLabel(enZIdx + i))
             assertEquals(enZSpecials[i], Layouts.EN_BASE.secondaryOutput(enZIdx + i, 0))
         }
-        val commaIdx = (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.primaryOutput(it) == "," }
+        val commaIdx =
+            (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.primaryOutput(it) == "," }
         assertEquals(";", Layouts.EN_BASE.hintLabel(commaIdx))
 
         // EN number-row + special chars shifts q..p to row 1 and replaces digit hints with _ \ | = [ ] < > { }.
-        assertEquals(listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"), rowOutputs(Layouts.EN_BASE_NUM, 1))
+        assertEquals(
+            listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
+            rowOutputs(Layouts.EN_BASE_NUM, 1)
+        )
         val qSpecials = listOf("_", "\\", "|", "=", "[", "]", "<", ">", "{", "}")
-        val qIdx = (0 until Layouts.EN_BASE_NUM.keyCount).first { Layouts.EN_BASE_NUM.primaryOutput(it) == "q" }
+        val qIdx =
+            (0 until Layouts.EN_BASE_NUM.keyCount).first { Layouts.EN_BASE_NUM.primaryOutput(it) == "q" }
         for (i in qSpecials.indices) {
             assertEquals(qSpecials[i], Layouts.EN_BASE_NUM.hintLabel(qIdx + i))
             assertEquals(qSpecials[i], Layouts.EN_BASE_NUM.secondaryOutput(qIdx + i, 0))
         }
 
         // Plain variants (showSpecialChars = false) omit letter special-character hints/secondaries.
-        val plainAIdx = (0 until Layouts.EN_BASE_PLAIN.keyCount).first { Layouts.EN_BASE_PLAIN.primaryOutput(it) == "a" }
+        val plainAIdx =
+            (0 until Layouts.EN_BASE_PLAIN.keyCount).first { Layouts.EN_BASE_PLAIN.primaryOutput(it) == "a" }
         assertNull(Layouts.EN_BASE_PLAIN.hintLabel(plainAIdx))
         assertEquals(0, Layouts.EN_BASE_PLAIN.secondaryCount(plainAIdx))
-        val plainNumQIdx = (0 until Layouts.EN_BASE_NUM_PLAIN.keyCount).first { Layouts.EN_BASE_NUM_PLAIN.primaryOutput(it) == "q" }
+        val plainNumQIdx = (0 until Layouts.EN_BASE_NUM_PLAIN.keyCount).first {
+            Layouts.EN_BASE_NUM_PLAIN.primaryOutput(it) == "q"
+        }
         assertNull(Layouts.EN_BASE_NUM_PLAIN.hintLabel(plainNumQIdx))
         assertEquals(0, Layouts.EN_BASE_NUM_PLAIN.secondaryCount(plainNumQIdx))
 
         // TH number-row exposes Thai digits as BOTH hint and secondary on 1..0, plus '-' -> '_'.
-        val thaiDigits = listOf("\u0E51", "\u0E52", "\u0E53", "\u0E54", "\u0E55", "\u0E56", "\u0E57", "\u0E58", "\u0E59", "\u0E50")
+        val thaiDigits = listOf(
+            "\u0E51",
+            "\u0E52",
+            "\u0E53",
+            "\u0E54",
+            "\u0E55",
+            "\u0E56",
+            "\u0E57",
+            "\u0E58",
+            "\u0E59",
+            "\u0E50"
+        )
         for (i in 0 until 10) {
             assertEquals(thaiDigits[i], Layouts.TH_BASE_NUM.hintLabel(i))
             assertEquals(1, Layouts.TH_BASE_NUM.secondaryCount(i))
             assertEquals(thaiDigits[i], Layouts.TH_BASE_NUM.secondaryOutput(i, 0))
         }
-        val slashIdx = (0 until Layouts.TH_BASE_NUM.keyCount).first { Layouts.TH_BASE_NUM.primaryOutput(it) == "/" }
+        val slashIdx =
+            (0 until Layouts.TH_BASE_NUM.keyCount).first { Layouts.TH_BASE_NUM.primaryOutput(it) == "/" }
         assertNull(Layouts.TH_BASE_NUM.hintLabel(slashIdx))
         assertEquals(0, Layouts.TH_BASE_NUM.secondaryCount(slashIdx))
-        val hyphenIdx = (0 until Layouts.TH_BASE_NUM.keyCount).first { Layouts.TH_BASE_NUM.primaryOutput(it) == "-" }
+        val hyphenIdx =
+            (0 until Layouts.TH_BASE_NUM.keyCount).first { Layouts.TH_BASE_NUM.primaryOutput(it) == "-" }
         assertEquals("_", Layouts.TH_BASE_NUM.hintLabel(hyphenIdx))
-        assertEquals(listOf("_"), (0 until Layouts.TH_BASE_NUM.secondaryCount(hyphenIdx)).map { Layouts.TH_BASE_NUM.secondaryOutput(hyphenIdx, it) })
+        assertEquals(
+            listOf("_"),
+            (0 until Layouts.TH_BASE_NUM.secondaryCount(hyphenIdx)).map {
+                Layouts.TH_BASE_NUM.secondaryOutput(
+                    hyphenIdx,
+                    it
+                )
+            })
 
         val state = KeyboardState()
         state.onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
-        assertEquals(Layouts.EN_BASE_NUM, Layouts.resolve(state, showNumberRow = true, showSpecialChars = true))
-        assertEquals(Layouts.EN_BASE_NUM_PLAIN, Layouts.resolve(state, showNumberRow = true, showSpecialChars = false))
-        assertEquals(Layouts.EN_BASE_PLAIN, Layouts.resolve(state, showNumberRow = false, showSpecialChars = false))
+        assertEquals(
+            Layouts.EN_BASE_NUM,
+            Layouts.resolve(state, showNumberRow = true, showSpecialChars = true)
+        )
+        assertEquals(
+            Layouts.EN_BASE_NUM_PLAIN,
+            Layouts.resolve(state, showNumberRow = true, showSpecialChars = false)
+        )
+        assertEquals(
+            Layouts.EN_BASE_PLAIN,
+            Layouts.resolve(state, showNumberRow = false, showSpecialChars = false)
+        )
         state.onShiftTapped(100L)
-        assertEquals(Layouts.EN_SHIFT_NUM, Layouts.resolve(state, showNumberRow = true, showSpecialChars = true))
+        assertEquals(
+            Layouts.EN_SHIFT_NUM,
+            Layouts.resolve(state, showNumberRow = true, showSpecialChars = true)
+        )
         state.onToggleLanguage()
-        assertEquals(Layouts.TH_BASE_NUM, Layouts.resolve(state, showNumberRow = true, showSpecialChars = false))
+        assertEquals(
+            Layouts.TH_BASE_NUM,
+            Layouts.resolve(state, showNumberRow = true, showSpecialChars = false)
+        )
         state.onShiftTapped(200L)
-        assertEquals(Layouts.TH_SHIFT_NUM, Layouts.resolve(state, showNumberRow = true, showSpecialChars = false))
+        assertEquals(
+            Layouts.TH_SHIFT_NUM,
+            Layouts.resolve(state, showNumberRow = true, showSpecialChars = false)
+        )
 
         // IME_FLAG_FORCE_ASCII with Thai active + showNumberRow uses EN_*_NUM.
         val forceAsciiSpec = EditorFieldSpec.fromRaw(
@@ -351,16 +420,37 @@ class LayoutsTest {
             0,
         )
         state.onStartInput(forceAsciiSpec, SubtypeId.TH_TH)
-        assertEquals(Layouts.EN_BASE_NUM, Layouts.resolve(state, showNumberRow = true, showSpecialChars = true))
+        assertEquals(
+            Layouts.EN_BASE_NUM,
+            Layouts.resolve(state, showNumberRow = true, showSpecialChars = true)
+        )
 
         // Global invariant across all 24 layouts: every key with secondaries exposes its first secondary as hint.
         val all24 = listOf(
-            Layouts.EN_BASE, Layouts.EN_SHIFT, Layouts.EN_BASE_NUM, Layouts.EN_SHIFT_NUM,
-            Layouts.EN_BASE_PLAIN, Layouts.EN_SHIFT_PLAIN, Layouts.EN_BASE_NUM_PLAIN, Layouts.EN_SHIFT_NUM_PLAIN,
-            Layouts.TH_BASE, Layouts.TH_SHIFT, Layouts.TH_BASE_NUM, Layouts.TH_SHIFT_NUM,
-            Layouts.SYM_BASE, Layouts.SYM_SHIFT, Layouts.SYM_SHIFT_ASCII,
-            Layouts.NUM_PLAIN, Layouts.NUM_DECIMAL, Layouts.NUM_SIGNED, Layouts.NUM_DECIMAL_SIGNED,
-            Layouts.NUM_PHONE, Layouts.NUM_PHONE_SYMBOLS, Layouts.NUM_DATE, Layouts.NUM_TIME, Layouts.NUM_DATETIME,
+            Layouts.EN_BASE,
+            Layouts.EN_SHIFT,
+            Layouts.EN_BASE_NUM,
+            Layouts.EN_SHIFT_NUM,
+            Layouts.EN_BASE_PLAIN,
+            Layouts.EN_SHIFT_PLAIN,
+            Layouts.EN_BASE_NUM_PLAIN,
+            Layouts.EN_SHIFT_NUM_PLAIN,
+            Layouts.TH_BASE,
+            Layouts.TH_SHIFT,
+            Layouts.TH_BASE_NUM,
+            Layouts.TH_SHIFT_NUM,
+            Layouts.SYM_BASE,
+            Layouts.SYM_SHIFT,
+            Layouts.SYM_SHIFT_ASCII,
+            Layouts.NUM_PLAIN,
+            Layouts.NUM_DECIMAL,
+            Layouts.NUM_SIGNED,
+            Layouts.NUM_DECIMAL_SIGNED,
+            Layouts.NUM_PHONE,
+            Layouts.NUM_PHONE_SYMBOLS,
+            Layouts.NUM_DATE,
+            Layouts.NUM_TIME,
+            Layouts.NUM_DATETIME,
         )
         for (spec in all24) {
             for (i in 0 until spec.keyCount) {

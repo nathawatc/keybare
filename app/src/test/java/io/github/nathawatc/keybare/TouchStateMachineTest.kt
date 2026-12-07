@@ -128,8 +128,22 @@ class TouchStateMachineTest {
         cb.deleteCalls = 0
         cb.deleteReturn = true
         sm.onDown(0, 1, dx, dy, spec, geometry, generation = 5, layoutEpoch = 9)
-        sm.onBackspaceRepeatTick(TimerToken(generation = 5, layoutEpoch = 8, pointerId = 0, keyIndex = delIdx))
-        sm.onBackspaceRepeatTick(TimerToken(generation = 4, layoutEpoch = 9, pointerId = 0, keyIndex = delIdx))
+        sm.onBackspaceRepeatTick(
+            TimerToken(
+                generation = 5,
+                layoutEpoch = 8,
+                pointerId = 0,
+                keyIndex = delIdx
+            )
+        )
+        sm.onBackspaceRepeatTick(
+            TimerToken(
+                generation = 4,
+                layoutEpoch = 9,
+                pointerId = 0,
+                keyIndex = delIdx
+            )
+        )
         assertEquals(0, cb.deleteCalls)
     }
 

@@ -77,7 +77,13 @@ class EditorFieldSpecTest {
 
     @Test
     fun numericPhoneAndDatetimeVariants() {
-        val plainNum = EditorFieldSpec.fromRaw(InputType.TYPE_CLASS_NUMBER, EditorInfo.IME_ACTION_DONE, 0, false, 0)
+        val plainNum = EditorFieldSpec.fromRaw(
+            InputType.TYPE_CLASS_NUMBER,
+            EditorInfo.IME_ACTION_DONE,
+            0,
+            false,
+            0
+        )
         assertEquals(LayoutFamily.NUMERIC, plainNum.layoutFamily)
         assertEquals(NumericVariant.PLAIN, plainNum.numericVariant)
         assertTrue(plainNum.forceAscii)
@@ -120,7 +126,13 @@ class EditorFieldSpecTest {
         assertEquals(NumericVariant.PLAIN, numPassword.numericVariant)
         assertTrue(numPassword.isSensitive)
 
-        val phone = EditorFieldSpec.fromRaw(InputType.TYPE_CLASS_PHONE, EditorInfo.IME_ACTION_DONE, 0, false, 0)
+        val phone = EditorFieldSpec.fromRaw(
+            InputType.TYPE_CLASS_PHONE,
+            EditorInfo.IME_ACTION_DONE,
+            0,
+            false,
+            0
+        )
         assertEquals(LayoutFamily.NUMERIC, phone.layoutFamily)
         assertEquals(NumericVariant.PHONE, phone.numericVariant)
 

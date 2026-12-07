@@ -2,7 +2,6 @@ package io.github.nathawatc.keybare
 
 import android.content.SharedPreferences
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ConfigStoreTest {
@@ -62,7 +61,10 @@ class ConfigStoreTest {
         assertEquals(Config.DEFAULT_HEIGHT_PERCENT, loaded.heightPercent)
         assertEquals(Config.DEFAULT_FONT_SCALE_PERCENT, loaded.fontScalePercent)
         assertEquals(Config.DEFAULT_SIDE_PADDING_PERCENT, loaded.sidePaddingPercent)
-        assertEquals(Config.DEFAULT_PORTRAIT_BOTTOM_PADDING_PERCENT, loaded.portraitBottomPaddingPercent)
+        assertEquals(
+            Config.DEFAULT_PORTRAIT_BOTTOM_PADDING_PERCENT,
+            loaded.portraitBottomPaddingPercent
+        )
         assertEquals(8, loaded.landscapeBottomPaddingPercent)
         assertEquals(false, loaded.showNumberRow)
         assertEquals(true, loaded.showSpecialChars)
@@ -109,7 +111,10 @@ class ConfigStoreTest {
             return data[key] as String?
         }
 
-        override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? {
+        override fun getStringSet(
+            key: String?,
+            defValues: MutableSet<String>?
+        ): MutableSet<String>? {
             @Suppress("UNCHECKED_CAST")
             return (data[key] as? MutableSet<String>) ?: defValues
         }

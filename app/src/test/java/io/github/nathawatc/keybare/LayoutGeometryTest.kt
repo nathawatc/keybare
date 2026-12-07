@@ -77,7 +77,8 @@ class LayoutGeometryTest {
     @Test
     fun systemInsetsExcludeNavBarAndCutoutsFromInteractiveAndHitBounds() {
         val ref = ReferenceMetrics(1080, 2200, isLandscape = true)
-        val config = Config(heightPercent = 40, sidePaddingPercent = 2, landscapeBottomPaddingPercent = 4)
+        val config =
+            Config(heightPercent = 40, sidePaddingPercent = 2, landscapeBottomPaddingPercent = 4)
         val kbH = computeDesiredKeyboardHeightPx(ref, config, 2000)
         val navInsetBottom = 72
         val cutoutLeft = 64
@@ -129,7 +130,8 @@ class LayoutGeometryTest {
         val k8Right = geom.visualRight(8)
         val k9Left = geom.visualLeft(9)
         assertTrue(k9Left > k8Right)
-        val tieX = ((geom.visualLeft(8) + geom.visualRight(8)) + (geom.visualLeft(9) + geom.visualRight(9))) * 0.25f
+        val tieX =
+            ((geom.visualLeft(8) + geom.visualRight(8)) + (geom.visualLeft(9) + geom.visualRight(9))) * 0.25f
         val centerY = (geom.visualTop(8) + geom.visualBottom(8)) * 0.5f
         assertEquals(8, geom.findKeyAt(tieX, centerY))
         assertEquals(9, geom.findKeyAt(tieX + 0.5f, centerY))
@@ -182,7 +184,12 @@ class LayoutGeometryTest {
         assertEquals(topOffset, geom.interactiveTop)
         assertTrue(geom.visualTop(0) > topOffset)
         assertEquals(-1, geom.findKeyAt(100f, (topOffset - 1).toFloat()))
-        assertTrue(geom.findKeyAt((geom.visualLeft(0) + geom.visualRight(0)) * 0.5f, (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f) == 0)
+        assertTrue(
+            geom.findKeyAt(
+                (geom.visualLeft(0) + geom.visualRight(0)) * 0.5f,
+                (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f
+            ) == 0
+        )
 
         // Compare hinted key ('q') vs unhinted row-0 key ('a' on row 1 has same height or check symmetry).
         val qTopMargin = geom.primaryTop(0) - geom.visualTop(0)
@@ -213,7 +220,10 @@ class LayoutGeometryTest {
             assertTrue(geom.primaryTop(i) >= geom.visualTop(i))
             assertTrue(geom.primaryRight(i) <= geom.visualRight(i))
             assertTrue(geom.primaryBottom(i) <= geom.visualBottom(i))
-            assertEquals(geom.primaryTop(i) - geom.visualTop(i), geom.visualBottom(i) - geom.primaryBottom(i))
+            assertEquals(
+                geom.primaryTop(i) - geom.visualTop(i),
+                geom.visualBottom(i) - geom.primaryBottom(i)
+            )
             assertTrue(geom.primaryRight(i) > geom.primaryLeft(i))
             assertTrue(geom.primaryBottom(i) > geom.primaryTop(i))
 
@@ -227,8 +237,14 @@ class LayoutGeometryTest {
 
             // Visual rects never overlap.
             for (j in i + 1 until n) {
-                val disjointX = geom.visualRight(i) <= geom.visualLeft(j) || geom.visualRight(j) <= geom.visualLeft(i)
-                val disjointY = geom.visualBottom(i) <= geom.visualTop(j) || geom.visualBottom(j) <= geom.visualTop(i)
+                val disjointX =
+                    geom.visualRight(i) <= geom.visualLeft(j) || geom.visualRight(j) <= geom.visualLeft(
+                        i
+                    )
+                val disjointY =
+                    geom.visualBottom(i) <= geom.visualTop(j) || geom.visualBottom(j) <= geom.visualTop(
+                        i
+                    )
                 assertTrue("Visual rects $i and $j overlap", disjointX || disjointY)
             }
         }

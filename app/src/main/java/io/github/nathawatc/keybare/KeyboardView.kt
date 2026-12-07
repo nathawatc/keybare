@@ -50,13 +50,16 @@ class KeyboardView(context: Context) : View(context) {
     private var systemInsetRight: Int = 0
     private var systemInsetBottom: Int = 0
     private var popupHeadroomPx: Int = 0
-    private var activeSpec: LayoutSpec = Layouts.resolve(state, config.showNumberRow, config.showSpecialChars)
+    private var activeSpec: LayoutSpec =
+        Layouts.resolve(state, config.showNumberRow, config.showSpecialChars)
     private var geometry: LayoutGeometry = LayoutGeometry.EMPTY
     private var fittedLabels: FittedLabels = FittedLabels.EMPTY
     private var palette: KeyboardPalette = KeyboardTheme.resolvePalette(context)
-    private var functionalIconFilter = BlendModeColorFilter(palette.keyFunctionalContent, BlendMode.SRC_IN)
+    private var functionalIconFilter =
+        BlendModeColorFilter(palette.keyFunctionalContent, BlendMode.SRC_IN)
     private var actionIconFilter = BlendModeColorFilter(palette.keyActionContent, BlendMode.SRC_IN)
-    private var shiftActiveIconFilter = BlendModeColorFilter(palette.keyShiftActiveContent, BlendMode.SRC_IN)
+    private var shiftActiveIconFilter =
+        BlendModeColorFilter(palette.keyShiftActiveContent, BlendMode.SRC_IN)
 
     private val shiftIcon: Drawable? = loadIcon(R.drawable.ic_key_shift)
     private val shiftActiveIcon: Drawable? = loadIcon(R.drawable.ic_key_shift_active)
@@ -203,7 +206,11 @@ class KeyboardView(context: Context) : View(context) {
                 } else {
                     clearPreviewState()
                 }
-                invalidateChangedRegions(oldKey, newKey, panelChanged || previewKeyIndex != prevPreviewKey)
+                invalidateChangedRegions(
+                    oldKey,
+                    newKey,
+                    panelChanged || previewKeyIndex != prevPreviewKey
+                )
             }
         },
         moveHysteresisPx = 12f * density,
@@ -430,8 +437,10 @@ class KeyboardView(context: Context) : View(context) {
         }.coerceAtLeast(0)
 
         val availableForKeyboard = (maxAvailableHeight - systemInsetBottom).coerceAtLeast(0)
-        val desiredKeyboardHeight = computeDesiredKeyboardHeightPx(referenceMetrics, config, availableForKeyboard)
-        val spareAboveKeyboard = (maxAvailableHeight - systemInsetBottom - desiredKeyboardHeight).coerceAtLeast(0)
+        val desiredKeyboardHeight =
+            computeDesiredKeyboardHeightPx(referenceMetrics, config, availableForKeyboard)
+        val spareAboveKeyboard =
+            (maxAvailableHeight - systemInsetBottom - desiredKeyboardHeight).coerceAtLeast(0)
         popupHeadroomPx = if (desiredKeyboardHeight > 0 && heightMode != MeasureSpec.EXACTLY) {
             computePopupHeadroomPx(desiredKeyboardHeight).coerceAtMost(spareAboveKeyboard)
         } else {
@@ -451,10 +460,10 @@ class KeyboardView(context: Context) : View(context) {
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
         if (width > 0 && height > 0 && (
-                geometry.viewWidthPx != width ||
-                    geometry.viewHeightPx != height ||
-                    geometry.interactiveTop != popupHeadroomPx
-                )
+                    geometry.viewWidthPx != width ||
+                            geometry.viewHeightPx != height ||
+                            geometry.interactiveTop != popupHeadroomPx
+                    )
         ) {
             rebuildGeometryAndLabels()
             accessibilityProvider?.notifyLayoutChanged()
@@ -508,7 +517,8 @@ class KeyboardView(context: Context) : View(context) {
                 val pid = event.getPointerId(idx)
                 val px = event.getX(idx)
                 val py = event.getY(idx)
-                val shouldHandle = touchMachine.mode != TouchMode.PRESSED || geometry.findKeyAt(px, py) >= 0
+                val shouldHandle =
+                    touchMachine.mode != TouchMode.PRESSED || geometry.findKeyAt(px, py) >= 0
                 if (shouldHandle && touchMachine.prepareForRollover(activeSpec)) {
                     // Re-read layout/epoch after rollover commit (e.g., Shift or Language switch).
                     touchMachine.onDown(
@@ -539,7 +549,11 @@ class KeyboardView(context: Context) : View(context) {
                 }
             }
 
-            MotionEvent.ACTION_POINTER_UP -> dispatchPointerUp(event, isLastPointerUp = false, spec = spec)
+            MotionEvent.ACTION_POINTER_UP -> dispatchPointerUp(
+                event,
+                isLastPointerUp = false,
+                spec = spec
+            )
 
             MotionEvent.ACTION_UP -> {
                 dispatchPointerUp(event, isLastPointerUp = event.pointerCount <= 1, spec = spec)
@@ -556,7 +570,13 @@ class KeyboardView(context: Context) : View(context) {
             return
         }
         fillPaint.color = palette.background
-        canvas.drawRect(0f, geometry.interactiveTop.toFloat(), width.toFloat(), height.toFloat(), fillPaint)
+        canvas.drawRect(
+            0f,
+            geometry.interactiveTop.toFloat(),
+            width.toFloat(),
+            height.toFloat(),
+            fillPaint
+        )
 
         val spec = activeSpec
         val pressedKey = touchMachine.activeKeyIndex
@@ -570,8 +590,9 @@ class KeyboardView(context: Context) : View(context) {
             val isActionKey = kind == LayoutSpec.KEY_ENTER
             val isFunctionalKey = spec.isFunctional(i) && !isActionKey
             val isShiftActive = kind == LayoutSpec.KEY_SHIFT &&
-                ((isAlphabet && shiftState != ShiftState.OFF) || isSymbolsShifted)
-            val isShiftLocked = kind == LayoutSpec.KEY_SHIFT && isAlphabet && shiftState == ShiftState.LOCKED
+                    ((isAlphabet && shiftState != ShiftState.OFF) || isSymbolsShifted)
+            val isShiftLocked =
+                kind == LayoutSpec.KEY_SHIFT && isAlphabet && shiftState == ShiftState.LOCKED
 
             fillPaint.color = when {
                 isActionKey -> if (isPressed) palette.keyActionPressedFill else palette.keyActionFill
@@ -586,7 +607,8 @@ class KeyboardView(context: Context) : View(context) {
                 geometry.visualRight(i).toFloat(),
                 geometry.visualBottom(i).toFloat(),
             )
-            val cornerRadius = if (isActionKey || isFunctionalKey) functionalKeyCornerRadiusPx else keyCornerRadiusPx
+            val cornerRadius =
+                if (isActionKey || isFunctionalKey) functionalKeyCornerRadiusPx else keyCornerRadiusPx
             canvas.drawRoundRect(reusableRectF, cornerRadius, cornerRadius, fillPaint)
 
             val icon = resolveKeyIcon(kind)
@@ -600,7 +622,10 @@ class KeyboardView(context: Context) : View(context) {
                 val targetSize = minOf(
                     availW,
                     availH,
-                    (minOf(geometry.rowHeightPx * 0.36f, availW * 0.56f) * (config.fontScalePercent / 100f)).toInt(),
+                    (minOf(
+                        geometry.rowHeightPx * 0.36f,
+                        availW * 0.56f
+                    ) * (config.fontScalePercent / 100f)).toInt(),
                 ).coerceAtLeast(1)
                 val cx = (pLeft + pRight) / 2
                 val cy = (pTop + pBottom) / 2
@@ -672,7 +697,12 @@ class KeyboardView(context: Context) : View(context) {
         fillPaint.color = palette.previewBackground
         canvas.drawRoundRect(previewRectF, previewCornerRadiusPx, previewCornerRadiusPx, fillPaint)
         borderPaint.color = palette.previewBorder
-        canvas.drawRoundRect(previewRectF, previewCornerRadiusPx, previewCornerRadiusPx, borderPaint)
+        canvas.drawRoundRect(
+            previewRectF,
+            previewCornerRadiusPx,
+            previewCornerRadiusPx,
+            borderPaint
+        )
 
         textPaint.textSize = previewTextSize
         textPaint.color = palette.previewText
@@ -702,10 +732,16 @@ class KeyboardView(context: Context) : View(context) {
                     cellRight.toFloat(),
                     panelContentBottom.toFloat(),
                 )
-                canvas.drawRoundRect(reusableRectF, panelSelectedCornerRadiusPx, panelSelectedCornerRadiusPx, fillPaint)
+                canvas.drawRoundRect(
+                    reusableRectF,
+                    panelSelectedCornerRadiusPx,
+                    panelSelectedCornerRadiusPx,
+                    fillPaint
+                )
             }
             textPaint.textSize = panelSizes[j]
-            textPaint.color = if (secIdx == selected) palette.panelSelectedText else palette.panelText
+            textPaint.color =
+                if (secIdx == selected) palette.panelSelectedText else palette.panelText
             canvas.save()
             canvas.clipRect(cellLeft, panelContentTop, cellRight, panelContentBottom)
             canvas.drawText(panelLabels[j], panelX[j], panelBaselineY[j], textPaint)
@@ -737,7 +773,8 @@ class KeyboardView(context: Context) : View(context) {
         val panelLeft = idealLeft.coerceIn(systemInsetLeft, maxLeft)
         val panelRight = (panelLeft + panelW).coerceAtMost(usableRight)
 
-        val panelH = (geometry.rowHeightPx * 9 / 10).coerceIn(24.coerceAtMost(usableBottom), usableBottom)
+        val panelH =
+            (geometry.rowHeightPx * 9 / 10).coerceIn(24.coerceAtMost(usableBottom), usableBottom)
         var panelBottom = geometry.visualTop(keyIndex) - panelGapPx
         var panelTop = panelBottom - panelH
         if (panelTop < 0) {
@@ -745,7 +782,9 @@ class KeyboardView(context: Context) : View(context) {
                 panelTop = 0
                 panelBottom = panelH
             } else {
-                panelTop = (geometry.visualBottom(keyIndex) + panelGapPx).coerceAtMost((usableBottom - panelH).coerceAtLeast(0))
+                panelTop = (geometry.visualBottom(keyIndex) + panelGapPx).coerceAtMost(
+                    (usableBottom - panelH).coerceAtLeast(0)
+                )
                 panelBottom = (panelTop + panelH).coerceAtMost(usableBottom)
             }
         }
@@ -938,7 +977,8 @@ class KeyboardView(context: Context) : View(context) {
         )
         functionalIconFilter = BlendModeColorFilter(palette.keyFunctionalContent, BlendMode.SRC_IN)
         actionIconFilter = BlendModeColorFilter(palette.keyActionContent, BlendMode.SRC_IN)
-        shiftActiveIconFilter = BlendModeColorFilter(palette.keyShiftActiveContent, BlendMode.SRC_IN)
+        shiftActiveIconFilter =
+            BlendModeColorFilter(palette.keyShiftActiveContent, BlendMode.SRC_IN)
     }
 
     private fun dispatchPointerUp(event: MotionEvent, isLastPointerUp: Boolean, spec: LayoutSpec) {
@@ -1014,9 +1054,10 @@ class KeyboardView(context: Context) : View(context) {
         val cLeft = previewLeft + previewPadPx
         val cRight = (previewRight - previewPadPx).coerceAtLeast(cLeft + 1)
         val cTop = previewTop + previewPadPx
-        val cBottom = (minOf(previewTop + bubbleH, previewBottom) - previewPadPx).coerceAtLeast(cTop + 1)
+        val cBottom =
+            (minOf(previewTop + bubbleH, previewBottom) - previewPadPx).coerceAtLeast(cTop + 1)
         val nominalSize = minOf((cBottom - cTop) * 0.68f, (cRight - cLeft) * 0.78f) *
-            (config.fontScalePercent / 100f)
+                (config.fontScalePercent / 100f)
         val fitted = FittedLabels.fitSingleLabel(
             text = label,
             nominalSize = nominalSize,

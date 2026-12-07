@@ -59,7 +59,8 @@ class RenderedBoundsInstrumentedTest {
             ReferenceMetrics(2400, 1080, isLandscape = true) to Config(25, 85, 4, 0, 8),
             ReferenceMetrics(2400, 1080, isLandscape = true) to Config(50, 100, 8, 0, 12),
         )
-        val actions = listOf(EnterAction.NEWLINE, EnterAction.DONE, EnterAction.SEARCH, EnterAction.PREVIOUS)
+        val actions =
+            listOf(EnterAction.NEWLINE, EnterAction.DONE, EnterAction.SEARCH, EnterAction.PREVIOUS)
 
         for ((ref, config) in scenarios) {
             val h = computeDesiredKeyboardHeightPx(ref, config, ref.referenceScreenHeightPx)
@@ -90,9 +91,11 @@ class RenderedBoundsInstrumentedTest {
                             assertTrue(
                                 "Hint exceeded top-right visual bounds at key $i in ${spec.id}",
                                 geom.hintLeft(i) >= geom.visualLeft(i) &&
-                                    geom.hintTop(i) >= geom.visualTop(i) &&
-                                    geom.hintRight(i) <= geom.visualRight(i) &&
-                                    geom.hintBottom(i) <= (geom.visualTop(i) + geom.visualBottom(i)) / 2,
+                                        geom.hintTop(i) >= geom.visualTop(i) &&
+                                        geom.hintRight(i) <= geom.visualRight(i) &&
+                                        geom.hintBottom(i) <= (geom.visualTop(i) + geom.visualBottom(
+                                    i
+                                )) / 2,
                             )
                         }
                     }
@@ -143,22 +146,28 @@ class RenderedBoundsInstrumentedTest {
         assertNotEquals(lightPalette.previewBackground, darkPalette.previewBackground)
 
         for (isNight in listOf(false, true)) {
-            val nightMask = if (isNight) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+            val nightMask =
+                if (isNight) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
             val themedCfg = Configuration(baseContext.resources.configuration).apply {
                 uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or nightMask
             }
             val themedContext = baseContext.createConfigurationContext(themedCfg)
-            val expectedPalette = KeyboardTheme.resolvePalette(themedContext, isSystemNight = isNight)
+            val expectedPalette =
+                KeyboardTheme.resolvePalette(themedContext, isSystemNight = isNight)
 
             val view = KeyboardView(themedContext)
             assertEquals(expectedPalette, view.currentPalette)
 
             val toggledCfg = Configuration(themedCfg).apply {
-                val flipped = if (isNight) Configuration.UI_MODE_NIGHT_NO else Configuration.UI_MODE_NIGHT_YES
+                val flipped =
+                    if (isNight) Configuration.UI_MODE_NIGHT_NO else Configuration.UI_MODE_NIGHT_YES
                 uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or flipped
             }
             view.dispatchConfigurationChanged(toggledCfg)
-            assertEquals(KeyboardTheme.resolvePalette(themedContext, isSystemNight = !isNight), view.currentPalette)
+            assertEquals(
+                KeyboardTheme.resolvePalette(themedContext, isSystemNight = !isNight),
+                view.currentPalette
+            )
             view.dispatchConfigurationChanged(themedCfg)
             assertEquals(expectedPalette, view.currentPalette)
 
@@ -167,7 +176,7 @@ class RenderedBoundsInstrumentedTest {
             }
             view.bindState(state, config, ref, generation = 1)
             val maxH = computeDesiredKeyboardHeightPx(ref, config, 2200) +
-                (120 * themedContext.resources.displayMetrics.density).toInt()
+                    (120 * themedContext.resources.displayMetrics.density).toInt()
             view.measure(
                 MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST),
@@ -190,13 +199,24 @@ class RenderedBoundsInstrumentedTest {
             val enterIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_ENTER }
             assertEquals(
                 expectedPalette.background,
-                baseBmp.getPixel(geom.visualLeft(enterIdx) + inset, geom.visualTop(enterIdx) + inset),
+                baseBmp.getPixel(
+                    geom.visualLeft(enterIdx) + inset,
+                    geom.visualTop(enterIdx) + inset
+                ),
             )
-            val enterSampleX = geom.visualLeft(enterIdx) + (geom.visualRight(enterIdx) - geom.visualLeft(enterIdx)) / 6
+            val enterSampleX =
+                geom.visualLeft(enterIdx) + (geom.visualRight(enterIdx) - geom.visualLeft(enterIdx)) / 6
             val enterSampleY = (geom.visualTop(enterIdx) + geom.visualBottom(enterIdx)) / 2
-            assertEquals(expectedPalette.keyActionFill, baseBmp.getPixel(enterSampleX, enterSampleY))
+            assertEquals(
+                expectedPalette.keyActionFill,
+                baseBmp.getPixel(enterSampleX, enterSampleY)
+            )
             if (dumpVisuals) {
-                saveBitmap(baseContext, baseBmp, if (isNight) "visual_dark_base.png" else "visual_light_base.png")
+                saveBitmap(
+                    baseContext,
+                    baseBmp,
+                    if (isNight) "visual_dark_base.png" else "visual_light_base.png"
+                )
             }
             baseBmp.recycle()
 
@@ -211,9 +231,13 @@ class RenderedBoundsInstrumentedTest {
             assertTrue(view.isKeyPreviewShowing())
 
             val shiftPreviewBmp = renderBitmap(view)
-            val shiftBgX = geom.visualLeft(shiftIdx) + (geom.visualRight(shiftIdx) - geom.visualLeft(shiftIdx)) / 6
+            val shiftBgX =
+                geom.visualLeft(shiftIdx) + (geom.visualRight(shiftIdx) - geom.visualLeft(shiftIdx)) / 6
             val shiftBgY = (geom.visualTop(shiftIdx) + geom.visualBottom(shiftIdx)) / 2
-            assertEquals(expectedPalette.keyFunctionalFill, shiftPreviewBmp.getPixel(shiftBgX, shiftBgY))
+            assertEquals(
+                expectedPalette.keyFunctionalFill,
+                shiftPreviewBmp.getPixel(shiftBgX, shiftBgY)
+            )
             assertTrue(
                 "Expected accent pixels for active Shift icon",
                 containsColorInRect(
@@ -245,11 +269,22 @@ class RenderedBoundsInstrumentedTest {
             } else {
                 0
             }
-            val pax = (panelGeom.visualLeft(panelAnchorIdx) + panelGeom.visualRight(panelAnchorIdx)) * 0.5f
-            val pay = (panelGeom.visualTop(panelAnchorIdx) + panelGeom.visualBottom(panelAnchorIdx)) * 0.5f
+            val pax =
+                (panelGeom.visualLeft(panelAnchorIdx) + panelGeom.visualRight(panelAnchorIdx)) * 0.5f
+            val pay =
+                (panelGeom.visualTop(panelAnchorIdx) + panelGeom.visualBottom(panelAnchorIdx)) * 0.5f
             instrumentation.runOnMainSync {
                 val tp = SystemClock.uptimeMillis()
-                view.dispatchTouchEvent(MotionEvent.obtain(tp, tp, MotionEvent.ACTION_DOWN, pax, pay, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        tp,
+                        tp,
+                        MotionEvent.ACTION_DOWN,
+                        pax,
+                        pay,
+                        0
+                    )
+                )
             }
             SystemClock.sleep(430L)
             instrumentation.waitForIdleSync()
@@ -296,11 +331,21 @@ class RenderedBoundsInstrumentedTest {
                 view.resetInteraction()
 
                 if (dumpVisuals && isNight) {
-                    val markIdx = (0 until panelSpec.keyCount).first { panelSpec.primaryOutput(it) == "\u0E49" }
+                    val markIdx =
+                        (0 until panelSpec.keyCount).first { panelSpec.primaryOutput(it) == "\u0E49" }
                     val mx = (panelGeom.visualLeft(markIdx) + panelGeom.visualRight(markIdx)) * 0.5f
                     val my = (panelGeom.visualTop(markIdx) + panelGeom.visualBottom(markIdx)) * 0.5f
                     val tm = SystemClock.uptimeMillis()
-                    view.dispatchTouchEvent(MotionEvent.obtain(tm, tm, MotionEvent.ACTION_DOWN, mx, my, 0))
+                    view.dispatchTouchEvent(
+                        MotionEvent.obtain(
+                            tm,
+                            tm,
+                            MotionEvent.ACTION_DOWN,
+                            mx,
+                            my,
+                            0
+                        )
+                    )
                     val thPrevBmp = renderBitmap(view)
                     saveBitmap(baseContext, thPrevBmp, "visual_dark_thai_preview.png")
                     thPrevBmp.recycle()

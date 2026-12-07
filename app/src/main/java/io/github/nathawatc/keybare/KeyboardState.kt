@@ -65,8 +65,10 @@ class KeyboardState {
     fun onStartInput(spec: EditorFieldSpec, currentSubtype: SubtypeId) {
         fieldSpec = spec
         subtype = currentSubtype
-        page = if (spec.layoutFamily == LayoutFamily.NUMERIC) KeyboardPage.NUMERIC else KeyboardPage.ALPHABET
-        shiftState = if (page == KeyboardPage.ALPHABET && spec.initialShift) ShiftState.ONE_SHOT else ShiftState.OFF
+        page =
+            if (spec.layoutFamily == LayoutFamily.NUMERIC) KeyboardPage.NUMERIC else KeyboardPage.ALPHABET
+        shiftState =
+            if (page == KeyboardPage.ALPHABET && spec.initialShift) ShiftState.ONE_SHOT else ShiftState.OFF
         symbolsShifted = false
         phoneSymbols = false
         lastShiftTapTimeMs = Long.MIN_VALUE
@@ -115,11 +117,12 @@ class KeyboardState {
 
                     ShiftState.ONE_SHOT -> {
                         val elapsed = nowMs - lastShiftTapTimeMs
-                        shiftState = if (lastShiftTapTimeMs != Long.MIN_VALUE && elapsed in 0L..DOUBLE_TAP_SHIFT_MS) {
-                            ShiftState.LOCKED
-                        } else {
-                            ShiftState.OFF
-                        }
+                        shiftState =
+                            if (lastShiftTapTimeMs != Long.MIN_VALUE && elapsed in 0L..DOUBLE_TAP_SHIFT_MS) {
+                                ShiftState.LOCKED
+                            } else {
+                                ShiftState.OFF
+                            }
                         lastShiftTapTimeMs = Long.MIN_VALUE
                     }
 

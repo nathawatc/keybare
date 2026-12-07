@@ -173,10 +173,12 @@ class FittedLabels private constructor(
 
                 if (rawPrimary != null && rawPrimary.isNotEmpty() && pW > 0f && pBottom > pTop) {
                     val isFunctionalOrWide = spec.isFunctional(i) ||
-                        kind == LayoutSpec.KEY_SPACE ||
-                        (rawPrimary.length > 1 && !(rawPrimary.length == 2 && rawPrimary[0] == ' '))
-                    val heightRatio = if (isFunctionalOrWide) PRIMARY_FUNC_HEIGHT_RATIO else PRIMARY_CHAR_HEIGHT_RATIO
-                    val nominalScaled = min(rowH * heightRatio, pW * PRIMARY_WIDTH_RATIO) * scaleFactor
+                            kind == LayoutSpec.KEY_SPACE ||
+                            (rawPrimary.length > 1 && !(rawPrimary.length == 2 && rawPrimary[0] == ' '))
+                    val heightRatio =
+                        if (isFunctionalOrWide) PRIMARY_FUNC_HEIGHT_RATIO else PRIMARY_CHAR_HEIGHT_RATIO
+                    val nominalScaled =
+                        min(rowH * heightRatio, pW * PRIMARY_WIDTH_RATIO) * scaleFactor
 
                     var fitted = fitSingleLabel(
                         text = rawPrimary,
@@ -193,7 +195,8 @@ class FittedLabels private constructor(
 
                     if (!fitted.fitsBounds && compactPrimary != null && compactPrimary != rawPrimary) {
                         if (compactPrimary.isEmpty()) {
-                            fitted = FittedSingleLabel("", 0f, pLeft.toFloat(), pBottom.toFloat(), true)
+                            fitted =
+                                FittedSingleLabel("", 0f, pLeft.toFloat(), pBottom.toFloat(), true)
                         } else {
                             fitted = fitSingleLabel(
                                 text = compactPrimary,
@@ -228,7 +231,8 @@ class FittedLabels private constructor(
                 val hBottom = geometry.hintBottom(i)
                 if (hint != null && hRight > hLeft && hBottom > hTop) {
                     val hintW = (hRight - hLeft).toFloat()
-                    val nominalHint = min(rowH * HINT_HEIGHT_RATIO, hintW * HINT_WIDTH_RATIO) * scaleFactor
+                    val nominalHint =
+                        min(rowH * HINT_HEIGHT_RATIO, hintW * HINT_WIDTH_RATIO) * scaleFactor
                     val fittedHint = fitSingleLabel(
                         text = hint,
                         nominalSize = nominalHint,
@@ -299,9 +303,10 @@ class FittedLabels private constructor(
             }
 
             val fits = scratch.inkWidth <= rectW + FIT_TOLERANCE_PX &&
-                scratch.inkHeight <= rectH + FIT_TOLERANCE_PX
+                    scratch.inkHeight <= rectH + FIT_TOLERANCE_PX
 
-            val isSpacedMark = text.length == 2 && text[0] == ' ' && scratch.boundsRight > scratch.boundsLeft
+            val isSpacedMark =
+                text.length == 2 && text[0] == ' ' && scratch.boundsRight > scratch.boundsLeft
             val boxLeft = if (isSpacedMark) scratch.boundsLeft.toFloat() else scratch.minX
             val boxRight = if (isSpacedMark) scratch.boundsRight.toFloat() else scratch.maxX
             val rawX = if (rightAligned) {
@@ -313,7 +318,8 @@ class FittedLabels private constructor(
             val maxValidX = rectRight - boxRight
             val drawX = if (minValidX <= maxValidX) rawX.coerceIn(minValidX, maxValidX) else rawX
 
-            val rawBaseline = (rectTop + rectBottom) * 0.5f - (scratch.topExtent + scratch.bottomExtent) * 0.5f
+            val rawBaseline =
+                (rectTop + rectBottom) * 0.5f - (scratch.topExtent + scratch.bottomExtent) * 0.5f
             val minValidBaseline = rectTop - scratch.topExtent
             val maxValidBaseline = rectBottom - scratch.bottomExtent
             val baselineY = if (minValidBaseline <= maxValidBaseline) {

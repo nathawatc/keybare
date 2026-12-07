@@ -27,13 +27,17 @@ class AccessibilityVirtualIdTest {
                 }
 
                 for (secIndex in 0..10) {
-                    val sid = KeyboardAccessibilityProvider.encodeSecondaryId(epoch, keyIndex, secIndex)
+                    val sid =
+                        KeyboardAccessibilityProvider.encodeSecondaryId(epoch, keyIndex, secIndex)
                     assertTrue(sid >= 0)
                     assertNotEquals(AccessibilityNodeProvider.HOST_VIEW_ID, sid)
                     assertNotEquals(pid, sid)
                     assertTrue(KeyboardAccessibilityProvider.isSecondaryId(sid))
                     assertEquals(epoch and 0x7FFF, KeyboardAccessibilityProvider.decodeEpoch(sid))
-                    assertEquals(keyIndex, KeyboardAccessibilityProvider.decodeSecondaryParentKey(sid))
+                    assertEquals(
+                        keyIndex,
+                        KeyboardAccessibilityProvider.decodeSecondaryParentKey(sid)
+                    )
                     assertEquals(secIndex, KeyboardAccessibilityProvider.decodeSecondaryIndex(sid))
                     if (epoch <= 0x7FFF) {
                         assertTrue(seenSecondary.add(sid))

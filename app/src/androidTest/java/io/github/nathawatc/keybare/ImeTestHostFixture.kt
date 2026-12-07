@@ -45,8 +45,8 @@ class ImeTestHostFixture(activity: Activity) {
         }
         decimalSignedEdit = EditText(activity).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or
-                InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                InputType.TYPE_NUMBER_FLAG_SIGNED
+                    InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                    InputType.TYPE_NUMBER_FLAG_SIGNED
             imeOptions = EditorInfo.IME_ACTION_DONE
         }
         phoneEdit = EditText(activity).apply {
@@ -66,10 +66,16 @@ class ImeTestHostFixture(activity: Activity) {
         root.addView(decimalSignedEdit)
         root.addView(phoneEdit)
         root.addView(datetimeEdit)
-        root.addView(failingEditorView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 48))
+        root.addView(
+            failingEditorView,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 48)
+        )
         root.addView(
             keyboardSlot,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ),
         )
 
         activity.setContentView(root)
@@ -90,10 +96,23 @@ class ImeTestHostFixture(activity: Activity) {
             outAttrs.inputType = InputType.TYPE_CLASS_TEXT
             outAttrs.imeOptions = EditorInfo.IME_ACTION_DONE
             return object : BaseInputConnection(this, true) {
-                override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? = null
-                override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean = false
-                override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean = false
-                override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean = false
+                override fun getSurroundingText(
+                    beforeLength: Int,
+                    afterLength: Int,
+                    flags: Int
+                ): SurroundingText? = null
+
+                override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean =
+                    false
+
+                override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean =
+                    false
+
+                override fun deleteSurroundingTextInCodePoints(
+                    beforeLength: Int,
+                    afterLength: Int
+                ): Boolean = false
+
                 override fun setSelection(start: Int, end: Int): Boolean = false
                 override fun performEditorAction(editorAction: Int): Boolean = false
                 override fun sendKeyEvent(event: KeyEvent?): Boolean = false

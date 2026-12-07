@@ -29,9 +29,12 @@ class ConfigStore internal constructor(
             Config.DEFAULT_LANDSCAPE_BOTTOM_PADDING_PERCENT,
         )
         val showNumberRow = readBoolean(KEY_SHOW_NUMBER_ROW, Config.DEFAULT_SHOW_NUMBER_ROW)
-        val showSpecialChars = readBoolean(KEY_SHOW_SPECIAL_CHARS, Config.DEFAULT_SHOW_SPECIAL_CHARS)
-        val spaceSwipeEnabled = readBoolean(KEY_SPACE_SWIPE_ENABLED, Config.DEFAULT_SPACE_SWIPE_ENABLED)
-        val deleteSwipeEnabled = readBoolean(KEY_DELETE_SWIPE_ENABLED, Config.DEFAULT_DELETE_SWIPE_ENABLED)
+        val showSpecialChars =
+            readBoolean(KEY_SHOW_SPECIAL_CHARS, Config.DEFAULT_SHOW_SPECIAL_CHARS)
+        val spaceSwipeEnabled =
+            readBoolean(KEY_SPACE_SWIPE_ENABLED, Config.DEFAULT_SPACE_SWIPE_ENABLED)
+        val deleteSwipeEnabled =
+            readBoolean(KEY_DELETE_SWIPE_ENABLED, Config.DEFAULT_DELETE_SWIPE_ENABLED)
         return Config.fromRaw(
             heightPercent = height,
             fontScalePercent = fontScale,

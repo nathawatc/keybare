@@ -197,7 +197,9 @@ class LayoutGeometry private constructor(
                 return EMPTY
             }
 
-            var sidePad = ((ref.referenceScreenWidthPx.toLong() * config.sidePaddingPercent) / 100L).toInt().coerceAtLeast(0)
+            var sidePad =
+                ((ref.referenceScreenWidthPx.toLong() * config.sidePaddingPercent) / 100L).toInt()
+                    .coerceAtLeast(0)
             var hGap = max(2, usableWidthPx / 120)
 
             var maxNeededRowWidthWithGap = 0
@@ -223,9 +225,10 @@ class LayoutGeometry private constructor(
                 }
             }
 
-            var bottomPad = ((ref.referenceScreenHeightPx.toLong() * config.bottomPaddingPercent(ref.isLandscape)) / 100L)
-                .toInt()
-                .coerceAtLeast(0)
+            var bottomPad =
+                ((ref.referenceScreenHeightPx.toLong() * config.bottomPaddingPercent(ref.isLandscape)) / 100L)
+                    .toInt()
+                    .coerceAtLeast(0)
             var vGap = max(2, usableHeightPx / 48)
             var topPad = vGap
 
@@ -287,7 +290,8 @@ class LayoutGeometry private constructor(
 
                 var sumWidths = 0
                 for (j in 0 until count) {
-                    val w = ((availRowWidth.toLong() * spec.widthUnits(keyIndex + j)) / totalUnits).toInt()
+                    val w =
+                        ((availRowWidth.toLong() * spec.widthUnits(keyIndex + j)) / totalUnits).toInt()
                     visualRight[keyIndex + j] = w
                     sumWidths += w
                 }

@@ -40,7 +40,9 @@ class BenchmarkInstrumentedTest {
                         commitCount++
                     }
 
-                    override fun onDelete(): Boolean = session.backspace(session.generation) == EditorOutcome.ACCEPTED
+                    override fun onDelete(): Boolean =
+                        session.backspace(session.generation) == EditorOutcome.ACCEPTED
+
                     override fun onEnter() {
                         session.performEnter(session.generation)
                     }
@@ -50,14 +52,20 @@ class BenchmarkInstrumentedTest {
                     override fun onToggleLanguage() = Unit
                     override fun onTogglePhoneSymbols() = Unit
                     override fun onSpaceCursorStep(direction: Int): Boolean =
-                        session.stepSpaceCursor(direction, session.generation) == EditorOutcome.ACCEPTED
+                        session.stepSpaceCursor(
+                            direction,
+                            session.generation
+                        ) == EditorOutcome.ACCEPTED
 
                     override fun onSpaceCursorDragEnd() {
                         session.endSpaceDrag()
                     }
 
                     override fun onDeleteSwipeStep(direction: Int): Boolean =
-                        session.stepDeleteSwipe(direction, session.generation) == EditorOutcome.ACCEPTED
+                        session.stepDeleteSwipe(
+                            direction,
+                            session.generation
+                        ) == EditorOutcome.ACCEPTED
 
                     override fun onDeleteSwipeEnd(commit: Boolean) {
                         session.endDeleteSwipe(commit, session.generation)
@@ -83,13 +91,19 @@ class BenchmarkInstrumentedTest {
 
                 countingConnection.resetCounts()
                 session.backspace(session.generation)
-                assertEquals(2, countingConnection.totalIpcs) // getSurroundingText(0,0,0) + deleteInCodePoints
+                assertEquals(
+                    2,
+                    countingConnection.totalIpcs
+                ) // getSurroundingText(0,0,0) + deleteInCodePoints
                 assertEquals(1, countingConnection.surroundingCalls)
                 assertEquals(1, countingConnection.deleteCodePointsCalls)
 
                 countingConnection.resetCounts()
                 session.stepSpaceCursor(-1, session.generation)
-                assertEquals(2, countingConnection.totalIpcs) // getSurroundingText(64,64,0) + setSelection
+                assertEquals(
+                    2,
+                    countingConnection.totalIpcs
+                ) // getSurroundingText(64,64,0) + setSelection
                 session.endSpaceDrag()
 
                 val pwSpec = EditorFieldSpec.fromRaw(
@@ -119,10 +133,24 @@ class BenchmarkInstrumentedTest {
                 val baseTime = SystemClock.uptimeMillis()
                 commitCount = 0
                 for (i in 0 until 1_000) {
-                    val down = MotionEvent.obtain(baseTime + i, baseTime + i, MotionEvent.ACTION_DOWN, qx, qy, 0)
+                    val down = MotionEvent.obtain(
+                        baseTime + i,
+                        baseTime + i,
+                        MotionEvent.ACTION_DOWN,
+                        qx,
+                        qy,
+                        0
+                    )
                     view.dispatchTouchEvent(down)
                     down.recycle()
-                    val up = MotionEvent.obtain(baseTime + i, baseTime + i, MotionEvent.ACTION_UP, qx, qy, 0)
+                    val up = MotionEvent.obtain(
+                        baseTime + i,
+                        baseTime + i,
+                        MotionEvent.ACTION_UP,
+                        qx,
+                        qy,
+                        0
+                    )
                     val startNs = System.nanoTime()
                     view.dispatchTouchEvent(up)
                     touchLatenciesNs[i] = System.nanoTime() - startNs
@@ -136,7 +164,11 @@ class BenchmarkInstrumentedTest {
                 val realIc = host.singleLineEdit.onCreateInputConnection(editInfo)
                 val realSession = EditorSession()
                 realSession.onStartInput(EditorFieldSpec.DEFAULT, 0, 0)
-                realSession.onStartInputView(PlatformEditorConnection(realIc), Locale.US, EditorFieldSpec.DEFAULT)
+                realSession.onStartInputView(
+                    PlatformEditorConnection(realIc),
+                    Locale.US,
+                    EditorFieldSpec.DEFAULT
+                )
                 realSession.commitText("x".repeat(250), realSession.generation)
                 val backspaceNs = LongArray(200)
                 for (i in 0 until 200) {
@@ -190,7 +222,7 @@ class BenchmarkInstrumentedTest {
 
         val totalIpcs: Int
             get() = commitCalls + deleteCodePointsCalls + surroundingCalls +
-                setSelectionCalls + performActionCalls + deleteKeyPairCalls + enterKeyPairCalls + dpadKeyPairCalls
+                    setSelectionCalls + performActionCalls + deleteKeyPairCalls + enterKeyPairCalls + dpadKeyPairCalls
 
         fun resetCounts() {
             commitCalls = 0
@@ -208,12 +240,19 @@ class BenchmarkInstrumentedTest {
             return true
         }
 
-        override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
+        override fun deleteSurroundingTextInCodePoints(
+            beforeLength: Int,
+            afterLength: Int
+        ): Boolean {
             deleteCodePointsCalls++
             return true
         }
 
-        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingSnapshot {
+        override fun getSurroundingText(
+            beforeLength: Int,
+            afterLength: Int,
+            flags: Int
+        ): SurroundingSnapshot {
             surroundingCalls++
             return SurroundingSnapshot("abcdefghij", 5, 5, 0)
         }

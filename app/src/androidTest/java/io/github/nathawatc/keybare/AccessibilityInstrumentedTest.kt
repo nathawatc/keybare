@@ -9,7 +9,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,11 +60,16 @@ class AccessibilityInstrumentedTest {
                 view.layout(0, 0, view.measuredWidth, view.measuredHeight)
 
                 val provider = view.accessibilityNodeProvider as KeyboardAccessibilityProvider
-                val host = provider.createAccessibilityNodeInfo(AccessibilityNodeProvider.HOST_VIEW_ID)!!
+                val host =
+                    provider.createAccessibilityNodeInfo(AccessibilityNodeProvider.HOST_VIEW_ID)!!
                 assertEquals(Layouts.EN_BASE.keyCount, host.childCount)
 
-                val periodIdx = (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.primaryOutput(it) == "." }
-                val periodId = KeyboardAccessibilityProvider.encodePrimaryId(view.currentLayoutEpoch, periodIdx)
+                val periodIdx =
+                    (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.primaryOutput(it) == "." }
+                val periodId = KeyboardAccessibilityProvider.encodePrimaryId(
+                    view.currentLayoutEpoch,
+                    periodIdx
+                )
                 val periodNode = provider.createAccessibilityNodeInfo(periodId)!!
                 val periodBounds = Rect()
                 periodNode.getBoundsInScreen(periodBounds)
@@ -75,17 +79,36 @@ class AccessibilityInstrumentedTest {
                 assertTrue(periodNode.actionList.contains(AccessibilityAction.ACTION_LONG_CLICK))
 
                 // Focus & clear-focus actions work.
-                assertTrue(provider.performAction(periodId, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null))
+                assertTrue(
+                    provider.performAction(
+                        periodId,
+                        AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS,
+                        null
+                    )
+                )
                 assertTrue(provider.createAccessibilityNodeInfo(periodId)!!.isAccessibilityFocused)
-                assertTrue(provider.performAction(periodId, AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS, null))
+                assertTrue(
+                    provider.performAction(
+                        periodId,
+                        AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS,
+                        null
+                    )
+                )
                 assertFalse(provider.createAccessibilityNodeInfo(periodId)!!.isAccessibilityFocused)
 
                 // Long click opens secondary panel without committing '.'.
-                assertTrue(provider.performAction(periodId, AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
+                assertTrue(
+                    provider.performAction(
+                        periodId,
+                        AccessibilityNodeInfo.ACTION_LONG_CLICK,
+                        null
+                    )
+                )
                 assertTrue(commits.isEmpty())
                 assertTrue(view.isSecondaryPanelShowing())
 
-                val hostWithPanel = provider.createAccessibilityNodeInfo(AccessibilityNodeProvider.HOST_VIEW_ID)!!
+                val hostWithPanel =
+                    provider.createAccessibilityNodeInfo(AccessibilityNodeProvider.HOST_VIEW_ID)!!
                 val expectedSecCount = Layouts.EN_BASE.secondaryCount(periodIdx)
                 assertEquals(Layouts.EN_BASE.keyCount + expectedSecCount, hostWithPanel.childCount)
 
@@ -100,18 +123,37 @@ class AccessibilityInstrumentedTest {
                     val secBounds = Rect()
                     secNode.getBoundsInWindow(secBounds)
                     assertFalse(secBounds.isEmpty)
-                    assertEquals(Layouts.EN_BASE.secondaryOutput(periodIdx, j), secNode.contentDescription.toString())
+                    assertEquals(
+                        Layouts.EN_BASE.secondaryOutput(periodIdx, j),
+                        secNode.contentDescription.toString()
+                    )
                     assertTrue(secNode.actionList.contains(AccessibilityAction.ACTION_CLICK))
                 }
 
                 // Dismiss closes panel without committing.
-                assertTrue(provider.performAction(periodId, AccessibilityNodeInfo.ACTION_DISMISS, null))
+                assertTrue(
+                    provider.performAction(
+                        periodId,
+                        AccessibilityNodeInfo.ACTION_DISMISS,
+                        null
+                    )
+                )
                 assertFalse(view.isSecondaryPanelShowing())
                 assertTrue(commits.isEmpty())
 
                 // Reopen secondary panel and click secondary item 1 ('!').
-                assertTrue(provider.performAction(periodId, AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
-                val sec1Id = KeyboardAccessibilityProvider.encodeSecondaryId(view.currentLayoutEpoch, periodIdx, 1)
+                assertTrue(
+                    provider.performAction(
+                        periodId,
+                        AccessibilityNodeInfo.ACTION_LONG_CLICK,
+                        null
+                    )
+                )
+                val sec1Id = KeyboardAccessibilityProvider.encodeSecondaryId(
+                    view.currentLayoutEpoch,
+                    periodIdx,
+                    1
+                )
                 assertTrue(provider.performAction(sec1Id, AccessibilityNodeInfo.ACTION_CLICK, null))
                 assertEquals(listOf("!"), commits)
                 assertFalse(view.isSecondaryPanelShowing())
@@ -119,20 +161,37 @@ class AccessibilityInstrumentedTest {
                 // Stale virtual ID after layoutEpoch change cannot read or dispatch.
                 val oldEpoch = view.currentLayoutEpoch
                 val oldQId = KeyboardAccessibilityProvider.encodePrimaryId(oldEpoch, 0)
-                val shiftIdx = (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.kind(it) == LayoutSpec.KEY_SHIFT }
+                val shiftIdx =
+                    (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.kind(it) == LayoutSpec.KEY_SHIFT }
                 val shiftId = KeyboardAccessibilityProvider.encodePrimaryId(oldEpoch, shiftIdx)
-                assertTrue(provider.performAction(shiftId, AccessibilityNodeInfo.ACTION_CLICK, null))
+                assertTrue(
+                    provider.performAction(
+                        shiftId,
+                        AccessibilityNodeInfo.ACTION_CLICK,
+                        null
+                    )
+                )
                 assertTrue(view.currentLayoutEpoch > oldEpoch)
                 assertNull(provider.createAccessibilityNodeInfo(oldQId))
-                assertFalse(provider.performAction(oldQId, AccessibilityNodeInfo.ACTION_CLICK, null))
+                assertFalse(
+                    provider.performAction(
+                        oldQId,
+                        AccessibilityNodeInfo.ACTION_CLICK,
+                        null
+                    )
+                )
 
                 // Thai subtype exposes ICU Thai character names without emitting editor text.
                 state.onSubtypeChanged(SubtypeId.TH_TH)
                 view.applyStateChange(state, generation = 2)
-                val koKaiIdx = (0 until Layouts.TH_BASE.keyCount).first { Layouts.TH_BASE.primaryOutput(it) == "\u0E01" }
-                val koKaiId = KeyboardAccessibilityProvider.encodePrimaryId(view.currentLayoutEpoch, koKaiIdx)
+                val koKaiIdx =
+                    (0 until Layouts.TH_BASE.keyCount).first { Layouts.TH_BASE.primaryOutput(it) == "\u0E01" }
+                val koKaiId =
+                    KeyboardAccessibilityProvider.encodePrimaryId(view.currentLayoutEpoch, koKaiIdx)
                 val koKaiNode = provider.createAccessibilityNodeInfo(koKaiId)!!
-                assertTrue(koKaiNode.contentDescription.toString().contains("THAI", ignoreCase = true))
+                assertTrue(
+                    koKaiNode.contentDescription.toString().contains("THAI", ignoreCase = true)
+                )
             }
         }
     }

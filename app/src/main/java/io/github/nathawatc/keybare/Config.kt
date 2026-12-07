@@ -62,9 +62,24 @@ data class Config(
             spaceSwipeEnabled: Boolean = DEFAULT_SPACE_SWIPE_ENABLED,
             deleteSwipeEnabled: Boolean = DEFAULT_DELETE_SWIPE_ENABLED,
         ): Config = Config(
-            heightPercent = sanitize(heightPercent, MIN_HEIGHT_PERCENT, MAX_HEIGHT_PERCENT, DEFAULT_HEIGHT_PERCENT),
-            fontScalePercent = sanitize(fontScalePercent, MIN_FONT_SCALE_PERCENT, MAX_FONT_SCALE_PERCENT, DEFAULT_FONT_SCALE_PERCENT),
-            sidePaddingPercent = sanitize(sidePaddingPercent, MIN_SIDE_PADDING_PERCENT, MAX_SIDE_PADDING_PERCENT, DEFAULT_SIDE_PADDING_PERCENT),
+            heightPercent = sanitize(
+                heightPercent,
+                MIN_HEIGHT_PERCENT,
+                MAX_HEIGHT_PERCENT,
+                DEFAULT_HEIGHT_PERCENT
+            ),
+            fontScalePercent = sanitize(
+                fontScalePercent,
+                MIN_FONT_SCALE_PERCENT,
+                MAX_FONT_SCALE_PERCENT,
+                DEFAULT_FONT_SCALE_PERCENT
+            ),
+            sidePaddingPercent = sanitize(
+                sidePaddingPercent,
+                MIN_SIDE_PADDING_PERCENT,
+                MAX_SIDE_PADDING_PERCENT,
+                DEFAULT_SIDE_PADDING_PERCENT
+            ),
             portraitBottomPaddingPercent = sanitize(
                 portraitBottomPaddingPercent,
                 MIN_PORTRAIT_BOTTOM_PADDING_PERCENT,

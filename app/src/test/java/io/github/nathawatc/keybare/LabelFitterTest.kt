@@ -55,7 +55,10 @@ class LabelFitterTest {
                     isShiftLocked = false,
                     measurer = fakeMeasurer,
                 )
-                assertTrue("Primary labels failed fit for ${spec.id} with $config", fitted.allPrimaryLabelsFit)
+                assertTrue(
+                    "Primary labels failed fit for ${spec.id} with $config",
+                    fitted.allPrimaryLabelsFit
+                )
             }
         }
     }
@@ -66,7 +69,8 @@ class LabelFitterTest {
         val config = Config(heightPercent = 20, fontScalePercent = 100, sidePaddingPercent = 8)
         val h = computeDesiredKeyboardHeightPx(ref, config, 480)
         val geom = LayoutGeometry.compute(Layouts.EN_BASE, config, ref, 320, h)
-        val enterIdx = (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.kind(it) == LayoutSpec.KEY_ENTER }
+        val enterIdx =
+            (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.kind(it) == LayoutSpec.KEY_ENTER }
 
         // Force extreme narrow rect via direct single-label fit check.
         val wideSearch = FittedLabels.fitSingleLabel(
@@ -91,11 +95,18 @@ class LabelFitterTest {
             measurer = fakeMeasurer,
         )
         assertNotNull(fitted.primaryLabels[enterIdx])
-        val shiftIdx = (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.kind(it) == LayoutSpec.KEY_SHIFT }
+        val shiftIdx =
+            (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.kind(it) == LayoutSpec.KEY_SHIFT }
         assertEquals("\u21EA", fitted.primaryLabels[shiftIdx])
 
         // Extremely small height causes hint omission rather than overflow.
-        val tinyGeom = LayoutGeometry.compute(Layouts.EN_BASE, Config(heightPercent = 20), ReferenceMetrics(1080, 120, false), 1080, 24)
+        val tinyGeom = LayoutGeometry.compute(
+            Layouts.EN_BASE,
+            Config(heightPercent = 20),
+            ReferenceMetrics(1080, 120, false),
+            1080,
+            24
+        )
         val tinyFitted = FittedLabels.compute(
             spec = Layouts.EN_BASE,
             geometry = tinyGeom,

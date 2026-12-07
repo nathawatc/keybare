@@ -2,7 +2,7 @@
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
     android:settingsActivity="io.github.nathawatc.keybare.SettingsActivity">
     <subtype
-        android:label="@string/subtype_en_th"
         android:imeSubtypeMode="keyboard"
-        android:isAsciiCapable="true" />
+        android:isAsciiCapable="true"
+        android:label="@string/subtype_en_th" />
 </input-method>

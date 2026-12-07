@@ -41,18 +41,37 @@ class EditorAndImeInstrumentedTest {
                 val ic = host.singleLineEdit.onCreateInputConnection(info)
                 val spec = EditorFieldSpec.fromEditorInfo(info)
                 session.onStartInput(spec, 0, 0)
-                session.onStartInputView(PlatformEditorConnection(ic), Locale.forLanguageTag("th-TH"), spec)
+                session.onStartInputView(
+                    PlatformEditorConnection(ic),
+                    Locale.forLanguageTag("th-TH"),
+                    spec
+                )
 
                 assertEquals(EditorOutcome.ACCEPTED, session.commitText("a", session.generation))
-                assertEquals(EditorOutcome.ACCEPTED, session.commitText("\u0E01", session.generation))
-                assertEquals(EditorOutcome.ACCEPTED, session.commitText("\u0E49", session.generation))
-                assertEquals(EditorOutcome.ACCEPTED, session.commitText("\uD83D\uDE00", session.generation))
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.commitText("\u0E01", session.generation)
+                )
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.commitText("\u0E49", session.generation)
+                )
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.commitText("\uD83D\uDE00", session.generation)
+                )
                 assertEquals("a\u0E01\u0E49\uD83D\uDE00", host.singleLineEdit.text.toString())
 
                 // Step left across 😀 (cursor 5 -> 3), then across ก้ (3 -> 1) using real Android ICU.
-                assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, session.generation))
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.stepSpaceCursor(-1, session.generation)
+                )
                 assertEquals(3, host.singleLineEdit.selectionStart)
-                assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, session.generation))
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.stepSpaceCursor(-1, session.generation)
+                )
                 assertEquals(1, host.singleLineEdit.selectionStart)
                 session.endSpaceDrag()
 
@@ -69,21 +88,39 @@ class EditorAndImeInstrumentedTest {
                 assertEquals("\u0E01", host.singleLineEdit.text.toString())
 
                 Selection.setSelection(host.singleLineEdit.text, 0, host.singleLineEdit.text.length)
-                assertEquals(EditorOutcome.ACCEPTED, session.commitText("x\u0E01\u0E49\uD83D\uDE00", session.generation))
-                assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, session.generation))
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.commitText("x\u0E01\u0E49\uD83D\uDE00", session.generation)
+                )
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.stepDeleteSwipe(-1, session.generation)
+                )
                 assertEquals(3, host.singleLineEdit.selectionStart)
                 assertEquals(5, host.singleLineEdit.selectionEnd)
-                assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, session.generation))
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.stepDeleteSwipe(-1, session.generation)
+                )
                 assertEquals(1, host.singleLineEdit.selectionStart)
                 assertEquals(5, host.singleLineEdit.selectionEnd)
                 assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(1, session.generation))
                 assertEquals(3, host.singleLineEdit.selectionStart)
-                assertEquals(EditorOutcome.ACCEPTED, session.endDeleteSwipe(commit = true, session.generation))
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.endDeleteSwipe(commit = true, session.generation)
+                )
                 assertEquals("x\u0E01\u0E49", host.singleLineEdit.text.toString())
 
                 // Cancelled Delete swipe restores collapsed cursor without deleting.
-                assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, session.generation))
-                assertEquals(EditorOutcome.ACCEPTED, session.endDeleteSwipe(commit = false, session.generation))
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.stepDeleteSwipe(-1, session.generation)
+                )
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.endDeleteSwipe(commit = false, session.generation)
+                )
                 assertEquals("x\u0E01\u0E49", host.singleLineEdit.text.toString())
                 assertEquals(3, host.singleLineEdit.selectionStart)
                 assertEquals(3, host.singleLineEdit.selectionEnd)
@@ -94,9 +131,15 @@ class EditorAndImeInstrumentedTest {
                 val multiSpec = EditorFieldSpec.fromEditorInfo(multiInfo)
                 session.onStartInput(multiSpec, 0, 0)
                 session.onStartInputView(PlatformEditorConnection(multiIc), Locale.US, multiSpec)
-                assertEquals(EditorOutcome.ACCEPTED, session.commitText("line1", session.generation))
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.commitText("line1", session.generation)
+                )
                 assertEquals(EditorOutcome.ACCEPTED, session.performEnter(session.generation))
-                assertEquals(EditorOutcome.ACCEPTED, session.commitText("line2", session.generation))
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.commitText("line2", session.generation)
+                )
                 assertEquals("line1\nline2", host.multilineEdit.text.toString())
 
                 // 3. Password field delegates delete and retains no text; cursor drag disabled.
@@ -106,7 +149,11 @@ class EditorAndImeInstrumentedTest {
                 var pwSurroundingCalls = 0
                 val pwKeyEvents = ArrayList<Pair<Int, Int>>()
                 val pwIc = object : InputConnectionWrapper(rawPwIc, false) {
-                    override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? {
+                    override fun getSurroundingText(
+                        beforeLength: Int,
+                        afterLength: Int,
+                        flags: Int
+                    ): SurroundingText? {
                         pwSurroundingCalls++
                         return super.getSurroundingText(beforeLength, afterLength, flags)
                     }
@@ -122,8 +169,14 @@ class EditorAndImeInstrumentedTest {
                 assertTrue(pwSpec.isSensitive)
                 session.onStartInput(pwSpec, 0, 0)
                 session.onStartInputView(PlatformEditorConnection(pwIc), Locale.US, pwSpec)
-                assertEquals(EditorOutcome.ACCEPTED, session.commitText("secret", session.generation))
-                assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, session.generation))
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.commitText("secret", session.generation)
+                )
+                assertEquals(
+                    EditorOutcome.ACCEPTED,
+                    session.stepSpaceCursor(-1, session.generation)
+                )
                 session.endSpaceDrag()
                 assertEquals(EditorOutcome.ACCEPTED, session.backspace(session.generation))
                 assertEquals(0, pwSurroundingCalls)
@@ -203,8 +256,26 @@ class EditorAndImeInstrumentedTest {
 
                 // Normal single tap on 'q'.
                 val t0 = SystemClock.uptimeMillis()
-                view.dispatchTouchEvent(MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, qx, qy, 0))
-                view.dispatchTouchEvent(MotionEvent.obtain(t0, t0 + 20, MotionEvent.ACTION_UP, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t0,
+                        t0,
+                        MotionEvent.ACTION_DOWN,
+                        qx,
+                        qy,
+                        0
+                    )
+                )
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t0,
+                        t0 + 20,
+                        MotionEvent.ACTION_UP,
+                        qx,
+                        qy,
+                        0
+                    )
+                )
                 assertEquals(listOf("q"), committed)
 
                 // Two-finger rollover typing: down 'q' -> pointer down 'w' -> pointer up 'q' -> up 'w' commits ['q', 'w'].
@@ -220,7 +291,16 @@ class EditorAndImeInstrumentedTest {
                     MotionEvent.PointerCoords().apply { x = wx; y = wy },
                 )
                 val t1 = SystemClock.uptimeMillis()
-                view.dispatchTouchEvent(MotionEvent.obtain(t1, t1, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t1,
+                        t1,
+                        MotionEvent.ACTION_DOWN,
+                        qx,
+                        qy,
+                        0
+                    )
+                )
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
                         t1,
@@ -280,7 +360,16 @@ class EditorAndImeInstrumentedTest {
                 // Reverse release order: down 'q' (id=0) -> pointer down 'w' (id=1) -> pointer up 'w' (id=1) -> up 'q' (id=0).
                 committed.clear()
                 val tReverse = SystemClock.uptimeMillis()
-                view.dispatchTouchEvent(MotionEvent.obtain(tReverse, tReverse, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        tReverse,
+                        tReverse,
+                        MotionEvent.ACTION_DOWN,
+                        qx,
+                        qy,
+                        0
+                    )
+                )
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
                         tReverse,
@@ -339,13 +428,41 @@ class EditorAndImeInstrumentedTest {
 
                 // Space drag past threshold suppresses space commit even when cursor step returns false.
                 committed.clear()
-                val spaceIdx = (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.kind(it) == LayoutSpec.KEY_SPACE }
+                val spaceIdx =
+                    (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.kind(it) == LayoutSpec.KEY_SPACE }
                 val sx = (geom.visualLeft(spaceIdx) + geom.visualRight(spaceIdx)) * 0.5f
                 val sy = (geom.visualTop(spaceIdx) + geom.visualBottom(spaceIdx)) * 0.5f
                 val t2 = SystemClock.uptimeMillis()
-                view.dispatchTouchEvent(MotionEvent.obtain(t2, t2, MotionEvent.ACTION_DOWN, sx, sy, 0))
-                view.dispatchTouchEvent(MotionEvent.obtain(t2, t2 + 10, MotionEvent.ACTION_MOVE, sx + 120f, sy, 0))
-                view.dispatchTouchEvent(MotionEvent.obtain(t2, t2 + 20, MotionEvent.ACTION_UP, sx + 120f, sy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t2,
+                        t2,
+                        MotionEvent.ACTION_DOWN,
+                        sx,
+                        sy,
+                        0
+                    )
+                )
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t2,
+                        t2 + 10,
+                        MotionEvent.ACTION_MOVE,
+                        sx + 120f,
+                        sy,
+                        0
+                    )
+                )
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t2,
+                        t2 + 20,
+                        MotionEvent.ACTION_UP,
+                        sx + 120f,
+                        sy,
+                        0
+                    )
+                )
                 assertEquals(listOf(1), spaceSteps)
                 assertTrue(committed.isEmpty())
             }
@@ -470,8 +587,26 @@ class EditorAndImeInstrumentedTest {
                     val kx = (geom.visualLeft(keyIdx) + geom.visualRight(keyIdx)) * 0.5f
                     val ky = (geom.visualTop(keyIdx) + geom.visualBottom(keyIdx)) * 0.5f
                     val t = SystemClock.uptimeMillis()
-                    view.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, kx, ky, 0))
-                    view.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, kx, ky, 0))
+                    view.dispatchTouchEvent(
+                        MotionEvent.obtain(
+                            t,
+                            t,
+                            MotionEvent.ACTION_DOWN,
+                            kx,
+                            ky,
+                            0
+                        )
+                    )
+                    view.dispatchTouchEvent(
+                        MotionEvent.obtain(
+                            t,
+                            t + 20,
+                            MotionEvent.ACTION_UP,
+                            kx,
+                            ky,
+                            0
+                        )
+                    )
                 }
 
                 assertEquals("EN_BASE", view.currentLayoutSpec.id)
@@ -541,7 +676,16 @@ class EditorAndImeInstrumentedTest {
                 qx = (geom.visualLeft(0) + geom.visualRight(0)) * 0.5f
                 qy = (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f
                 val t0 = SystemClock.uptimeMillis()
-                view.dispatchTouchEvent(MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t0,
+                        t0,
+                        MotionEvent.ACTION_DOWN,
+                        qx,
+                        qy,
+                        0
+                    )
+                )
             }
 
             SystemClock.sleep(430L)
@@ -551,10 +695,22 @@ class EditorAndImeInstrumentedTest {
                 assertTrue(view.isSecondaryPanelShowing())
                 val panelRect = Rect()
                 assertTrue(view.copySecondaryPanelRect(panelRect))
-                assertTrue("Expected popup above row 0 key ($panelRect vs top=$qVisualTop)", panelRect.top >= 0 && panelRect.bottom < qVisualTop)
+                assertTrue(
+                    "Expected popup above row 0 key ($panelRect vs top=$qVisualTop)",
+                    panelRect.top >= 0 && panelRect.bottom < qVisualTop
+                )
                 assertEquals(0, view.openPanelSelectedIndex)
                 val tUp = SystemClock.uptimeMillis()
-                view.dispatchTouchEvent(MotionEvent.obtain(tUp - 430L, tUp, MotionEvent.ACTION_UP, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        tUp - 430L,
+                        tUp,
+                        MotionEvent.ACTION_UP,
+                        qx,
+                        qy,
+                        0
+                    )
+                )
                 assertEquals(listOf("1"), committed)
             }
 
@@ -573,7 +729,16 @@ class EditorAndImeInstrumentedTest {
                 px = periodCenterX.toFloat()
                 py = (geom.visualTop(periodIdx) + geom.visualBottom(periodIdx)) * 0.5f
                 val t0 = SystemClock.uptimeMillis()
-                view.dispatchTouchEvent(MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, px, py, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t0,
+                        t0,
+                        MotionEvent.ACTION_DOWN,
+                        px,
+                        py,
+                        0
+                    )
+                )
             }
 
             SystemClock.sleep(430L)
@@ -592,7 +757,16 @@ class EditorAndImeInstrumentedTest {
                     periodCenterX in sec0Rect.left..sec0Rect.right,
                 )
                 val tUp = SystemClock.uptimeMillis()
-                view.dispatchTouchEvent(MotionEvent.obtain(tUp - 430L, tUp, MotionEvent.ACTION_UP, px, py, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        tUp - 430L,
+                        tUp,
+                        MotionEvent.ACTION_UP,
+                        px,
+                        py,
+                        0
+                    )
+                )
                 assertEquals(listOf("?"), committed)
             }
         }
@@ -621,9 +795,15 @@ class EditorAndImeInstrumentedTest {
                 assertEquals("EN_BASE_NUM", view.currentLayoutSpec.id)
                 assertEquals(5, view.currentLayoutSpec.rowCount)
                 assertTrue(view.currentGeometry.isUsable)
-                val qIdx = (0 until view.currentLayoutSpec.keyCount).first { view.currentLayoutSpec.primaryOutput(it) == "q" }
-                val aIdx = (0 until view.currentLayoutSpec.keyCount).first { view.currentLayoutSpec.primaryOutput(it) == "a" }
-                val zIdx = (0 until view.currentLayoutSpec.keyCount).first { view.currentLayoutSpec.primaryOutput(it) == "z" }
+                val qIdx = (0 until view.currentLayoutSpec.keyCount).first {
+                    view.currentLayoutSpec.primaryOutput(it) == "q"
+                }
+                val aIdx = (0 until view.currentLayoutSpec.keyCount).first {
+                    view.currentLayoutSpec.primaryOutput(it) == "a"
+                }
+                val zIdx = (0 until view.currentLayoutSpec.keyCount).first {
+                    view.currentLayoutSpec.primaryOutput(it) == "z"
+                }
                 assertEquals("_", view.currentFittedLabels.hintLabels[qIdx])
                 assertEquals("@", view.currentFittedLabels.hintLabels[aIdx])
                 assertEquals("*", view.currentFittedLabels.hintLabels[zIdx])
@@ -676,7 +856,7 @@ class EditorAndImeInstrumentedTest {
                 host.keyboardSlot.addView(view)
                 view.bindState(state, config, ref, generation = 1)
                 val h = computeDesiredKeyboardHeightPx(ref, config, 2400) +
-                    (120 * activity.resources.displayMetrics.density).toInt()
+                        (120 * activity.resources.displayMetrics.density).toInt()
                 view.measure(
                     MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST),
@@ -692,7 +872,16 @@ class EditorAndImeInstrumentedTest {
                 val qx = (geom.visualLeft(0) + geom.visualRight(0)) * 0.5f
                 val qy = (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f
                 val t0 = SystemClock.uptimeMillis()
-                view.dispatchTouchEvent(MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t0,
+                        t0,
+                        MotionEvent.ACTION_DOWN,
+                        qx,
+                        qy,
+                        0
+                    )
+                )
                 assertTrue(view.isKeyPreviewShowing())
                 assertEquals(0, view.activePreviewKeyIndex)
                 val previewRect = Rect()
@@ -703,7 +892,16 @@ class EditorAndImeInstrumentedTest {
                 assertEquals(initialInteractiveTop, view.currentGeometry.interactiveTop)
 
                 // Release stays visible transiently until timer fires.
-                view.dispatchTouchEvent(MotionEvent.obtain(t0, t0 + 20, MotionEvent.ACTION_UP, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t0,
+                        t0 + 20,
+                        MotionEvent.ACTION_UP,
+                        qx,
+                        qy,
+                        0
+                    )
+                )
                 assertEquals(listOf("q"), committed)
                 assertTrue(view.isKeyPreviewShowing())
             }
@@ -712,7 +910,10 @@ class EditorAndImeInstrumentedTest {
             instrumentation.waitForIdleSync()
 
             scenario.onActivity {
-                assertFalse("Expected key preview to dismiss after delay", view.isKeyPreviewShowing())
+                assertFalse(
+                    "Expected key preview to dismiss after delay",
+                    view.isKeyPreviewShowing()
+                )
 
                 // 2. Functional keys & spacebar show no preview.
                 val geom = view.currentGeometry
@@ -728,9 +929,27 @@ class EditorAndImeInstrumentedTest {
                     val kx = (geom.visualLeft(idx) + geom.visualRight(idx)) * 0.5f
                     val ky = (geom.visualTop(idx) + geom.visualBottom(idx)) * 0.5f
                     val t = SystemClock.uptimeMillis()
-                    view.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, kx, ky, 0))
+                    view.dispatchTouchEvent(
+                        MotionEvent.obtain(
+                            t,
+                            t,
+                            MotionEvent.ACTION_DOWN,
+                            kx,
+                            ky,
+                            0
+                        )
+                    )
                     assertFalse("No preview expected for kind $kind", view.isKeyPreviewShowing())
-                    view.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_UP, kx, ky, 0))
+                    view.dispatchTouchEvent(
+                        MotionEvent.obtain(
+                            t,
+                            t + 10,
+                            MotionEvent.ACTION_UP,
+                            kx,
+                            ky,
+                            0
+                        )
+                    )
                     assertFalse(view.isKeyPreviewShowing())
                 }
 
@@ -738,7 +957,16 @@ class EditorAndImeInstrumentedTest {
                 val qx = (geom.visualLeft(0) + geom.visualRight(0)) * 0.5f
                 val qy = (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f
                 val tl = SystemClock.uptimeMillis()
-                view.dispatchTouchEvent(MotionEvent.obtain(tl, tl, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        tl,
+                        tl,
+                        MotionEvent.ACTION_DOWN,
+                        qx,
+                        qy,
+                        0
+                    )
+                )
                 assertTrue(view.isKeyPreviewShowing())
             }
 
@@ -747,7 +975,10 @@ class EditorAndImeInstrumentedTest {
 
             scenario.onActivity {
                 assertTrue(view.isSecondaryPanelShowing())
-                assertFalse("Preview must hide when secondary panel opens", view.isKeyPreviewShowing())
+                assertFalse(
+                    "Preview must hide when secondary panel opens",
+                    view.isKeyPreviewShowing()
+                )
                 assertEquals(initialHeight, view.height)
                 assertEquals(initialInteractiveTop, view.currentGeometry.interactiveTop)
                 view.resetInteraction()
@@ -771,7 +1002,16 @@ class EditorAndImeInstrumentedTest {
                 )
                 committed.clear()
                 val t = SystemClock.uptimeMillis()
-                view.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t,
+                        t,
+                        MotionEvent.ACTION_DOWN,
+                        qx,
+                        qy,
+                        0
+                    )
+                )
                 assertEquals(0, view.activePreviewKeyIndex)
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
@@ -832,7 +1072,8 @@ class EditorAndImeInstrumentedTest {
                 assertEquals(listOf("q", "w"), committed)
 
                 // Rollover from 'q' to Space clears preview immediately.
-                val spaceIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_SPACE }
+                val spaceIdx =
+                    (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_SPACE }
                 val sx = (geom.visualLeft(spaceIdx) + geom.visualRight(spaceIdx)) * 0.5f
                 val sy = (geom.visualTop(spaceIdx) + geom.visualBottom(spaceIdx)) * 0.5f
                 val spCoords = arrayOf(
@@ -840,7 +1081,16 @@ class EditorAndImeInstrumentedTest {
                     MotionEvent.PointerCoords().apply { x = sx; y = sy },
                 )
                 val ts = SystemClock.uptimeMillis()
-                view.dispatchTouchEvent(MotionEvent.obtain(ts, ts, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        ts,
+                        ts,
+                        MotionEvent.ACTION_DOWN,
+                        qx,
+                        qy,
+                        0
+                    )
+                )
                 assertTrue(view.isKeyPreviewShowing())
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
@@ -861,17 +1111,53 @@ class EditorAndImeInstrumentedTest {
                     ),
                 )
                 assertFalse(view.isKeyPreviewShowing())
-                view.dispatchTouchEvent(MotionEvent.obtain(ts, ts + 20, MotionEvent.ACTION_CANCEL, sx, sy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        ts,
+                        ts + 20,
+                        MotionEvent.ACTION_CANCEL,
+                        sx,
+                        sy,
+                        0
+                    )
+                )
                 assertFalse(view.isKeyPreviewShowing())
 
                 // 5. ACTION_CANCEL and resetInteraction clear preview immediately.
                 val tc = SystemClock.uptimeMillis()
-                view.dispatchTouchEvent(MotionEvent.obtain(tc, tc, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        tc,
+                        tc,
+                        MotionEvent.ACTION_DOWN,
+                        qx,
+                        qy,
+                        0
+                    )
+                )
                 assertTrue(view.isKeyPreviewShowing())
-                view.dispatchTouchEvent(MotionEvent.obtain(tc, tc + 10, MotionEvent.ACTION_CANCEL, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        tc,
+                        tc + 10,
+                        MotionEvent.ACTION_CANCEL,
+                        qx,
+                        qy,
+                        0
+                    )
+                )
                 assertFalse(view.isKeyPreviewShowing())
 
-                view.dispatchTouchEvent(MotionEvent.obtain(tc, tc + 20, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        tc,
+                        tc + 20,
+                        MotionEvent.ACTION_DOWN,
+                        qx,
+                        qy,
+                        0
+                    )
+                )
                 assertTrue(view.isKeyPreviewShowing())
                 view.resetInteraction()
                 assertFalse(view.isKeyPreviewShowing())

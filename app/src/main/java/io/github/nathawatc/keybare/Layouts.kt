@@ -18,14 +18,54 @@ import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_TEXT
 object Layouts {
     private const val COMBINING_DISPLAY_BASE = " "
 
-    val EN_BASE: LayoutSpec = buildEnglishLayout(id = "EN_BASE", shifted = false, withNumberRow = false, withSpecialChars = true)
-    val EN_SHIFT: LayoutSpec = buildEnglishLayout(id = "EN_SHIFT", shifted = true, withNumberRow = false, withSpecialChars = true)
-    val EN_BASE_NUM: LayoutSpec = buildEnglishLayout(id = "EN_BASE_NUM", shifted = false, withNumberRow = true, withSpecialChars = true)
-    val EN_SHIFT_NUM: LayoutSpec = buildEnglishLayout(id = "EN_SHIFT_NUM", shifted = true, withNumberRow = true, withSpecialChars = true)
-    val EN_BASE_PLAIN: LayoutSpec = buildEnglishLayout(id = "EN_BASE_PLAIN", shifted = false, withNumberRow = false, withSpecialChars = false)
-    val EN_SHIFT_PLAIN: LayoutSpec = buildEnglishLayout(id = "EN_SHIFT_PLAIN", shifted = true, withNumberRow = false, withSpecialChars = false)
-    val EN_BASE_NUM_PLAIN: LayoutSpec = buildEnglishLayout(id = "EN_BASE_NUM_PLAIN", shifted = false, withNumberRow = true, withSpecialChars = false)
-    val EN_SHIFT_NUM_PLAIN: LayoutSpec = buildEnglishLayout(id = "EN_SHIFT_NUM_PLAIN", shifted = true, withNumberRow = true, withSpecialChars = false)
+    val EN_BASE: LayoutSpec = buildEnglishLayout(
+        id = "EN_BASE",
+        shifted = false,
+        withNumberRow = false,
+        withSpecialChars = true
+    )
+    val EN_SHIFT: LayoutSpec = buildEnglishLayout(
+        id = "EN_SHIFT",
+        shifted = true,
+        withNumberRow = false,
+        withSpecialChars = true
+    )
+    val EN_BASE_NUM: LayoutSpec = buildEnglishLayout(
+        id = "EN_BASE_NUM",
+        shifted = false,
+        withNumberRow = true,
+        withSpecialChars = true
+    )
+    val EN_SHIFT_NUM: LayoutSpec = buildEnglishLayout(
+        id = "EN_SHIFT_NUM",
+        shifted = true,
+        withNumberRow = true,
+        withSpecialChars = true
+    )
+    val EN_BASE_PLAIN: LayoutSpec = buildEnglishLayout(
+        id = "EN_BASE_PLAIN",
+        shifted = false,
+        withNumberRow = false,
+        withSpecialChars = false
+    )
+    val EN_SHIFT_PLAIN: LayoutSpec = buildEnglishLayout(
+        id = "EN_SHIFT_PLAIN",
+        shifted = true,
+        withNumberRow = false,
+        withSpecialChars = false
+    )
+    val EN_BASE_NUM_PLAIN: LayoutSpec = buildEnglishLayout(
+        id = "EN_BASE_NUM_PLAIN",
+        shifted = false,
+        withNumberRow = true,
+        withSpecialChars = false
+    )
+    val EN_SHIFT_NUM_PLAIN: LayoutSpec = buildEnglishLayout(
+        id = "EN_SHIFT_NUM_PLAIN",
+        shifted = true,
+        withNumberRow = true,
+        withSpecialChars = false
+    )
 
     val TH_BASE: LayoutSpec = buildThaiBaseLayout()
     val TH_SHIFT: LayoutSpec = buildThaiShiftLayout()
@@ -159,7 +199,14 @@ object Layouts {
             )
         }
 
-        b.functional(row = 2 + rowOffset, kind = KEY_SHIFT, label = "\u21E7", compact = "\u21E7", width = 150, a11y = "Shift")
+        b.functional(
+            row = 2 + rowOffset,
+            kind = KEY_SHIFT,
+            label = "\u21E7",
+            compact = "\u21E7",
+            width = 150,
+            a11y = "Shift"
+        )
         val row2 = arrayOf("z", "x", "c", "v", "b", "n", "m")
         val row2Specials = arrayOf("*", "\"", "'", ":", ";", "!", "?")
         for (i in row2.indices) {
@@ -176,8 +223,22 @@ object Layouts {
         }
         b.delete(row = 2 + rowOffset, width = 150)
 
-        b.functional(row = 3 + rowOffset, kind = KEY_SYMBOLS, label = "?123", compact = "123", width = 150, a11y = "Symbols")
-        b.functional(row = 3 + rowOffset, kind = KEY_LANGUAGE, label = "EN", compact = "EN", width = 110, a11y = "Switch language")
+        b.functional(
+            row = 3 + rowOffset,
+            kind = KEY_SYMBOLS,
+            label = "?123",
+            compact = "123",
+            width = 150,
+            a11y = "Symbols"
+        )
+        b.functional(
+            row = 3 + rowOffset,
+            kind = KEY_LANGUAGE,
+            label = "EN",
+            compact = "EN",
+            width = 110,
+            a11y = "Switch language"
+        )
         b.text(
             row = 3 + rowOffset,
             output = ",",
@@ -207,7 +268,8 @@ object Layouts {
             appendNumberRow(b, withThaiSecondaries = true)
         }
         val thaiSignsOutputs = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", "\u0E4E")
-        val thaiSignsLabels = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", COMBINING_DISPLAY_BASE + "\u0E4E")
+        val thaiSignsLabels =
+            arrayOf("\u0E4F", "\u0E5A", "\u0E5B", COMBINING_DISPLAY_BASE + "\u0E4E")
 
         fun digitHint(digit: String): String? = if (withNumberRow) null else digit
         fun digitAndThaiSecondaries(asciiDigit: String, thaiDigit: String): Array<String>? =
@@ -223,7 +285,14 @@ object Layouts {
             width = 100,
             a11y = thaiDescription("\u0E45"),
         )
-        b.text(row = rowOffset, output = "/", hint = digitHint("1"), secondaries = digitAndThaiSecondaries("1", "\u0E51"), width = 100, a11y = "Slash")
+        b.text(
+            row = rowOffset,
+            output = "/",
+            hint = digitHint("1"),
+            secondaries = digitAndThaiSecondaries("1", "\u0E51"),
+            width = 100,
+            a11y = "Slash"
+        )
         b.text(
             row = rowOffset,
             output = "-",
@@ -232,19 +301,75 @@ object Layouts {
             width = 100,
             a11y = "Hyphen",
         )
-        b.text(row = rowOffset, output = "\u0E20", hint = digitHint("3"), secondaries = digitAndThaiSecondaries("3", "\u0E53"), width = 100, a11y = thaiDescription("\u0E20"))
-        b.text(row = rowOffset, output = "\u0E16", hint = digitHint("4"), secondaries = digitAndThaiSecondaries("4", "\u0E54"), width = 100, a11y = thaiDescription("\u0E16"))
+        b.text(
+            row = rowOffset,
+            output = "\u0E20",
+            hint = digitHint("3"),
+            secondaries = digitAndThaiSecondaries("3", "\u0E53"),
+            width = 100,
+            a11y = thaiDescription("\u0E20")
+        )
+        b.text(
+            row = rowOffset,
+            output = "\u0E16",
+            hint = digitHint("4"),
+            secondaries = digitAndThaiSecondaries("4", "\u0E54"),
+            width = 100,
+            a11y = thaiDescription("\u0E16")
+        )
         b.thaiMark(row = rowOffset, mark = "\u0E38", width = 100)
         b.thaiMark(row = rowOffset, mark = "\u0E36", width = 100)
-        b.text(row = rowOffset, output = "\u0E04", hint = digitHint("5"), secondaries = digitAndThaiSecondaries("5", "\u0E55"), width = 100, a11y = thaiDescription("\u0E04"))
-        b.text(row = rowOffset, output = "\u0E15", hint = digitHint("6"), secondaries = digitAndThaiSecondaries("6", "\u0E56"), width = 100, a11y = thaiDescription("\u0E15"))
-        b.text(row = rowOffset, output = "\u0E08", hint = digitHint("7"), secondaries = digitAndThaiSecondaries("7", "\u0E57"), width = 100, a11y = thaiDescription("\u0E08"))
-        b.text(row = rowOffset, output = "\u0E02", hint = digitHint("8"), secondaries = digitAndThaiSecondaries("8", "\u0E58"), width = 100, a11y = thaiDescription("\u0E02"))
-        b.text(row = rowOffset, output = "\u0E0A", hint = digitHint("9"), secondaries = digitAndThaiSecondaries("9", "\u0E59"), width = 100, a11y = thaiDescription("\u0E0A"))
+        b.text(
+            row = rowOffset,
+            output = "\u0E04",
+            hint = digitHint("5"),
+            secondaries = digitAndThaiSecondaries("5", "\u0E55"),
+            width = 100,
+            a11y = thaiDescription("\u0E04")
+        )
+        b.text(
+            row = rowOffset,
+            output = "\u0E15",
+            hint = digitHint("6"),
+            secondaries = digitAndThaiSecondaries("6", "\u0E56"),
+            width = 100,
+            a11y = thaiDescription("\u0E15")
+        )
+        b.text(
+            row = rowOffset,
+            output = "\u0E08",
+            hint = digitHint("7"),
+            secondaries = digitAndThaiSecondaries("7", "\u0E57"),
+            width = 100,
+            a11y = thaiDescription("\u0E08")
+        )
+        b.text(
+            row = rowOffset,
+            output = "\u0E02",
+            hint = digitHint("8"),
+            secondaries = digitAndThaiSecondaries("8", "\u0E58"),
+            width = 100,
+            a11y = thaiDescription("\u0E02")
+        )
+        b.text(
+            row = rowOffset,
+            output = "\u0E0A",
+            hint = digitHint("9"),
+            secondaries = digitAndThaiSecondaries("9", "\u0E59"),
+            width = 100,
+            a11y = thaiDescription("\u0E0A")
+        )
 
         // Row 1 (+offset): ๆ ไ ำ พ ะ ั ี ร น ย บ ล
         val r1 = 1 + rowOffset
-        b.text(row = r1, output = "\u0E46", hint = digitHint("0"), secondaries = digitAndThaiSecondaries("0", "\u0E50"), width = 100, a11y = thaiDescription("\u0E46"))
+        b.text(
+            row = r1,
+            output = "\u0E46",
+            hint = digitHint("0"),
+            secondaries = digitAndThaiSecondaries("0", "\u0E50"),
+            width = 100,
+            a11y = thaiDescription("\u0E46")
+        )
         b.text(row = r1, output = "\u0E44", width = 100, a11y = thaiDescription("\u0E44"))
         b.text(row = r1, output = "\u0E33", width = 100, a11y = thaiDescription("\u0E33"))
         b.text(row = r1, output = "\u0E1E", width = 100, a11y = thaiDescription("\u0E1E"))
@@ -274,7 +399,14 @@ object Layouts {
 
         // Row 3 (+offset): SHIFT ผ ป แ อ ิ ื ท ม ใ ฝ DELETE
         val r3 = 3 + rowOffset
-        b.functional(row = r3, kind = KEY_SHIFT, label = "\u21E7", compact = "\u21E7", width = 100, a11y = "Shift")
+        b.functional(
+            row = r3,
+            kind = KEY_SHIFT,
+            label = "\u21E7",
+            compact = "\u21E7",
+            width = 100,
+            a11y = "Shift"
+        )
         b.text(row = r3, output = "\u0E1C", width = 100, a11y = thaiDescription("\u0E1C"))
         b.text(row = r3, output = "\u0E1B", width = 100, a11y = thaiDescription("\u0E1B"))
         b.text(row = r3, output = "\u0E41", width = 100, a11y = thaiDescription("\u0E41"))
@@ -299,7 +431,8 @@ object Layouts {
             appendNumberRow(b, withThaiSecondaries = true)
         }
         val thaiSignsOutputs = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", "\u0E4E")
-        val thaiSignsLabels = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", COMBINING_DISPLAY_BASE + "\u0E4E")
+        val thaiSignsLabels =
+            arrayOf("\u0E4F", "\u0E5A", "\u0E5B", COMBINING_DISPLAY_BASE + "\u0E4E")
 
         // Row 0 (+offset): + ๑ ๒ ๓ ๔ ู ฿ ๕ ๖ ๗ ๘ ๙
         b.text(row = rowOffset, output = "+", width = 100, a11y = "Plus")
@@ -355,7 +488,14 @@ object Layouts {
 
         // Row 3 (+offset): SHIFT ( ) ฉ ฮ ฺ ์ ? ฒ ฬ ฦ DELETE
         val r3 = 3 + rowOffset
-        b.functional(row = r3, kind = KEY_SHIFT, label = "\u21E7", compact = "\u21E7", width = 100, a11y = "Shift")
+        b.functional(
+            row = r3,
+            kind = KEY_SHIFT,
+            label = "\u21E7",
+            compact = "\u21E7",
+            width = 100,
+            a11y = "Shift"
+        )
         b.text(row = r3, output = "(", width = 100, a11y = "Left parenthesis")
         b.text(row = r3, output = ")", width = 100, a11y = "Right parenthesis")
         b.text(row = r3, output = "\u0E09", width = 100, a11y = thaiDescription("\u0E09"))
@@ -373,8 +513,22 @@ object Layouts {
     }
 
     private fun appendThaiActionRow(b: LayoutBuilder, row: Int) {
-        b.functional(row = row, kind = KEY_SYMBOLS, label = "?123", compact = "123", width = 180, a11y = "Symbols")
-        b.functional(row = row, kind = KEY_LANGUAGE, label = "TH", compact = "TH", width = 140, a11y = "Switch language")
+        b.functional(
+            row = row,
+            kind = KEY_SYMBOLS,
+            label = "?123",
+            compact = "123",
+            width = 180,
+            a11y = "Symbols"
+        )
+        b.functional(
+            row = row,
+            kind = KEY_LANGUAGE,
+            label = "TH",
+            compact = "TH",
+            width = 140,
+            a11y = "Switch language"
+        )
         b.text(row = row, output = ",", width = 100, a11y = "Comma")
         b.space(row = row, label = "\u0E44\u0E17\u0E22", width = 500)
         b.text(
@@ -397,7 +551,14 @@ object Layouts {
         for (sym in row1) {
             b.text(row = 1, output = sym, width = 100, a11y = symbolDescription(sym))
         }
-        b.functional(row = 2, kind = KEY_SHIFT, label = "=\\<", compact = "=\\", width = 140, a11y = "More symbols")
+        b.functional(
+            row = 2,
+            kind = KEY_SHIFT,
+            label = "=\\<",
+            compact = "=\\",
+            width = 140,
+            a11y = "More symbols"
+        )
         val row2 = arrayOf("_", "*", "\"", "'", ":", ";", "!", "?")
         for (sym in row2) {
             b.text(row = 2, output = sym, width = 90, a11y = symbolDescription(sym))
@@ -417,12 +578,30 @@ object Layouts {
         val row1 = if (forceAscii) {
             arrayOf("<", ">", "(", ")", "/", "_", "-", "+", "&", "%")
         } else {
-            arrayOf("\u20AC", "\u00A3", "\u00A5", "\u0E3F", "\u00A9", "\u00AE", "\u2122", "\u00B0", "<", ">")
+            arrayOf(
+                "\u20AC",
+                "\u00A3",
+                "\u00A5",
+                "\u0E3F",
+                "\u00A9",
+                "\u00AE",
+                "\u2122",
+                "\u00B0",
+                "<",
+                ">"
+            )
         }
         for (sym in row1) {
             b.text(row = 1, output = sym, width = 100, a11y = symbolDescription(sym))
         }
-        b.functional(row = 2, kind = KEY_SHIFT, label = "?123", compact = "123", width = 150, a11y = "Primary symbols")
+        b.functional(
+            row = 2,
+            kind = KEY_SHIFT,
+            label = "?123",
+            compact = "123",
+            width = 150,
+            a11y = "Primary symbols"
+        )
         val row2 = if (forceAscii) {
             arrayOf("$", "#", "@", "!", "?", ":", ";")
         } else {
@@ -437,8 +616,22 @@ object Layouts {
     }
 
     private fun appendSymbolsActionRow(b: LayoutBuilder) {
-        b.functional(row = 3, kind = KEY_SYMBOLS, label = "ABC", compact = "ABC", width = 150, a11y = "Alphabet")
-        b.functional(row = 3, kind = KEY_LANGUAGE, label = "EN/TH", compact = "LANG", width = 110, a11y = "Switch language")
+        b.functional(
+            row = 3,
+            kind = KEY_SYMBOLS,
+            label = "ABC",
+            compact = "ABC",
+            width = 150,
+            a11y = "Alphabet"
+        )
+        b.functional(
+            row = 3,
+            kind = KEY_LANGUAGE,
+            label = "EN/TH",
+            compact = "LANG",
+            width = 110,
+            a11y = "Switch language"
+        )
         b.text(row = 3, output = ",", width = 90, a11y = "Comma")
         b.space(row = 3, label = "Space", width = 410)
         b.text(row = 3, output = ".", width = 90, a11y = "Period")
@@ -467,7 +660,14 @@ object Layouts {
     private fun buildNumericSigned(): LayoutSpec {
         val b = LayoutBuilder("NUM_SIGNED", rowCount = 4)
         appendThreeByThreeDigits(b)
-        b.text(row = 3, output = "-", hint = "+", secondaries = arrayOf("+"), width = 100, a11y = "Minus")
+        b.text(
+            row = 3,
+            output = "-",
+            hint = "+",
+            secondaries = arrayOf("+"),
+            width = 100,
+            a11y = "Minus"
+        )
         b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
         b.delete(row = 3, width = 100)
         b.enter(row = 3, width = 100)
@@ -479,7 +679,14 @@ object Layouts {
         b.text(row = 0, output = "1", width = 100, a11y = "Digit 1")
         b.text(row = 0, output = "2", width = 100, a11y = "Digit 2")
         b.text(row = 0, output = "3", width = 100, a11y = "Digit 3")
-        b.text(row = 0, output = "-", hint = "+", secondaries = arrayOf("+"), width = 100, a11y = "Minus")
+        b.text(
+            row = 0,
+            output = "-",
+            hint = "+",
+            secondaries = arrayOf("+"),
+            width = 100,
+            a11y = "Minus"
+        )
 
         b.text(row = 1, output = "4", width = 100, a11y = "Digit 4")
         b.text(row = 1, output = "5", width = 100, a11y = "Digit 5")
@@ -499,9 +706,28 @@ object Layouts {
 
     private fun buildNumericPhone(): LayoutSpec {
         val b = LayoutBuilder("NUM_PHONE", rowCount = 4)
-        appendNumericPadHeaderRows(b, fourthColRow1Output = ".", fourthColRow1Hint = null, fourthColRow1Secondaries = null)
-        b.functional(row = 3, kind = KEY_NUMERIC_TOGGLE, label = "*#", compact = "*#", width = 100, a11y = "Phone symbols")
-        b.text(row = 3, output = "0", hint = "+", secondaries = arrayOf("+"), width = 100, a11y = "Digit 0")
+        appendNumericPadHeaderRows(
+            b,
+            fourthColRow1Output = ".",
+            fourthColRow1Hint = null,
+            fourthColRow1Secondaries = null
+        )
+        b.functional(
+            row = 3,
+            kind = KEY_NUMERIC_TOGGLE,
+            label = "*#",
+            compact = "*#",
+            width = 100,
+            a11y = "Phone symbols"
+        )
+        b.text(
+            row = 3,
+            output = "0",
+            hint = "+",
+            secondaries = arrayOf("+"),
+            width = 100,
+            a11y = "Digit 0"
+        )
         b.space(row = 3, label = "Space", width = 100)
         b.enter(row = 3, width = 100)
         return b.build()
@@ -524,7 +750,14 @@ object Layouts {
         b.text(row = 2, output = "+", width = 100, a11y = "Plus")
         b.delete(row = 2, width = 100)
 
-        b.functional(row = 3, kind = KEY_NUMERIC_TOGGLE, label = "123", compact = "123", width = 100, a11y = "Digits")
+        b.functional(
+            row = 3,
+            kind = KEY_NUMERIC_TOGGLE,
+            label = "123",
+            compact = "123",
+            width = 100,
+            a11y = "Digits"
+        )
         b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
         b.space(row = 3, label = "Space", width = 100)
         b.enter(row = 3, width = 100)
@@ -533,7 +766,12 @@ object Layouts {
 
     private fun buildNumericDate(): LayoutSpec {
         val b = LayoutBuilder("NUM_DATE", rowCount = 4)
-        appendNumericPadHeaderRows(b, fourthColRow1Output = ".", fourthColRow1Hint = null, fourthColRow1Secondaries = null)
+        appendNumericPadHeaderRows(
+            b,
+            fourthColRow1Output = ".",
+            fourthColRow1Hint = null,
+            fourthColRow1Secondaries = null
+        )
         b.text(row = 3, output = "/", width = 100, a11y = "Slash")
         b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
         b.space(row = 3, label = "Space", width = 100)
@@ -564,7 +802,14 @@ object Layouts {
             fourthColRow1Hint = "AM",
             fourthColRow1Secondaries = arrayOf("AM", "PM"),
         )
-        b.text(row = 3, output = "/", hint = ":", secondaries = arrayOf(":"), width = 100, a11y = "Slash")
+        b.text(
+            row = 3,
+            output = "/",
+            hint = ":",
+            secondaries = arrayOf(":"),
+            width = 100,
+            a11y = "Slash"
+        )
         b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
         b.space(row = 3, label = "Space", width = 100)
         b.enter(row = 3, width = 100)

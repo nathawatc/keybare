@@ -6,8 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.text.BreakIterator as JvmBreakIterator
 import java.util.Locale
+import java.text.BreakIterator as JvmBreakIterator
 
 class EditorSessionTest {
     @Test
@@ -200,7 +200,10 @@ class EditorSessionTest {
         )
         session.onStartInput(EditorFieldSpec.DEFAULT, 51, 51)
         session.onStartInputView(edgeFake, Locale.US)
-        assertEquals(EditorOutcome.SURROUNDING_UNAVAILABLE, session.stepSpaceCursor(-1, session.generation))
+        assertEquals(
+            EditorOutcome.SURROUNDING_UNAVAILABLE,
+            session.stepSpaceCursor(-1, session.generation)
+        )
         assertTrue(stepper.clearedCount > 0)
 
         // Sensitive editor delegates space swipe via DPAD without reading text.
@@ -270,7 +273,10 @@ class EditorSessionTest {
         session.onStartInputView(pwFake, Locale.US)
         assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, session.generation))
         assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(1, session.generation))
-        assertEquals(EditorOutcome.ACCEPTED, session.endDeleteSwipe(commit = false, session.generation))
+        assertEquals(
+            EditorOutcome.ACCEPTED,
+            session.endDeleteSwipe(commit = false, session.generation)
+        )
         assertEquals(0, pwFake.surroundingReadCount)
         assertEquals(1, pwFake.deleteKeyPairCalls)
         assertEquals("secre", pwFake.document.toString())
@@ -379,7 +385,10 @@ class EditorSessionTest {
             return true
         }
 
-        override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
+        override fun deleteSurroundingTextInCodePoints(
+            beforeLength: Int,
+            afterLength: Int
+        ): Boolean {
             checkThrow()
             deleteCodePointCalls++
             if (rejectNextMutation) {
@@ -401,7 +410,11 @@ class EditorSessionTest {
             return true
         }
 
-        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingSnapshot? {
+        override fun getSurroundingText(
+            beforeLength: Int,
+            afterLength: Int,
+            flags: Int
+        ): SurroundingSnapshot? {
             checkThrow()
             surroundingReadCount++
             if (returnNullSurrounding) return null

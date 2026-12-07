@@ -16,7 +16,10 @@ class KeyboardThemeTest {
         assertEquals(android.R.color.system_primary_light, light.keyActionFill)
         assertEquals(android.R.color.system_accent1_700, light.keyActionPressedFill)
         assertEquals(android.R.color.system_on_surface_light, light.keyText)
-        assertEquals(android.R.color.system_on_secondary_container_light, light.keyFunctionalContent)
+        assertEquals(
+            android.R.color.system_on_secondary_container_light,
+            light.keyFunctionalContent
+        )
         assertEquals(android.R.color.system_on_primary_light, light.keyActionContent)
         assertEquals(android.R.color.system_primary_light, light.keyShiftActiveContent)
         assertEquals(android.R.color.system_on_surface_variant_light, light.keyHintText)
@@ -25,7 +28,10 @@ class KeyboardThemeTest {
         assertEquals(android.R.color.system_primary_light, light.panelSelectedFill)
         assertEquals(android.R.color.system_on_surface_light, light.panelText)
         assertEquals(android.R.color.system_on_primary_light, light.panelSelectedText)
-        assertEquals(android.R.color.system_surface_container_highest_light, light.previewBackground)
+        assertEquals(
+            android.R.color.system_surface_container_highest_light,
+            light.previewBackground
+        )
         assertEquals(android.R.color.system_outline_variant_light, light.previewBorder)
         assertEquals(android.R.color.system_on_surface_light, light.previewText)
 
@@ -70,7 +76,10 @@ class KeyboardThemeTest {
             assertEquals(res.keyFill xor 0x55AA55, palette.keyFill)
             assertEquals(res.keyPressedFill xor 0x55AA55, palette.keyPressedFill)
             assertEquals(res.keyFunctionalFill xor 0x55AA55, palette.keyFunctionalFill)
-            assertEquals(res.keyFunctionalPressedFill xor 0x55AA55, palette.keyFunctionalPressedFill)
+            assertEquals(
+                res.keyFunctionalPressedFill xor 0x55AA55,
+                palette.keyFunctionalPressedFill
+            )
             assertEquals(res.keyActionFill xor 0x55AA55, palette.keyActionFill)
             assertEquals(res.keyActionPressedFill xor 0x55AA55, palette.keyActionPressedFill)
             assertEquals(res.keyText xor 0x55AA55, palette.keyText)
