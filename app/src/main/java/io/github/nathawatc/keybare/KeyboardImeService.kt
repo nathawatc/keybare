@@ -111,6 +111,7 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         keyboardView?.resetInteraction()
+        keyboardView?.clearAccessibilityFocusState()
         editorSession.onFinishInputView()
         super.onFinishInputView(finishingInput)
     }

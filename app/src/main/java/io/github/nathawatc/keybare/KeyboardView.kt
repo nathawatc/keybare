@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeProvider
 import kotlin.math.max
 
 /** Action sink invoked by [KeyboardView] in response to touch or accessibility interactions. */
@@ -83,6 +84,7 @@ class KeyboardView(context: Context) : View(context) {
     private var panelX: FloatArray = FloatArray(0)
     private var panelBaselineY: FloatArray = FloatArray(0)
 
+    private var accessibilityProvider: KeyboardAccessibilityProvider? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingLongPressToken: TimerToken? = null
     private var pendingRepeatToken: TimerToken? = null
@@ -199,6 +201,7 @@ class KeyboardView(context: Context) : View(context) {
             requestLayout()
         }
         rebuildGeometryAndLabels()
+        accessibilityProvider?.notifyLayoutChanged()
         invalidate()
     }
 
@@ -208,6 +211,7 @@ class KeyboardView(context: Context) : View(context) {
         syncStateCopy(keyboardState)
         resetInteraction()
         rebuildGeometryAndLabels()
+        accessibilityProvider?.notifyLayoutChanged()
         invalidate()
     }
 
@@ -318,6 +322,27 @@ class KeyboardView(context: Context) : View(context) {
         clearPanelState()
     }
 
+    /** Clears active accessibility focus and hover state when hiding the input view. */
+    fun clearAccessibilityFocusState() {
+        accessibilityProvider?.clearFocusAndHover()
+    }
+
+    override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider {
+        return accessibilityProvider ?: KeyboardAccessibilityProvider(this).also {
+            accessibilityProvider = it
+        }
+    }
+
+    override fun dispatchHoverEvent(event: MotionEvent): Boolean {
+        val provider = accessibilityProvider ?: KeyboardAccessibilityProvider(this).also {
+            accessibilityProvider = it
+        }
+        if (provider.handleHoverEvent(event)) {
+            return true
+        }
+        return super.dispatchHoverEvent(event)
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val widthMode = MeasureSpec.getMode(widthMeasureSpec)
         val widthSize = MeasureSpec.getSize(widthMeasureSpec)
@@ -351,6 +376,7 @@ class KeyboardView(context: Context) : View(context) {
         super.onSizeChanged(w, h, oldw, oldh)
         resetInteraction()
         rebuildGeometryAndLabels()
+        accessibilityProvider?.notifyLayoutChanged()
     }
 
     override fun onDetachedFromWindow() {
