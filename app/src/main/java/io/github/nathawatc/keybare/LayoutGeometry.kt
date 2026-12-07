@@ -154,10 +154,11 @@ class LayoutGeometry private constructor(
             insetLeft: Int = 0,
             insetRight: Int = 0,
             insetBottom: Int = 0,
+            topOffsetPx: Int = 0,
         ): LayoutGeometry {
             val usableWidthPx = viewWidthPx - insetLeft - insetRight
-            val usableHeightPx = viewHeightPx - insetBottom
-            if (insetLeft < 0 || insetRight < 0 || insetBottom < 0 ||
+            val usableHeightPx = viewHeightPx - topOffsetPx - insetBottom
+            if (insetLeft < 0 || insetRight < 0 || insetBottom < 0 || topOffsetPx < 0 ||
                 usableWidthPx <= 0 || usableHeightPx <= 0 ||
                 ref.referenceScreenWidthPx <= 0 || ref.referenceScreenHeightPx <= 0
             ) {
@@ -239,7 +240,7 @@ class LayoutGeometry private constructor(
             }
 
             val interactiveLeft = insetLeft + sidePad
-            val interactiveTop = 0
+            val interactiveTop = topOffsetPx
             val interactiveRight = viewWidthPx - insetRight - sidePad
             val interactiveBottom = viewHeightPx - insetBottom - bottomPad
             val interactiveWidth = interactiveRight - interactiveLeft
@@ -250,7 +251,7 @@ class LayoutGeometry private constructor(
 
             val rowTop = IntArray(rowCount)
             val rowBottom = IntArray(rowCount)
-            var curY = topPad
+            var curY = topOffsetPx + topPad
             for (r in 0 until rowCount) {
                 val h = baseRowH + if (r < remRowH) 1 else 0
                 rowTop[r] = curY
@@ -321,24 +322,22 @@ class LayoutGeometry private constructor(
                     val iTop = rTop + padY
                     val iRight = vRight - padX
                     val iBottom = rBottom - padY
-                    val iH = iBottom - iTop
 
-                    if (spec.hintLabel(idx) != null && iH >= 4) {
-                        val hintH = (iH * 26 / 100).coerceAtLeast(1)
-                        val labelGap = (iH / 16).coerceAtLeast(1)
-                        hintLeft[idx] = iLeft
-                        hintTop[idx] = iTop
-                        hintRight[idx] = iRight
-                        hintBottom[idx] = iTop + hintH
-                        primaryLeft[idx] = iLeft
-                        primaryTop[idx] = (iTop + hintH + labelGap).coerceAtMost(iBottom - 1)
-                        primaryRight[idx] = iRight
-                        primaryBottom[idx] = iBottom
-                    } else {
-                        primaryLeft[idx] = iLeft
-                        primaryTop[idx] = iTop
-                        primaryRight[idx] = iRight
-                        primaryBottom[idx] = iBottom
+                    // Center primary glyph symmetrically for all keys regardless of corner hints.
+                    primaryLeft[idx] = iLeft
+                    primaryTop[idx] = iTop
+                    primaryRight[idx] = iRight
+                    primaryBottom[idx] = iBottom
+
+                    if (spec.hintLabel(idx) != null && vH >= 8 && w >= 8) {
+                        val cornerPadX = (w / 14).coerceIn(2, 8).coerceAtMost((w - 2) / 2)
+                        val cornerPadY = (vH / 16).coerceIn(1, 6).coerceAtMost((vH - 2) / 2)
+                        val hintH = (vH * 22 / 100).coerceAtLeast(1)
+                        val hintW = (w * 36 / 100).coerceAtLeast(1)
+                        hintRight[idx] = vRight - cornerPadX
+                        hintLeft[idx] = (hintRight[idx] - hintW).coerceAtLeast(vLeft + cornerPadX)
+                        hintTop[idx] = rTop + cornerPadY
+                        hintBottom[idx] = (hintTop[idx] + hintH).coerceAtMost(rBottom - cornerPadY)
                     }
 
                     curX = vRight + hGap

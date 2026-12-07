@@ -9,8 +9,12 @@ class LayoutGeometryTest {
     private val allLayouts = listOf(
         Layouts.EN_BASE,
         Layouts.EN_SHIFT,
+        Layouts.EN_BASE_NUM,
+        Layouts.EN_SHIFT_NUM,
         Layouts.TH_BASE,
         Layouts.TH_SHIFT,
+        Layouts.TH_BASE_NUM,
+        Layouts.TH_SHIFT_NUM,
         Layouts.SYM_BASE,
         Layouts.SYM_SHIFT,
         Layouts.SYM_SHIFT_ASCII,
@@ -156,6 +160,33 @@ class LayoutGeometryTest {
         }
     }
 
+    @Test
+    fun hintedKeysCenterPrimaryIdenticallyAndHeadroomExcludesTouches() {
+        val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
+        val config = Config()
+        val kbH = computeDesiredKeyboardHeightPx(ref, config, 2400)
+        val topOffset = 200
+        val geom = LayoutGeometry.compute(
+            spec = Layouts.EN_BASE,
+            config = config,
+            ref = ref,
+            viewWidthPx = 1080,
+            viewHeightPx = kbH + topOffset,
+            topOffsetPx = topOffset,
+        )
+        assertTrue(geom.isUsable)
+        assertEquals(topOffset, geom.interactiveTop)
+        assertTrue(geom.visualTop(0) > topOffset)
+        assertEquals(-1, geom.findKeyAt(100f, (topOffset - 1).toFloat()))
+        assertTrue(geom.findKeyAt((geom.visualLeft(0) + geom.visualRight(0)) * 0.5f, (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f) == 0)
+
+        // Compare hinted key ('q') vs unhinted row-0 key ('a' on row 1 has same height or check symmetry).
+        val qTopMargin = geom.primaryTop(0) - geom.visualTop(0)
+        val qBottomMargin = geom.visualBottom(0) - geom.primaryBottom(0)
+        assertEquals(qTopMargin, qBottomMargin)
+        assertTrue(geom.hintRight(0) > (geom.visualLeft(0) + geom.visualRight(0)) / 2)
+    }
+
     private fun assertGeometryInvariants(spec: LayoutSpec, geom: LayoutGeometry) {
         val n = geom.keyCount
         for (i in 0 until n) {
@@ -173,20 +204,21 @@ class LayoutGeometryTest {
             assertTrue(geom.hitRight(i) <= geom.interactiveRight)
             assertTrue(geom.hitBottom(i) <= geom.interactiveBottom)
 
-            // Primary label bounds inside visual rect.
+            // Primary label bounds symmetrically centered inside visual rect.
             assertTrue(geom.primaryLeft(i) >= geom.visualLeft(i))
             assertTrue(geom.primaryTop(i) >= geom.visualTop(i))
             assertTrue(geom.primaryRight(i) <= geom.visualRight(i))
             assertTrue(geom.primaryBottom(i) <= geom.visualBottom(i))
+            assertEquals(geom.primaryTop(i) - geom.visualTop(i), geom.visualBottom(i) - geom.primaryBottom(i))
             assertTrue(geom.primaryRight(i) > geom.primaryLeft(i))
             assertTrue(geom.primaryBottom(i) > geom.primaryTop(i))
 
-            // Hint label bounds disjoint from primary when present.
+            // Hint label bounds sit in top-right quadrant inside visual bounds when present.
             if (spec.hintLabel(i) != null && geom.hintRight(i) > geom.hintLeft(i)) {
                 assertTrue(geom.hintLeft(i) >= geom.visualLeft(i))
                 assertTrue(geom.hintTop(i) >= geom.visualTop(i))
                 assertTrue(geom.hintRight(i) <= geom.visualRight(i))
-                assertTrue(geom.hintBottom(i) < geom.primaryTop(i))
+                assertTrue(geom.hintBottom(i) <= (geom.visualTop(i) + geom.visualBottom(i)) / 2)
             }
 
             // Visual rects never overlap.

@@ -35,7 +35,15 @@ class LabelFitterTest {
         )
         for (config in configs) {
             val h = computeDesiredKeyboardHeightPx(ref, config, 2400)
-            for (spec in listOf(Layouts.EN_BASE, Layouts.TH_BASE, Layouts.TH_SHIFT, Layouts.SYM_BASE)) {
+            for (spec in listOf(
+                Layouts.EN_BASE,
+                Layouts.EN_BASE_NUM,
+                Layouts.TH_BASE,
+                Layouts.TH_SHIFT,
+                Layouts.TH_BASE_NUM,
+                Layouts.TH_SHIFT_NUM,
+                Layouts.SYM_BASE,
+            )) {
                 val geom = LayoutGeometry.compute(spec, config, ref, 1080, h)
                 val fitted = FittedLabels.compute(
                     spec = spec,

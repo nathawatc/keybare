@@ -89,7 +89,7 @@ class FittedLabels private constructor(
         private const val PRIMARY_FUNC_HEIGHT_RATIO = 0.36f
         private const val PRIMARY_WIDTH_RATIO = 0.85f
         private const val HINT_HEIGHT_RATIO = 0.22f
-        private const val HINT_WIDTH_RATIO = 0.70f
+        private const val HINT_WIDTH_RATIO = 0.90f
         private const val FIT_TOLERANCE_PX = 0.5f
 
         val EMPTY = FittedLabels(

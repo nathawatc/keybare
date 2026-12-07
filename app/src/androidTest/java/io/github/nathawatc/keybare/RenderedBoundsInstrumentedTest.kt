@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.view.View.MeasureSpec
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,8 +16,12 @@ class RenderedBoundsInstrumentedTest {
     private val allLayouts = listOf(
         Layouts.EN_BASE,
         Layouts.EN_SHIFT,
+        Layouts.EN_BASE_NUM,
+        Layouts.EN_SHIFT_NUM,
         Layouts.TH_BASE,
         Layouts.TH_SHIFT,
+        Layouts.TH_BASE_NUM,
+        Layouts.TH_SHIFT_NUM,
         Layouts.SYM_BASE,
         Layouts.SYM_SHIFT,
         Layouts.SYM_SHIFT_ASCII,
@@ -63,10 +68,18 @@ class RenderedBoundsInstrumentedTest {
                         fitted.allPrimaryLabelsFit,
                     )
                     for (i in 0 until spec.keyCount) {
+                        assertEquals(
+                            "Primary label not symmetrically centered vertically at key $i in ${spec.id}",
+                            geom.primaryTop(i) - geom.visualTop(i),
+                            geom.visualBottom(i) - geom.primaryBottom(i),
+                        )
                         if (fitted.hintLabels[i] != null) {
                             assertTrue(
-                                "Hint intersected primary label at key $i in ${spec.id}",
-                                geom.hintBottom(i) < geom.primaryTop(i),
+                                "Hint exceeded top-right visual bounds at key $i in ${spec.id}",
+                                geom.hintLeft(i) >= geom.visualLeft(i) &&
+                                    geom.hintTop(i) >= geom.visualTop(i) &&
+                                    geom.hintRight(i) <= geom.visualRight(i) &&
+                                    geom.hintBottom(i) <= (geom.visualTop(i) + geom.visualBottom(i)) / 2,
                             )
                         }
                     }
