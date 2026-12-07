@@ -1,0 +1,578 @@
+package io.github.nathawatc.keybare
+
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
+import android.view.MotionEvent
+import android.view.View
+import kotlin.math.max
+
+/** Action sink invoked by [KeyboardView] in response to touch or accessibility interactions. */
+interface KeyboardActionListener {
+    fun onCommitText(text: String, keyKind: Byte)
+    fun onDelete(): Boolean
+    fun onEnter()
+    fun onShiftTap()
+    fun onToggleSymbols()
+    fun onToggleLanguage()
+    fun onTogglePhoneSymbols()
+    fun onSpaceCursorStep(direction: Int): Boolean
+    fun onSpaceCursorDragEnd()
+}
+
+/**
+ * Single custom Canvas view rendering keys, pressed state, and the drawn secondary-key panel.
+ * Reuses all paint/rect/label objects across frames and invalidates only changed key regions.
+ */
+class KeyboardView(context: Context) : View(context) {
+    var actionListener: KeyboardActionListener? = null
+
+    private val state = KeyboardState()
+    private var config = Config()
+    private var referenceMetrics = ReferenceMetrics(
+        referenceScreenWidthPx = resources.displayMetrics.widthPixels,
+        referenceScreenHeightPx = resources.displayMetrics.heightPixels,
+        isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
+    )
+    private var activeGeneration: Int = 0
+    private var activeSpec: LayoutSpec = Layouts.resolve(state)
+    private var geometry: LayoutGeometry = LayoutGeometry.EMPTY
+    private var fittedLabels: FittedLabels = FittedLabels.EMPTY
+    private var palette: KeyboardPalette = KeyboardTheme.resolvePalette(
+        config.themeMode,
+        isSystemNightMode(resources.configuration),
+    )
+
+    private val density = resources.displayMetrics.density.coerceAtLeast(1f)
+    private val keyCornerRadiusPx = 6f * density
+    private val panelCornerRadiusPx = 8f * density
+    private val panelGapPx = (6f * density).toInt().coerceAtLeast(2)
+    private val panelPadPx = (4f * density).toInt().coerceAtLeast(2)
+
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1f * density
+    }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.LEFT }
+    private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.LEFT }
+    private val measurer = PaintTextMeasurer(Paint(Paint.ANTI_ALIAS_FLAG))
+
+    private val reusableRect = Rect()
+    private val reusableRectF = RectF()
+    private val panelRect = Rect()
+    private val prevPanelRect = Rect()
+    private val panelRectF = RectF()
+
+    private var panelKeyIndex: Int = -1
+    private var panelItemCount: Int = 0
+    private var panelCellWidth: Int = 0
+    private var panelContentLeft: Int = 0
+    private var panelContentTop: Int = 0
+    private var panelContentBottom: Int = 0
+    private var panelLabels: Array<String> = emptyArray()
+    private var panelSizes: FloatArray = FloatArray(0)
+    private var panelX: FloatArray = FloatArray(0)
+    private var panelBaselineY: FloatArray = FloatArray(0)
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingLongPressToken: TimerToken? = null
+    private var pendingRepeatToken: TimerToken? = null
+    private val longPressRunnable: Runnable = Runnable {
+        val token = pendingLongPressToken ?: return@Runnable
+        pendingLongPressToken = null
+        touchMachine.onLongPressTimeout(token)
+    }
+    private val repeatRunnable: Runnable = Runnable {
+        val token = pendingRepeatToken ?: return@Runnable
+        pendingRepeatToken = null
+        touchMachine.onBackspaceRepeatTick(token)
+    }
+
+    private val touchMachine: TouchStateMachine = TouchStateMachine(
+        callbacks = object : TouchCallbacks {
+            override fun scheduleLongPress(token: TimerToken, delayMs: Long) {
+                mainHandler.removeCallbacks(longPressRunnable)
+                pendingLongPressToken = token
+                mainHandler.postDelayed(longPressRunnable, delayMs)
+            }
+
+            override fun cancelLongPress() {
+                pendingLongPressToken = null
+                mainHandler.removeCallbacks(longPressRunnable)
+            }
+
+            override fun scheduleBackspaceRepeat(token: TimerToken, delayMs: Long) {
+                mainHandler.removeCallbacks(repeatRunnable)
+                pendingRepeatToken = token
+                mainHandler.postDelayed(repeatRunnable, delayMs)
+            }
+
+            override fun cancelBackspaceRepeat() {
+                pendingRepeatToken = null
+                mainHandler.removeCallbacks(repeatRunnable)
+            }
+
+            override fun onPrimaryKey(keyIndex: Int) {
+                dispatchPrimaryKey(keyIndex)
+            }
+
+            override fun onSecondaryKey(keyIndex: Int, secondaryIndex: Int) {
+                dispatchSecondaryKey(keyIndex, secondaryIndex)
+            }
+
+            override fun onDelete(): Boolean = actionListener?.onDelete() ?: false
+
+            override fun onSpaceCursorStep(direction: Int): Boolean =
+                actionListener?.onSpaceCursorStep(direction) ?: false
+
+            override fun onSpaceCursorDragEnd() {
+                actionListener?.onSpaceCursorDragEnd()
+            }
+
+            override fun openSecondaryPanel(keyIndex: Int): Int =
+                prepareSecondaryPanel(keyIndex)
+
+            override fun findSecondaryIndex(keyIndex: Int, x: Float, y: Float): Int =
+                resolveSecondaryIndexAt(x)
+
+            override fun onVisualStateChanged(oldKey: Int, newKey: Int, panelChanged: Boolean) {
+                if (panelChanged && touchMachine.mode != TouchMode.LONG_PRESS_PANEL) {
+                    clearPanelState()
+                }
+                invalidateChangedRegions(oldKey, newKey, panelChanged)
+            }
+        },
+        moveHysteresisPx = 12f * density,
+        spaceDragThresholdPx = 18f * density,
+        spaceStepPx = 16f * density,
+    )
+
+    init {
+        isClickable = true
+        isFocusable = true
+    }
+
+    /** Updates keyboard state, configuration, display metrics, and editor generation cleanly. */
+    fun bindState(
+        keyboardState: KeyboardState,
+        newConfig: Config,
+        newReferenceMetrics: ReferenceMetrics,
+        generation: Int,
+    ) {
+        activeGeneration = generation
+        val configChanged = newConfig != config || newReferenceMetrics != referenceMetrics
+        config = newConfig
+        referenceMetrics = newReferenceMetrics
+        syncStateCopy(keyboardState)
+
+        palette = KeyboardTheme.resolvePalette(
+            config.themeMode,
+            isSystemNightMode(resources.configuration),
+        )
+        resetInteraction()
+        if (configChanged) {
+            requestLayout()
+        }
+        rebuildGeometryAndLabels()
+        invalidate()
+    }
+
+    /** Refreshes visible layout after a key/shift/subtype state transition without full re-measure. */
+    fun applyStateChange(keyboardState: KeyboardState, generation: Int) {
+        activeGeneration = generation
+        syncStateCopy(keyboardState)
+        resetInteraction()
+        rebuildGeometryAndLabels()
+        invalidate()
+    }
+
+    /** Copies the interactive keyboard bounds in view coordinates into [outRect]. */
+    fun copyInteractiveBounds(outRect: Rect) {
+        if (!geometry.isUsable) {
+            outRect.setEmpty()
+        } else {
+            outRect.set(
+                geometry.interactiveLeft,
+                geometry.interactiveTop,
+                geometry.interactiveRight,
+                geometry.interactiveBottom,
+            )
+        }
+    }
+
+    /** Returns true if a drawn secondary-key panel is currently visible. */
+    fun isSecondaryPanelShowing(): Boolean = panelKeyIndex >= 0
+
+    /** Cancels active pointer state, timers, and any open secondary-key panel. */
+    fun resetInteraction() {
+        touchMachine.reset()
+        clearPanelState()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val widthMode = MeasureSpec.getMode(widthMeasureSpec)
+        val widthSize = MeasureSpec.getSize(widthMeasureSpec)
+        val measuredWidth = if (widthMode == MeasureSpec.UNSPECIFIED) {
+            referenceMetrics.referenceScreenWidthPx
+        } else {
+            widthSize
+        }.coerceAtLeast(0)
+
+        val heightMode = MeasureSpec.getMode(heightMeasureSpec)
+        val heightSize = MeasureSpec.getSize(heightMeasureSpec)
+        val maxAvailableHeight = if (heightMode == MeasureSpec.UNSPECIFIED) {
+            referenceMetrics.referenceScreenHeightPx
+        } else {
+            heightSize
+        }.coerceAtLeast(0)
+
+        val desiredHeight = computeDesiredKeyboardHeightPx(referenceMetrics, config, maxAvailableHeight)
+        val measuredHeight = if (heightMode == MeasureSpec.EXACTLY) {
+            heightSize
+        } else {
+            desiredHeight.coerceAtMost(maxAvailableHeight)
+        }.coerceAtLeast(0)
+
+        setMeasuredDimension(measuredWidth, measuredHeight)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        resetInteraction()
+        rebuildGeometryAndLabels()
+    }
+
+    override fun onDetachedFromWindow() {
+        resetInteraction()
+        super.onDetachedFromWindow()
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!geometry.isUsable) {
+            return false
+        }
+        val spec = activeSpec
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchMachine.onDown(
+                    pointerId = event.getPointerId(0),
+                    pointerCount = event.pointerCount,
+                    x = event.x,
+                    y = event.y,
+                    spec = spec,
+                    geometry = geometry,
+                    generation = activeGeneration,
+                    layoutEpoch = state.layoutEpoch,
+                )
+            }
+
+            MotionEvent.ACTION_POINTER_DOWN -> touchMachine.onPointerDown()
+
+            MotionEvent.ACTION_MOVE -> {
+                touchMachine.onMove(
+                    pointerId = event.getPointerId(0),
+                    pointerCount = event.pointerCount,
+                    x = event.x,
+                    y = event.y,
+                    spec = spec,
+                    geometry = geometry,
+                )
+            }
+
+            MotionEvent.ACTION_POINTER_UP -> {
+                val idx = event.actionIndex
+                touchMachine.onUp(
+                    pointerId = event.getPointerId(idx),
+                    isLastPointerUp = false,
+                    spec = spec,
+                )
+            }
+
+            MotionEvent.ACTION_UP -> {
+                val idx = event.actionIndex
+                touchMachine.onUp(
+                    pointerId = event.getPointerId(idx),
+                    isLastPointerUp = event.pointerCount <= 1,
+                    spec = spec,
+                )
+                performClick()
+            }
+
+            MotionEvent.ACTION_CANCEL -> touchMachine.onCancel()
+        }
+        return true
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        canvas.drawColor(palette.background)
+        if (!geometry.isUsable) {
+            return
+        }
+
+        val spec = activeSpec
+        val pressedKey = touchMachine.activeKeyIndex
+        val shiftState = state.shiftState
+        val isAlphabet = state.page == KeyboardPage.ALPHABET
+        val isSymbolsShifted = state.page == KeyboardPage.SYMBOLS && state.symbolsShifted
+
+        for (i in 0 until spec.keyCount) {
+            val kind = spec.kind(i)
+            val isPressed = i == pressedKey
+            val isShiftActive = kind == LayoutSpec.KEY_SHIFT &&
+                ((isAlphabet && shiftState != ShiftState.OFF) || isSymbolsShifted)
+            val isShiftLocked = kind == LayoutSpec.KEY_SHIFT && isAlphabet && shiftState == ShiftState.LOCKED
+
+            fillPaint.color = when {
+                isShiftLocked -> palette.keyShiftLockedFill
+                isShiftActive -> palette.keyShiftActiveFill
+                isPressed -> palette.keyPressedFill
+                spec.isFunctional(i) -> palette.keyFunctionalFill
+                else -> palette.keyFill
+            }
+
+            reusableRectF.set(
+                geometry.visualLeft(i).toFloat(),
+                geometry.visualTop(i).toFloat(),
+                geometry.visualRight(i).toFloat(),
+                geometry.visualBottom(i).toFloat(),
+            )
+            canvas.drawRoundRect(reusableRectF, keyCornerRadiusPx, keyCornerRadiusPx, fillPaint)
+
+            val label = fittedLabels.primaryLabels[i]
+            if (label != null) {
+                textPaint.textSize = fittedLabels.primarySizes[i]
+                textPaint.color = when {
+                    isShiftActive || isShiftLocked -> palette.keyShiftActiveText
+                    spec.isFunctional(i) -> palette.keyFunctionalText
+                    else -> palette.keyText
+                }
+                canvas.save()
+                canvas.clipRect(
+                    geometry.primaryLeft(i),
+                    geometry.primaryTop(i),
+                    geometry.primaryRight(i),
+                    geometry.primaryBottom(i),
+                )
+                canvas.drawText(
+                    label,
+                    fittedLabels.primaryX[i],
+                    fittedLabels.primaryBaselineY[i],
+                    textPaint,
+                )
+                canvas.restore()
+            }
+
+            val hint = fittedLabels.hintLabels[i]
+            if (hint != null) {
+                hintPaint.textSize = fittedLabels.hintSizes[i]
+                hintPaint.color = palette.keyHintText
+                canvas.save()
+                canvas.clipRect(
+                    geometry.hintLeft(i),
+                    geometry.hintTop(i),
+                    geometry.hintRight(i),
+                    geometry.hintBottom(i),
+                )
+                canvas.drawText(
+                    hint,
+                    fittedLabels.hintX[i],
+                    fittedLabels.hintBaselineY[i],
+                    hintPaint,
+                )
+                canvas.restore()
+            }
+        }
+
+        if (panelKeyIndex >= 0 && panelItemCount > 0) {
+            drawSecondaryPanel(canvas)
+        }
+    }
+
+    private fun drawSecondaryPanel(canvas: Canvas) {
+        panelRectF.set(panelRect)
+        fillPaint.color = palette.panelBackground
+        canvas.drawRoundRect(panelRectF, panelCornerRadiusPx, panelCornerRadiusPx, fillPaint)
+        borderPaint.color = palette.panelBorder
+        canvas.drawRoundRect(panelRectF, panelCornerRadiusPx, panelCornerRadiusPx, borderPaint)
+
+        val selected = touchMachine.selectedSecondaryIndex
+        for (j in 0 until panelItemCount) {
+            val cellLeft = panelContentLeft + j * panelCellWidth
+            val cellRight = cellLeft + panelCellWidth
+            if (j == selected) {
+                fillPaint.color = palette.panelSelectedFill
+                reusableRectF.set(
+                    cellLeft.toFloat(),
+                    panelContentTop.toFloat(),
+                    cellRight.toFloat(),
+                    panelContentBottom.toFloat(),
+                )
+                canvas.drawRoundRect(reusableRectF, keyCornerRadiusPx, keyCornerRadiusPx, fillPaint)
+            }
+            textPaint.textSize = panelSizes[j]
+            textPaint.color = if (j == selected) palette.panelSelectedText else palette.panelText
+            canvas.save()
+            canvas.clipRect(cellLeft, panelContentTop, cellRight, panelContentBottom)
+            canvas.drawText(panelLabels[j], panelX[j], panelBaselineY[j], textPaint)
+            canvas.restore()
+        }
+    }
+
+    private fun prepareSecondaryPanel(keyIndex: Int): Int {
+        val spec = activeSpec
+        if (!geometry.isUsable || keyIndex !in 0 until spec.keyCount) return -1
+        val count = spec.secondaryCount(keyIndex)
+        if (count <= 0) return -1
+
+        prevPanelRect.set(panelRect)
+
+        val interactiveW = (geometry.interactiveRight - geometry.interactiveLeft).coerceAtLeast(1)
+        val keyW = geometry.visualRight(keyIndex) - geometry.visualLeft(keyIndex)
+        val rawCellW = max(keyW, (width / 10).coerceAtLeast((36f * density).toInt()))
+        val maxPanelContentW = (interactiveW - 2 * panelPadPx).coerceAtLeast(count)
+        val cellW = minOf(rawCellW, maxPanelContentW / count).coerceAtLeast(1)
+        val panelW = count * cellW + 2 * panelPadPx
+
+        val anchorCenterX = (geometry.visualLeft(keyIndex) + geometry.visualRight(keyIndex)) / 2
+        val panelLeft = (anchorCenterX - panelW / 2).coerceIn(0, (width - panelW).coerceAtLeast(0))
+        val panelRight = (panelLeft + panelW).coerceAtMost(width)
+
+        val panelH = (geometry.rowHeightPx * 9 / 10).coerceIn(24.coerceAtMost(height.coerceAtLeast(1)), height.coerceAtLeast(1))
+        var panelBottom = geometry.visualTop(keyIndex) - panelGapPx
+        var panelTop = panelBottom - panelH
+        if (panelTop < 0) {
+            panelTop = (geometry.visualBottom(keyIndex) + panelGapPx).coerceAtMost((height - panelH).coerceAtLeast(0))
+            panelBottom = (panelTop + panelH).coerceAtMost(height)
+        }
+
+        panelRect.set(panelLeft, panelTop, panelRight, panelBottom)
+        panelKeyIndex = keyIndex
+        panelItemCount = count
+        panelCellWidth = cellW
+        panelContentLeft = panelLeft + panelPadPx
+        panelContentTop = panelTop + panelPadPx
+        panelContentBottom = (panelBottom - panelPadPx).coerceAtLeast(panelContentTop + 1)
+
+        panelLabels = Array(count) { j -> spec.secondaryLabel(keyIndex, j) }
+        panelSizes = FloatArray(count)
+        panelX = FloatArray(count)
+        panelBaselineY = FloatArray(count)
+
+        val scratch = MeasuredLabel()
+        val nominalSize = minOf(
+            (panelContentBottom - panelContentTop) * 0.60f,
+            cellW * 0.72f,
+        ) * (config.fontScalePercent / 100f)
+
+        for (j in 0 until count) {
+            val cLeft = panelContentLeft + j * cellW
+            val cRight = cLeft + cellW
+            val fitted = FittedLabels.fitSingleLabel(
+                text = panelLabels[j],
+                nominalSize = nominalSize,
+                rectLeft = cLeft,
+                rectTop = panelContentTop,
+                rectRight = cRight,
+                rectBottom = panelContentBottom,
+                rightAligned = false,
+                isBold = false,
+                measurer = measurer,
+                scratch = scratch,
+            )
+            panelSizes[j] = fitted.textSize
+            panelX[j] = fitted.x
+            panelBaselineY[j] = fitted.baselineY
+        }
+
+        return resolveSecondaryIndexAt(anchorCenterX.toFloat())
+    }
+
+    private fun resolveSecondaryIndexAt(x: Float): Int {
+        if (panelItemCount <= 0 || panelCellWidth <= 0) return -1
+        val offset = (x - panelContentLeft).toInt()
+        return (offset / panelCellWidth).coerceIn(0, panelItemCount - 1)
+    }
+
+    private fun clearPanelState() {
+        if (panelKeyIndex != -1) {
+            prevPanelRect.set(panelRect)
+        }
+        panelKeyIndex = -1
+        panelItemCount = 0
+        panelRect.setEmpty()
+    }
+
+    private fun invalidateChangedRegions(oldKey: Int, newKey: Int, panelChanged: Boolean) {
+        if (panelChanged && prevPanelRect != panelRect) {
+            prevPanelRect.setEmpty()
+        }
+        if (oldKey != newKey || panelChanged || !geometry.isUsable) {
+            invalidate()
+        }
+    }
+
+    private fun dispatchPrimaryKey(keyIndex: Int) {
+        val spec = activeSpec
+        if (keyIndex !in 0 until spec.keyCount) return
+        val listener = actionListener ?: return
+        when (spec.kind(keyIndex)) {
+            LayoutSpec.KEY_TEXT, LayoutSpec.KEY_SPACE -> {
+                val out = spec.primaryOutput(keyIndex) ?: return
+                listener.onCommitText(out, spec.kind(keyIndex))
+            }
+
+            LayoutSpec.KEY_DELETE -> listener.onDelete()
+            LayoutSpec.KEY_ENTER -> listener.onEnter()
+            LayoutSpec.KEY_SHIFT -> listener.onShiftTap()
+            LayoutSpec.KEY_SYMBOLS -> listener.onToggleSymbols()
+            LayoutSpec.KEY_LANGUAGE -> listener.onToggleLanguage()
+            LayoutSpec.KEY_NUMERIC_TOGGLE -> listener.onTogglePhoneSymbols()
+        }
+    }
+
+    private fun dispatchSecondaryKey(keyIndex: Int, secondaryIndex: Int) {
+        val spec = activeSpec
+        if (keyIndex !in 0 until spec.keyCount) return
+        if (secondaryIndex !in 0 until spec.secondaryCount(keyIndex)) return
+        val out = spec.secondaryOutput(keyIndex, secondaryIndex)
+        actionListener?.onCommitText(out, LayoutSpec.KEY_TEXT)
+    }
+
+    private fun rebuildGeometryAndLabels() {
+        activeSpec = Layouts.resolve(state)
+        geometry = LayoutGeometry.compute(
+            spec = activeSpec,
+            config = config,
+            ref = referenceMetrics,
+            viewWidthPx = width,
+            viewHeightPx = height,
+        )
+        fittedLabels = FittedLabels.compute(
+            spec = activeSpec,
+            geometry = geometry,
+            config = config,
+            enterAction = state.fieldSpec.enterAction,
+            isShiftLocked = state.page == KeyboardPage.ALPHABET && state.shiftState == ShiftState.LOCKED,
+            measurer = measurer,
+        )
+    }
+
+    private fun syncStateCopy(source: KeyboardState) {
+        // Mirror state into view-owned state holder cleanly through public state transitions or direct field copy.
+        state.syncFrom(source)
+    }
+
+    private fun isSystemNightMode(configuration: Configuration): Boolean =
+        (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+}

@@ -148,6 +148,16 @@ class KeyboardState {
         layoutEpoch++
     }
 
+    internal fun syncFrom(other: KeyboardState) {
+        subtype = other.subtype
+        page = other.page
+        shiftState = other.shiftState
+        symbolsShifted = other.symbolsShifted
+        phoneSymbols = other.phoneSymbols
+        fieldSpec = other.fieldSpec
+        layoutEpoch = other.layoutEpoch
+    }
+
     companion object {
         const val DOUBLE_TAP_SHIFT_MS = 400L
     }

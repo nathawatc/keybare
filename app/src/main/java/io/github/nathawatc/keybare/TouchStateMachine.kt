@@ -1,0 +1,351 @@
+package io.github.nathawatc.keybare
+
+import kotlin.math.abs
+import kotlin.math.hypot
+
+/** Single-pointer touch state machine mode. */
+enum class TouchMode {
+    IDLE,
+    PRESSED,
+    LONG_PRESS_PANEL,
+    SPACE_CURSOR_DRAG,
+    CANCELLED,
+}
+
+/** Identifies a scheduled long-press or backspace-repeat callback against current state. */
+data class TimerToken(
+    val generation: Int,
+    val layoutEpoch: Int,
+    val pointerId: Int,
+    val keyIndex: Int,
+)
+
+/** Callbacks invoked by [TouchStateMachine] on the main thread. */
+interface TouchCallbacks {
+    fun scheduleLongPress(token: TimerToken, delayMs: Long)
+    fun cancelLongPress()
+    fun scheduleBackspaceRepeat(token: TimerToken, delayMs: Long)
+    fun cancelBackspaceRepeat()
+    fun onPrimaryKey(keyIndex: Int)
+    fun onSecondaryKey(keyIndex: Int, secondaryIndex: Int)
+    fun onDelete(): Boolean
+    fun onSpaceCursorStep(direction: Int): Boolean
+    fun onSpaceCursorDragEnd()
+    fun openSecondaryPanel(keyIndex: Int): Int
+    fun findSecondaryIndex(keyIndex: Int, x: Float, y: Float): Int
+    fun onVisualStateChanged(oldKey: Int, newKey: Int, panelChanged: Boolean)
+}
+
+/**
+ * Deterministic single-pointer touch state machine enforcing Keybare's V1 touch invariants:
+ * single active pointer, hysteresis, long-press secondary panel without primary commit,
+ * repeat-aware backspace without extra release delete, and space drag suppression.
+ */
+class TouchStateMachine(
+    private val callbacks: TouchCallbacks,
+    private val moveHysteresisPx: Float = DEFAULT_HYSTERESIS_PX,
+    private val spaceDragThresholdPx: Float = DEFAULT_SPACE_THRESHOLD_PX,
+    private val spaceStepPx: Float = DEFAULT_SPACE_STEP_PX,
+    private val longPressTimeoutMs: Long = DEFAULT_LONG_PRESS_MS,
+    private val initialBackspaceDelayMs: Long = DEFAULT_BACKSPACE_INITIAL_DELAY_MS,
+    private val repeatIntervalMs: Long = DEFAULT_BACKSPACE_REPEAT_INTERVAL_MS,
+) {
+    var mode: TouchMode = TouchMode.IDLE
+        private set
+
+    var activeKeyIndex: Int = -1
+        private set
+
+    var selectedSecondaryIndex: Int = -1
+        private set
+
+    private var activePointerId: Int = -1
+    private var downX: Float = 0f
+    private var downY: Float = 0f
+    private var lastDragX: Float = 0f
+    private var repeatDispatched: Boolean = false
+    private var spaceMovementEnabled: Boolean = true
+    private var currentGeneration: Int = 0
+    private var currentLayoutEpoch: Int = 0
+
+    fun onDown(
+        pointerId: Int,
+        pointerCount: Int,
+        x: Float,
+        y: Float,
+        spec: LayoutSpec,
+        geometry: LayoutGeometry,
+        generation: Int,
+        layoutEpoch: Int,
+    ) {
+        currentGeneration = generation
+        currentLayoutEpoch = layoutEpoch
+
+        if (pointerCount > 1 || !geometry.isUsable) {
+            cancelActiveGesture(enterCancelled = pointerCount > 1)
+            return
+        }
+
+        if (mode != TouchMode.IDLE) {
+            cancelActiveGesture(enterCancelled = false)
+        }
+
+        val key = geometry.findKeyAt(x, y)
+        if (key < 0 || key >= spec.keyCount || spec.kind(key) == LayoutSpec.KEY_NOOP) {
+            return
+        }
+
+        mode = TouchMode.PRESSED
+        activePointerId = pointerId
+        activeKeyIndex = key
+        selectedSecondaryIndex = -1
+        downX = x
+        downY = y
+        lastDragX = x
+        repeatDispatched = false
+        spaceMovementEnabled = true
+
+        callbacks.onVisualStateChanged(-1, key, false)
+        scheduleTimersForKey(key, spec)
+    }
+
+    /** Second pointer going down cancels any active press, panel, repeat, or space drag. */
+    fun onPointerDown() {
+        if (mode != TouchMode.IDLE) {
+            cancelActiveGesture(enterCancelled = true)
+        } else {
+            mode = TouchMode.CANCELLED
+        }
+    }
+
+    fun onMove(
+        pointerId: Int,
+        pointerCount: Int,
+        x: Float,
+        y: Float,
+        spec: LayoutSpec,
+        geometry: LayoutGeometry,
+    ) {
+        if (pointerCount > 1) {
+            if (mode != TouchMode.CANCELLED) {
+                cancelActiveGesture(enterCancelled = true)
+            }
+            return
+        }
+
+        if (mode == TouchMode.IDLE || mode == TouchMode.CANCELLED || pointerId != activePointerId) {
+            return
+        }
+
+        when (mode) {
+            TouchMode.PRESSED -> handleMoveWhilePressed(x, y, spec, geometry)
+            TouchMode.LONG_PRESS_PANEL -> {
+                val sec = callbacks.findSecondaryIndex(activeKeyIndex, x, y)
+                if (sec != selectedSecondaryIndex) {
+                    selectedSecondaryIndex = sec
+                    callbacks.onVisualStateChanged(activeKeyIndex, activeKeyIndex, true)
+                }
+            }
+
+            TouchMode.SPACE_CURSOR_DRAG -> handleMoveWhileSpaceDragging(x)
+            TouchMode.IDLE, TouchMode.CANCELLED -> Unit
+        }
+    }
+
+    fun onUp(pointerId: Int, isLastPointerUp: Boolean, spec: LayoutSpec) {
+        if (mode == TouchMode.CANCELLED) {
+            if (isLastPointerUp) {
+                mode = TouchMode.IDLE
+                activePointerId = -1
+            }
+            return
+        }
+        if (mode == TouchMode.IDLE) {
+            return
+        }
+        if (pointerId != activePointerId) {
+            if (isLastPointerUp) {
+                reset()
+            }
+            return
+        }
+
+        cancelTimers()
+        val prevMode = mode
+        val key = activeKeyIndex
+        val sec = selectedSecondaryIndex
+        val alreadyRepeated = repeatDispatched
+
+        mode = if (isLastPointerUp) TouchMode.IDLE else TouchMode.CANCELLED
+        activePointerId = if (isLastPointerUp) -1 else activePointerId
+        activeKeyIndex = -1
+        selectedSecondaryIndex = -1
+        repeatDispatched = false
+        spaceMovementEnabled = true
+        callbacks.onVisualStateChanged(key, -1, prevMode == TouchMode.LONG_PRESS_PANEL)
+
+        when (prevMode) {
+            TouchMode.PRESSED -> {
+                if (key in 0 until spec.keyCount) {
+                    if (spec.kind(key) == LayoutSpec.KEY_DELETE) {
+                        if (!alreadyRepeated) {
+                            callbacks.onDelete()
+                        }
+                    } else {
+                        callbacks.onPrimaryKey(key)
+                    }
+                }
+            }
+
+            TouchMode.LONG_PRESS_PANEL -> {
+                if (key in 0 until spec.keyCount && sec >= 0) {
+                    callbacks.onSecondaryKey(key, sec)
+                }
+            }
+
+            TouchMode.SPACE_CURSOR_DRAG -> callbacks.onSpaceCursorDragEnd()
+            TouchMode.IDLE, TouchMode.CANCELLED -> Unit
+        }
+    }
+
+    fun onCancel() {
+        cancelActiveGesture(enterCancelled = false)
+    }
+
+    fun reset() {
+        cancelActiveGesture(enterCancelled = false)
+    }
+
+    fun onLongPressTimeout(token: TimerToken) {
+        if (mode != TouchMode.PRESSED ||
+            token.generation != currentGeneration ||
+            token.layoutEpoch != currentLayoutEpoch ||
+            token.pointerId != activePointerId ||
+            token.keyIndex != activeKeyIndex
+        ) {
+            return
+        }
+        val initialSecondary = callbacks.openSecondaryPanel(activeKeyIndex)
+        if (initialSecondary < 0) return
+        mode = TouchMode.LONG_PRESS_PANEL
+        selectedSecondaryIndex = initialSecondary
+        callbacks.onVisualStateChanged(activeKeyIndex, activeKeyIndex, true)
+    }
+
+    fun onBackspaceRepeatTick(token: TimerToken) {
+        if (mode != TouchMode.PRESSED ||
+            token.generation != currentGeneration ||
+            token.layoutEpoch != currentLayoutEpoch ||
+            token.pointerId != activePointerId ||
+            token.keyIndex != activeKeyIndex
+        ) {
+            return
+        }
+        repeatDispatched = true
+        val accepted = callbacks.onDelete()
+        if (accepted) {
+            callbacks.scheduleBackspaceRepeat(token, repeatIntervalMs)
+        } else {
+            callbacks.cancelBackspaceRepeat()
+        }
+    }
+
+    private fun handleMoveWhilePressed(
+        x: Float,
+        y: Float,
+        spec: LayoutSpec,
+        geometry: LayoutGeometry,
+    ) {
+        if (activeKeyIndex in 0 until spec.keyCount &&
+            spec.kind(activeKeyIndex) == LayoutSpec.KEY_SPACE &&
+            abs(x - downX) >= spaceDragThresholdPx
+        ) {
+            cancelTimers()
+            mode = TouchMode.SPACE_CURSOR_DRAG
+            lastDragX = downX
+            spaceMovementEnabled = true
+            handleMoveWhileSpaceDragging(x)
+            return
+        }
+
+        if (hypot((x - downX).toDouble(), (y - downY).toDouble()) <= moveHysteresisPx) {
+            return
+        }
+
+        val hitKey = geometry.findKeyAt(x, y)
+        if (hitKey == activeKeyIndex) {
+            return
+        }
+
+        cancelTimers()
+        val oldKey = activeKeyIndex
+        repeatDispatched = false
+        if (hitKey < 0 || hitKey >= spec.keyCount || spec.kind(hitKey) == LayoutSpec.KEY_NOOP) {
+            activeKeyIndex = -1
+            mode = TouchMode.CANCELLED
+            callbacks.onVisualStateChanged(oldKey, -1, false)
+            return
+        }
+
+        activeKeyIndex = hitKey
+        downX = x
+        downY = y
+        lastDragX = x
+        callbacks.onVisualStateChanged(oldKey, hitKey, false)
+        scheduleTimersForKey(hitKey, spec)
+    }
+
+    private fun handleMoveWhileSpaceDragging(x: Float) {
+        while (spaceMovementEnabled && abs(x - lastDragX) >= spaceStepPx) {
+            val dir = if (x > lastDragX) 1 else -1
+            lastDragX += dir * spaceStepPx
+            if (!callbacks.onSpaceCursorStep(dir)) {
+                spaceMovementEnabled = false
+            }
+        }
+    }
+
+    private fun scheduleTimersForKey(key: Int, spec: LayoutSpec) {
+        val token = TimerToken(currentGeneration, currentLayoutEpoch, activePointerId, key)
+        if (spec.isRepeatable(key)) {
+            callbacks.scheduleBackspaceRepeat(token, initialBackspaceDelayMs)
+        } else if (spec.hasSecondaries(key) && spec.secondaryCount(key) > 0) {
+            callbacks.scheduleLongPress(token, longPressTimeoutMs)
+        }
+    }
+
+    private fun cancelActiveGesture(enterCancelled: Boolean) {
+        cancelTimers()
+        val wasDraggingSpace = mode == TouchMode.SPACE_CURSOR_DRAG
+        val oldKey = activeKeyIndex
+        val hadPanel = mode == TouchMode.LONG_PRESS_PANEL
+        mode = if (enterCancelled) TouchMode.CANCELLED else TouchMode.IDLE
+        if (!enterCancelled) {
+            activePointerId = -1
+        }
+        activeKeyIndex = -1
+        selectedSecondaryIndex = -1
+        repeatDispatched = false
+        spaceMovementEnabled = true
+        if (wasDraggingSpace) {
+            callbacks.onSpaceCursorDragEnd()
+        }
+        if (oldKey != -1 || hadPanel) {
+            callbacks.onVisualStateChanged(oldKey, -1, hadPanel)
+        }
+    }
+
+    private fun cancelTimers() {
+        callbacks.cancelLongPress()
+        callbacks.cancelBackspaceRepeat()
+    }
+
+    companion object {
+        const val DEFAULT_HYSTERESIS_PX = 16f
+        const val DEFAULT_SPACE_THRESHOLD_PX = 24f
+        const val DEFAULT_SPACE_STEP_PX = 24f
+        const val DEFAULT_LONG_PRESS_MS = 350L
+        const val DEFAULT_BACKSPACE_INITIAL_DELAY_MS = 400L
+        const val DEFAULT_BACKSPACE_REPEAT_INTERVAL_MS = 50L
+    }
+}
