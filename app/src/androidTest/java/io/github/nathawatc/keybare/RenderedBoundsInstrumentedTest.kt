@@ -1,15 +1,24 @@
 package io.github.nathawatc.keybare
 
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View.MeasureSpec
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class RenderedBoundsInstrumentedTest {
@@ -115,6 +124,223 @@ class RenderedBoundsInstrumentedTest {
             val canvas = Canvas(bitmap)
             view.draw(canvas)
             bitmap.recycle()
+        }
+    }
+
+    @Test
+    fun roundedRadiiDynamicColorsAndShiftEnterAccentsRenderInLightAndDark() {
+        val baseContext = InstrumentationRegistry.getInstrumentation().targetContext
+        val dumpVisuals = InstrumentationRegistry.getArguments().getString("dumpVisuals") == "true"
+        val ref = ReferenceMetrics(1080, 2200, isLandscape = false)
+        val config = Config()
+
+        val lightPalette = KeyboardTheme.resolvePalette(baseContext, isSystemNight = false)
+        val darkPalette = KeyboardTheme.resolvePalette(baseContext, isSystemNight = true)
+        assertNotEquals(lightPalette.background, darkPalette.background)
+        assertNotEquals(lightPalette.keyFill, darkPalette.keyFill)
+        assertNotEquals(lightPalette.keyActionFill, darkPalette.keyActionFill)
+        assertNotEquals(lightPalette.panelBackground, darkPalette.panelBackground)
+        assertNotEquals(lightPalette.previewBackground, darkPalette.previewBackground)
+
+        for (isNight in listOf(false, true)) {
+            val nightMask = if (isNight) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+            val themedCfg = Configuration(baseContext.resources.configuration).apply {
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or nightMask
+            }
+            val themedContext = baseContext.createConfigurationContext(themedCfg)
+            val expectedPalette = KeyboardTheme.resolvePalette(themedContext, isSystemNight = isNight)
+
+            val view = KeyboardView(themedContext)
+            assertEquals(expectedPalette, view.currentPalette)
+
+            val toggledCfg = Configuration(themedCfg).apply {
+                val flipped = if (isNight) Configuration.UI_MODE_NIGHT_NO else Configuration.UI_MODE_NIGHT_YES
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or flipped
+            }
+            view.dispatchConfigurationChanged(toggledCfg)
+            assertEquals(KeyboardTheme.resolvePalette(themedContext, isSystemNight = !isNight), view.currentPalette)
+            view.dispatchConfigurationChanged(themedCfg)
+            assertEquals(expectedPalette, view.currentPalette)
+
+            val state = KeyboardState().apply {
+                onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+            }
+            view.bindState(state, config, ref, generation = 1)
+            val maxH = computeDesiredKeyboardHeightPx(ref, config, 2200) +
+                (120 * themedContext.resources.displayMetrics.density).toInt()
+            view.measure(
+                MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST),
+            )
+            view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+
+            val geom = view.currentGeometry
+            val spec = view.currentLayoutSpec
+            val density = themedContext.resources.displayMetrics.density
+            val inset = (2.5f * density).toInt().coerceAtLeast(2)
+
+            val baseBmp = renderBitmap(view)
+            // Normal key ('q') uses 6dp radius so (2.5dp, 2.5dp) from corner is inside keyFill.
+            assertEquals(
+                expectedPalette.keyFill,
+                baseBmp.getPixel(geom.visualLeft(0) + inset, geom.visualTop(0) + inset),
+            )
+            // Enter key uses 25dp radius so (2.5dp, 2.5dp) from corner falls outside into background,
+            // while its interior uses the dynamic accent fill.
+            val enterIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_ENTER }
+            assertEquals(
+                expectedPalette.background,
+                baseBmp.getPixel(geom.visualLeft(enterIdx) + inset, geom.visualTop(enterIdx) + inset),
+            )
+            val enterSampleX = geom.visualLeft(enterIdx) + (geom.visualRight(enterIdx) - geom.visualLeft(enterIdx)) / 6
+            val enterSampleY = (geom.visualTop(enterIdx) + geom.visualBottom(enterIdx)) / 2
+            assertEquals(expectedPalette.keyActionFill, baseBmp.getPixel(enterSampleX, enterSampleY))
+            if (dumpVisuals) {
+                saveBitmap(baseContext, baseBmp, if (isNight) "visual_dark_base.png" else "visual_light_base.png")
+            }
+            baseBmp.recycle()
+
+            // Active Shift keeps functional key background + draws accent icon, plus key preview renders cleanly.
+            state.onShiftTapped(100L)
+            view.applyStateChange(state, generation = 1)
+            val shiftIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_SHIFT }
+            val qx = (geom.visualLeft(0) + geom.visualRight(0)) * 0.5f
+            val qy = (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f
+            val t0 = SystemClock.uptimeMillis()
+            view.dispatchTouchEvent(MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, qx, qy, 0))
+            assertTrue(view.isKeyPreviewShowing())
+
+            val shiftPreviewBmp = renderBitmap(view)
+            val shiftBgX = geom.visualLeft(shiftIdx) + (geom.visualRight(shiftIdx) - geom.visualLeft(shiftIdx)) / 6
+            val shiftBgY = (geom.visualTop(shiftIdx) + geom.visualBottom(shiftIdx)) / 2
+            assertEquals(expectedPalette.keyFunctionalFill, shiftPreviewBmp.getPixel(shiftBgX, shiftBgY))
+            assertTrue(
+                "Expected accent pixels for active Shift icon",
+                containsColorInRect(
+                    shiftPreviewBmp,
+                    expectedPalette.keyShiftActiveContent,
+                    geom.primaryLeft(shiftIdx),
+                    geom.primaryTop(shiftIdx),
+                    geom.primaryRight(shiftIdx),
+                    geom.primaryBottom(shiftIdx),
+                ),
+            )
+            if (dumpVisuals && !isNight) {
+                saveBitmap(baseContext, shiftPreviewBmp, "visual_light_shift_preview.png")
+            }
+            shiftPreviewBmp.recycle()
+            view.resetInteraction()
+
+            // Verify real long-press secondary panel uses dynamic background & accent selection pill.
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            if (isNight) {
+                state.onShiftTapped(200L) // cycle OFF
+                state.onToggleLanguage()
+                instrumentation.runOnMainSync { view.applyStateChange(state, generation = 1) }
+            }
+            val panelSpec = view.currentLayoutSpec
+            val panelGeom = view.currentGeometry
+            val panelAnchorIdx = if (isNight) {
+                (0 until panelSpec.keyCount).first { panelSpec.secondaryCount(it) > 0 }
+            } else {
+                0
+            }
+            val pax = (panelGeom.visualLeft(panelAnchorIdx) + panelGeom.visualRight(panelAnchorIdx)) * 0.5f
+            val pay = (panelGeom.visualTop(panelAnchorIdx) + panelGeom.visualBottom(panelAnchorIdx)) * 0.5f
+            instrumentation.runOnMainSync {
+                val tp = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(MotionEvent.obtain(tp, tp, MotionEvent.ACTION_DOWN, pax, pay, 0))
+            }
+            SystemClock.sleep(430L)
+            instrumentation.waitForIdleSync()
+
+            instrumentation.runOnMainSync {
+                assertTrue(view.isSecondaryPanelShowing())
+                assertEquals(0, view.openPanelSelectedIndex)
+                assertFalse(view.isKeyPreviewShowing())
+                val pRect = Rect()
+                val sec0Rect = Rect()
+                assertTrue(view.copySecondaryPanelRect(pRect))
+                assertTrue(view.copySecondaryCellRect(0, sec0Rect))
+                val panelBmp = renderBitmap(view)
+                assertTrue(
+                    "Expected selected secondary cell accent fill",
+                    containsColorInRect(
+                        panelBmp,
+                        expectedPalette.panelSelectedFill,
+                        sec0Rect.left,
+                        sec0Rect.top,
+                        sec0Rect.right,
+                        sec0Rect.bottom,
+                    ),
+                )
+                assertTrue(
+                    "Expected dynamic panel background fill",
+                    containsColorInRect(
+                        panelBmp,
+                        expectedPalette.panelBackground,
+                        pRect.left,
+                        pRect.top,
+                        pRect.right,
+                        pRect.bottom,
+                    ),
+                )
+                if (dumpVisuals) {
+                    saveBitmap(
+                        baseContext,
+                        panelBmp,
+                        if (isNight) "visual_dark_panel.png" else "visual_light_panel.png",
+                    )
+                }
+                panelBmp.recycle()
+                view.resetInteraction()
+
+                if (dumpVisuals && isNight) {
+                    val markIdx = (0 until panelSpec.keyCount).first { panelSpec.primaryOutput(it) == "\u0E49" }
+                    val mx = (panelGeom.visualLeft(markIdx) + panelGeom.visualRight(markIdx)) * 0.5f
+                    val my = (panelGeom.visualTop(markIdx) + panelGeom.visualBottom(markIdx)) * 0.5f
+                    val tm = SystemClock.uptimeMillis()
+                    view.dispatchTouchEvent(MotionEvent.obtain(tm, tm, MotionEvent.ACTION_DOWN, mx, my, 0))
+                    val thPrevBmp = renderBitmap(view)
+                    saveBitmap(baseContext, thPrevBmp, "visual_dark_thai_preview.png")
+                    thPrevBmp.recycle()
+                    view.resetInteraction()
+                }
+            }
+            assertFalse(view.isKeyPreviewShowing())
+            assertFalse(view.isSecondaryPanelShowing())
+        }
+    }
+
+    private fun renderBitmap(view: KeyboardView): Bitmap {
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        view.draw(canvas)
+        return bitmap
+    }
+
+    private fun containsColorInRect(
+        bitmap: Bitmap,
+        targetColor: Int,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+    ): Boolean {
+        for (y in top.coerceAtLeast(0) until bottom.coerceAtMost(bitmap.height)) {
+            for (x in left.coerceAtLeast(0) until right.coerceAtMost(bitmap.width)) {
+                if (bitmap.getPixel(x, y) == targetColor) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun saveBitmap(context: Context, bitmap: Bitmap, filename: String) {
+        val file = File(context.cacheDir, filename)
+        FileOutputStream(file).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
     }
 }

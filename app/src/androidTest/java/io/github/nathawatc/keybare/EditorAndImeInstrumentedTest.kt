@@ -637,4 +637,245 @@ class EditorAndImeInstrumentedTest {
             }
         }
     }
+
+    @Test
+    fun transientKeyPressPreviewShowsDismissesAndSeparatesFromPanelAndRollover() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            lateinit var view: KeyboardView
+            val committed = ArrayList<String>()
+            var initialHeight = 0
+            var initialInteractiveTop = 0
+
+            scenario.onActivity { activity ->
+                val host = ImeTestHostFixture(activity)
+                val state = KeyboardState().apply {
+                    onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+                }
+                val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
+                val config = Config()
+
+                view = KeyboardView(activity)
+                view.actionListener = object : KeyboardActionListener {
+                    override fun onCommitText(text: String, keyKind: Byte) {
+                        committed.add(text)
+                    }
+
+                    override fun onDelete(): Boolean = true
+                    override fun onEnter() = Unit
+                    override fun onShiftTap() = Unit
+                    override fun onToggleSymbols() = Unit
+                    override fun onToggleLanguage() = Unit
+                    override fun onTogglePhoneSymbols() = Unit
+                    override fun onSpaceCursorStep(direction: Int): Boolean = false
+                    override fun onSpaceCursorDragEnd() = Unit
+                    override fun onDeleteSwipeStep(direction: Int): Boolean = false
+                    override fun onDeleteSwipeEnd(commit: Boolean) = Unit
+                }
+
+                host.keyboardSlot.addView(view)
+                view.bindState(state, config, ref, generation = 1)
+                val h = computeDesiredKeyboardHeightPx(ref, config, 2400) +
+                    (120 * activity.resources.displayMetrics.density).toInt()
+                view.measure(
+                    MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST),
+                )
+                view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+                initialHeight = view.height
+                initialInteractiveTop = view.currentGeometry.interactiveTop
+
+                val geom = view.currentGeometry
+                val spec = view.currentLayoutSpec
+
+                // 1. Pressing 'q' (row 0) shows preview inside bounds above 'q' without resizing view.
+                val qx = (geom.visualLeft(0) + geom.visualRight(0)) * 0.5f
+                val qy = (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f
+                val t0 = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                assertTrue(view.isKeyPreviewShowing())
+                assertEquals(0, view.activePreviewKeyIndex)
+                val previewRect = Rect()
+                assertTrue(view.copyKeyPreviewRect(previewRect))
+                assertTrue(previewRect.top >= 0 && previewRect.top < geom.visualTop(0))
+                assertTrue(previewRect.right <= view.width && previewRect.bottom <= view.height)
+                assertEquals(initialHeight, view.height)
+                assertEquals(initialInteractiveTop, view.currentGeometry.interactiveTop)
+
+                // Release stays visible transiently until timer fires.
+                view.dispatchTouchEvent(MotionEvent.obtain(t0, t0 + 20, MotionEvent.ACTION_UP, qx, qy, 0))
+                assertEquals(listOf("q"), committed)
+                assertTrue(view.isKeyPreviewShowing())
+            }
+
+            SystemClock.sleep(110L)
+            instrumentation.waitForIdleSync()
+
+            scenario.onActivity {
+                assertFalse("Expected key preview to dismiss after delay", view.isKeyPreviewShowing())
+
+                // 2. Functional keys & spacebar show no preview.
+                val geom = view.currentGeometry
+                val spec = view.currentLayoutSpec
+                val noPreviewKinds = listOf(
+                    LayoutSpec.KEY_SPACE,
+                    LayoutSpec.KEY_DELETE,
+                    LayoutSpec.KEY_SHIFT,
+                    LayoutSpec.KEY_ENTER,
+                )
+                for (kind in noPreviewKinds) {
+                    val idx = (0 until spec.keyCount).first { spec.kind(it) == kind }
+                    val kx = (geom.visualLeft(idx) + geom.visualRight(idx)) * 0.5f
+                    val ky = (geom.visualTop(idx) + geom.visualBottom(idx)) * 0.5f
+                    val t = SystemClock.uptimeMillis()
+                    view.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, kx, ky, 0))
+                    assertFalse("No preview expected for kind $kind", view.isKeyPreviewShowing())
+                    view.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_UP, kx, ky, 0))
+                    assertFalse(view.isKeyPreviewShowing())
+                }
+
+                // 3. Long press on 'q' switches cleanly from preview to secondary panel.
+                val qx = (geom.visualLeft(0) + geom.visualRight(0)) * 0.5f
+                val qy = (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f
+                val tl = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(MotionEvent.obtain(tl, tl, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                assertTrue(view.isKeyPreviewShowing())
+            }
+
+            SystemClock.sleep(430L)
+            instrumentation.waitForIdleSync()
+
+            scenario.onActivity {
+                assertTrue(view.isSecondaryPanelShowing())
+                assertFalse("Preview must hide when secondary panel opens", view.isKeyPreviewShowing())
+                assertEquals(initialHeight, view.height)
+                assertEquals(initialInteractiveTop, view.currentGeometry.interactiveTop)
+                view.resetInteraction()
+                assertFalse(view.isSecondaryPanelShowing())
+                assertFalse(view.isKeyPreviewShowing())
+
+                // 4. Two-finger rollover transfers preview cleanly, and rollover to Space clears it.
+                val geom = view.currentGeometry
+                val spec = view.currentLayoutSpec
+                val qx = (geom.visualLeft(0) + geom.visualRight(0)) * 0.5f
+                val qy = (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f
+                val wx = (geom.visualLeft(1) + geom.visualRight(1)) * 0.5f
+                val wy = (geom.visualTop(1) + geom.visualBottom(1)) * 0.5f
+                val props = arrayOf(
+                    MotionEvent.PointerProperties().apply { id = 0 },
+                    MotionEvent.PointerProperties().apply { id = 1 },
+                )
+                val coords = arrayOf(
+                    MotionEvent.PointerCoords().apply { x = qx; y = qy },
+                    MotionEvent.PointerCoords().apply { x = wx; y = wy },
+                )
+                committed.clear()
+                val t = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                assertEquals(0, view.activePreviewKeyIndex)
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t,
+                        t + 10,
+                        MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                        2,
+                        props,
+                        coords,
+                        0,
+                        0,
+                        1f,
+                        1f,
+                        0,
+                        0,
+                        0,
+                        0,
+                    ),
+                )
+                assertEquals(1, view.activePreviewKeyIndex)
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t,
+                        t + 20,
+                        MotionEvent.ACTION_POINTER_UP or (0 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                        2,
+                        props,
+                        coords,
+                        0,
+                        0,
+                        1f,
+                        1f,
+                        0,
+                        0,
+                        0,
+                        0,
+                    ),
+                )
+                assertEquals(1, view.activePreviewKeyIndex)
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t,
+                        t + 30,
+                        MotionEvent.ACTION_UP,
+                        1,
+                        arrayOf(props[1]),
+                        arrayOf(coords[1]),
+                        0,
+                        0,
+                        1f,
+                        1f,
+                        0,
+                        0,
+                        0,
+                        0,
+                    ),
+                )
+                assertEquals(listOf("q", "w"), committed)
+
+                // Rollover from 'q' to Space clears preview immediately.
+                val spaceIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_SPACE }
+                val sx = (geom.visualLeft(spaceIdx) + geom.visualRight(spaceIdx)) * 0.5f
+                val sy = (geom.visualTop(spaceIdx) + geom.visualBottom(spaceIdx)) * 0.5f
+                val spCoords = arrayOf(
+                    MotionEvent.PointerCoords().apply { x = qx; y = qy },
+                    MotionEvent.PointerCoords().apply { x = sx; y = sy },
+                )
+                val ts = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(MotionEvent.obtain(ts, ts, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                assertTrue(view.isKeyPreviewShowing())
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        ts,
+                        ts + 10,
+                        MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                        2,
+                        props,
+                        spCoords,
+                        0,
+                        0,
+                        1f,
+                        1f,
+                        0,
+                        0,
+                        0,
+                        0,
+                    ),
+                )
+                assertFalse(view.isKeyPreviewShowing())
+                view.dispatchTouchEvent(MotionEvent.obtain(ts, ts + 20, MotionEvent.ACTION_CANCEL, sx, sy, 0))
+                assertFalse(view.isKeyPreviewShowing())
+
+                // 5. ACTION_CANCEL and resetInteraction clear preview immediately.
+                val tc = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(MotionEvent.obtain(tc, tc, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                assertTrue(view.isKeyPreviewShowing())
+                view.dispatchTouchEvent(MotionEvent.obtain(tc, tc + 10, MotionEvent.ACTION_CANCEL, qx, qy, 0))
+                assertFalse(view.isKeyPreviewShowing())
+
+                view.dispatchTouchEvent(MotionEvent.obtain(tc, tc + 20, MotionEvent.ACTION_DOWN, qx, qy, 0))
+                assertTrue(view.isKeyPreviewShowing())
+                view.resetInteraction()
+                assertFalse(view.isKeyPreviewShowing())
+            }
+        }
+    }
 }

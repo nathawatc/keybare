@@ -78,6 +78,8 @@ class KeyboardView(context: Context) : View(context) {
     private val panelSelectedCornerRadiusPx = 10f * density
     private val panelGapPx = (6f * density).toInt().coerceAtLeast(2)
     private val panelPadPx = (4f * density).toInt().coerceAtLeast(2)
+    private val previewCornerRadiusPx = 10f * density
+    private val previewPadPx = (4f * density).toInt().coerceAtLeast(2)
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -93,6 +95,15 @@ class KeyboardView(context: Context) : View(context) {
     private val panelRect = Rect()
     private val prevPanelRect = Rect()
     private val panelRectF = RectF()
+    private val previewRect = Rect()
+    private val previewRectF = RectF()
+    private val previewScratch = MeasuredLabel()
+
+    private var previewKeyIndex: Int = -1
+    private var previewLabel: String = ""
+    private var previewTextSize: Float = 0f
+    private var previewTextX: Float = 0f
+    private var previewBaselineY: Float = 0f
 
     private var panelKeyIndex: Int = -1
     private var panelItemCount: Int = 0
@@ -120,6 +131,12 @@ class KeyboardView(context: Context) : View(context) {
         val token = pendingRepeatToken ?: return@Runnable
         pendingRepeatToken = null
         touchMachine.onBackspaceRepeatTick(token)
+    }
+    private val previewDismissRunnable: Runnable = Runnable {
+        if (previewKeyIndex >= 0) {
+            clearPreviewState()
+            invalidate()
+        }
     }
 
     private val touchMachine: TouchStateMachine = TouchStateMachine(
@@ -177,10 +194,16 @@ class KeyboardView(context: Context) : View(context) {
                 resolveSecondaryIndexAt(x)
 
             override fun onVisualStateChanged(oldKey: Int, newKey: Int, panelChanged: Boolean) {
+                val prevPreviewKey = previewKeyIndex
                 if (panelChanged && touchMachine.mode != TouchMode.LONG_PRESS_PANEL) {
                     clearPanelState()
                 }
-                invalidateChangedRegions(oldKey, newKey, panelChanged)
+                if (touchMachine.mode == TouchMode.PRESSED && newKey >= 0 && panelKeyIndex < 0) {
+                    showPreviewForKey(newKey)
+                } else {
+                    clearPreviewState()
+                }
+                invalidateChangedRegions(oldKey, newKey, panelChanged || previewKeyIndex != prevPreviewKey)
             }
         },
         moveHysteresisPx = 12f * density,
@@ -211,6 +234,7 @@ class KeyboardView(context: Context) : View(context) {
     internal val openPanelKeyIndex: Int get() = panelKeyIndex
     internal val openPanelItemCount: Int get() = panelItemCount
     internal val openPanelSelectedIndex: Int get() = touchMachine.selectedSecondaryIndex
+    internal val activePreviewKeyIndex: Int get() = previewKeyIndex
 
     /** Updates keyboard state, configuration, display metrics, and editor generation cleanly. */
     fun bindState(
@@ -297,6 +321,7 @@ class KeyboardView(context: Context) : View(context) {
 
     internal fun openSecondaryPanelForAccessibility(keyIndex: Int): Boolean {
         touchMachine.reset()
+        clearPreviewState()
         val initial = prepareSecondaryPanel(keyIndex)
         if (initial < 0) return false
         invalidate()
@@ -308,6 +333,17 @@ class KeyboardView(context: Context) : View(context) {
             clearPanelState()
             invalidate()
         }
+    }
+
+    /** Returns true if a transient key-press preview is currently visible. */
+    fun isKeyPreviewShowing(): Boolean = previewKeyIndex >= 0 && !previewRect.isEmpty
+
+    internal fun copyKeyPreviewRect(outRect: Rect): Boolean {
+        if (previewKeyIndex < 0 || previewRect.isEmpty) {
+            return false
+        }
+        outRect.set(previewRect)
+        return true
     }
 
     internal fun performAccessiblePrimaryKey(
@@ -348,10 +384,11 @@ class KeyboardView(context: Context) : View(context) {
     /** Returns true if a drawn secondary-key panel is currently visible. */
     fun isSecondaryPanelShowing(): Boolean = panelKeyIndex >= 0
 
-    /** Cancels active pointer state, timers, and any open secondary-key panel. */
+    /** Cancels active pointer state, timers, and any open secondary-key panel or key preview. */
     fun resetInteraction() {
         touchMachine.reset()
         clearPanelState()
+        clearPreviewState()
     }
 
     /** Clears active accessibility focus and hover state when hiding the input view. */
@@ -502,22 +539,10 @@ class KeyboardView(context: Context) : View(context) {
                 }
             }
 
-            MotionEvent.ACTION_POINTER_UP -> {
-                val idx = event.actionIndex
-                touchMachine.onUp(
-                    pointerId = event.getPointerId(idx),
-                    isLastPointerUp = false,
-                    spec = spec,
-                )
-            }
+            MotionEvent.ACTION_POINTER_UP -> dispatchPointerUp(event, isLastPointerUp = false, spec = spec)
 
             MotionEvent.ACTION_UP -> {
-                val idx = event.actionIndex
-                touchMachine.onUp(
-                    pointerId = event.getPointerId(idx),
-                    isLastPointerUp = event.pointerCount <= 1,
-                    spec = spec,
-                )
+                dispatchPointerUp(event, isLastPointerUp = event.pointerCount <= 1, spec = spec)
                 performClick()
             }
 
@@ -637,7 +662,24 @@ class KeyboardView(context: Context) : View(context) {
 
         if (panelKeyIndex >= 0 && panelItemCount > 0) {
             drawSecondaryPanel(canvas)
+        } else if (previewKeyIndex >= 0 && !previewRect.isEmpty) {
+            drawKeyPreview(canvas)
         }
+    }
+
+    private fun drawKeyPreview(canvas: Canvas) {
+        previewRectF.set(previewRect)
+        fillPaint.color = palette.previewBackground
+        canvas.drawRoundRect(previewRectF, previewCornerRadiusPx, previewCornerRadiusPx, fillPaint)
+        borderPaint.color = palette.previewBorder
+        canvas.drawRoundRect(previewRectF, previewCornerRadiusPx, previewCornerRadiusPx, borderPaint)
+
+        textPaint.textSize = previewTextSize
+        textPaint.color = palette.previewText
+        canvas.save()
+        canvas.clipRect(previewRect)
+        canvas.drawText(previewLabel, previewTextX, previewBaselineY, textPaint)
+        canvas.restore()
     }
 
     private fun drawSecondaryPanel(canvas: Canvas) {
@@ -672,6 +714,7 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     private fun prepareSecondaryPanel(keyIndex: Int): Int {
+        clearPreviewState()
         val spec = activeSpec
         if (!geometry.isUsable || keyIndex !in 0 until spec.keyCount) return -1
         val count = spec.secondaryCount(keyIndex)
@@ -896,5 +939,116 @@ class KeyboardView(context: Context) : View(context) {
         functionalIconFilter = BlendModeColorFilter(palette.keyFunctionalContent, BlendMode.SRC_IN)
         actionIconFilter = BlendModeColorFilter(palette.keyActionContent, BlendMode.SRC_IN)
         shiftActiveIconFilter = BlendModeColorFilter(palette.keyShiftActiveContent, BlendMode.SRC_IN)
+    }
+
+    private fun dispatchPointerUp(event: MotionEvent, isLastPointerUp: Boolean, spec: LayoutSpec) {
+        val idx = event.actionIndex
+        val pid = event.getPointerId(idx)
+        val releasingPreviewKey = if (
+            touchMachine.mode == TouchMode.PRESSED &&
+            pid == touchMachine.activePointerId &&
+            previewKeyIndex == touchMachine.activeKeyIndex
+        ) {
+            previewKeyIndex
+        } else {
+            -1
+        }
+        val epochBefore = state.layoutEpoch
+        val genBefore = activeGeneration
+        touchMachine.onUp(
+            pointerId = pid,
+            isLastPointerUp = isLastPointerUp,
+            spec = spec,
+        )
+        if (releasingPreviewKey >= 0 &&
+            touchMachine.mode == TouchMode.IDLE &&
+            state.layoutEpoch == epochBefore &&
+            activeGeneration == genBefore &&
+            panelKeyIndex < 0
+        ) {
+            showPreviewForKey(releasingPreviewKey)
+            schedulePreviewDismiss()
+            invalidate()
+        }
+    }
+
+    private fun showPreviewForKey(keyIndex: Int) {
+        mainHandler.removeCallbacks(previewDismissRunnable)
+        val spec = activeSpec
+        if (!geometry.isUsable ||
+            panelKeyIndex >= 0 ||
+            keyIndex !in 0 until spec.keyCount ||
+            spec.noPreview(keyIndex)
+        ) {
+            clearPreviewState()
+            return
+        }
+        val label = spec.displayLabel(keyIndex)
+        if (label.isNullOrEmpty()) {
+            clearPreviewState()
+            return
+        }
+
+        val usableLeft = systemInsetLeft.coerceAtLeast(0)
+        val usableRight = (width - systemInsetRight).coerceAtLeast(usableLeft + 1)
+        val usableBottom = (height - systemInsetBottom).coerceAtLeast(1)
+        val keyW = geometry.visualRight(keyIndex) - geometry.visualLeft(keyIndex)
+        val previewW = max(keyW, (34f * density).toInt())
+            .coerceAtMost((usableRight - usableLeft).coerceAtLeast(1))
+        val anchorCenterX = (geometry.visualLeft(keyIndex) + geometry.visualRight(keyIndex)) / 2
+        val maxLeft = (usableRight - previewW).coerceAtLeast(usableLeft)
+        val previewLeft = (anchorCenterX - previewW / 2).coerceIn(usableLeft, maxLeft)
+        val previewRight = (previewLeft + previewW).coerceAtMost(usableRight)
+
+        val bubbleH = (geometry.rowHeightPx * 0.85f).toInt()
+            .coerceAtLeast((24f * density).toInt())
+            .coerceAtMost(usableBottom)
+        val previewBottom = geometry.visualBottom(keyIndex).coerceAtMost(usableBottom)
+        val previewTop = (geometry.visualTop(keyIndex) - bubbleH).coerceAtLeast(0)
+        if (previewRight <= previewLeft || previewBottom <= previewTop) {
+            clearPreviewState()
+            return
+        }
+
+        previewRect.set(previewLeft, previewTop, previewRight, previewBottom)
+        val cLeft = previewLeft + previewPadPx
+        val cRight = (previewRight - previewPadPx).coerceAtLeast(cLeft + 1)
+        val cTop = previewTop + previewPadPx
+        val cBottom = (minOf(previewTop + bubbleH, previewBottom) - previewPadPx).coerceAtLeast(cTop + 1)
+        val nominalSize = minOf((cBottom - cTop) * 0.68f, (cRight - cLeft) * 0.78f) *
+            (config.fontScalePercent / 100f)
+        val fitted = FittedLabels.fitSingleLabel(
+            text = label,
+            nominalSize = nominalSize,
+            rectLeft = cLeft,
+            rectTop = cTop,
+            rectRight = cRight,
+            rectBottom = cBottom,
+            rightAligned = false,
+            isBold = false,
+            measurer = measurer,
+            scratch = previewScratch,
+        )
+        previewKeyIndex = keyIndex
+        previewLabel = fitted.text
+        previewTextSize = fitted.textSize
+        previewTextX = fitted.x
+        previewBaselineY = fitted.baselineY
+    }
+
+    private fun schedulePreviewDismiss() {
+        mainHandler.removeCallbacks(previewDismissRunnable)
+        mainHandler.postDelayed(previewDismissRunnable, PREVIEW_DISMISS_DELAY_MS)
+    }
+
+    private fun clearPreviewState() {
+        mainHandler.removeCallbacks(previewDismissRunnable)
+        previewKeyIndex = -1
+        previewLabel = ""
+        previewRect.setEmpty()
+    }
+
+    companion object {
+        private const val PREVIEW_DISMISS_DELAY_MS = 60L
     }
 }
