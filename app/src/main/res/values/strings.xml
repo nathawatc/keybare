@@ -7,6 +7,7 @@
     <string name="settings_side_padding">Side padding</string>
     <string name="settings_portrait_bottom_padding">Portrait bottom padding</string>
     <string name="settings_landscape_bottom_padding">Landscape bottom padding</string>
+    <string name="settings_show_number_row">Show separate number row</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>

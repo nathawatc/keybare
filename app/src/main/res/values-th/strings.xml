@@ -7,6 +7,7 @@
     <string name="settings_side_padding">ระยะขอบด้านข้าง</string>
     <string name="settings_portrait_bottom_padding">ระยะขอบล่างแนวตั้ง</string>
     <string name="settings_landscape_bottom_padding">ระยะขอบล่างแนวนอน</string>
+    <string name="settings_show_number_row">แสดงแถวตัวเลขแยก</string>
     <string name="settings_theme">ธีม</string>
     <string name="settings_theme_system">ตามระบบ</string>
     <string name="settings_theme_light">สว่าง</string>

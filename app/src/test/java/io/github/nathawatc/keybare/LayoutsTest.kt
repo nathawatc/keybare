@@ -5,6 +5,7 @@ import android.view.inputmethod.EditorInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -148,7 +149,7 @@ class LayoutsTest {
 
     @Test
     fun thaiCombiningMarksCommitOnlyRawCodePointAndDisplayDottedCircle() {
-        for (spec in listOf(Layouts.TH_BASE, Layouts.TH_SHIFT)) {
+        for (spec in listOf(Layouts.TH_BASE, Layouts.TH_SHIFT, Layouts.TH_BASE_NUM, Layouts.TH_SHIFT_NUM)) {
             for (i in 0 until spec.keyCount) {
                 val out = spec.primaryOutput(i)
                 if (out != null && out.length == 1 && Character.getType(out[0]) == Character.NON_SPACING_MARK.toInt()) {
@@ -183,6 +184,8 @@ class LayoutsTest {
         val forceAsciiLayouts = listOf(
             Layouts.EN_BASE,
             Layouts.EN_SHIFT,
+            Layouts.EN_BASE_NUM,
+            Layouts.EN_SHIFT_NUM,
             Layouts.SYM_BASE,
             Layouts.SYM_SHIFT_ASCII,
             Layouts.NUM_PLAIN,
@@ -261,6 +264,60 @@ class LayoutsTest {
         state.onShiftTapped(400L)
         assertEquals(Layouts.SYM_SHIFT_ASCII, Layouts.resolve(state))
         assertNotEquals(Layouts.SYM_SHIFT, Layouts.resolve(state))
+    }
+
+    @Test
+    fun separateNumberRowLayoutsProvideDigitsHideRedundantHintsAndResolveCleanly() {
+        assertEquals(5, Layouts.EN_BASE_NUM.rowCount)
+        assertEquals(5, Layouts.EN_SHIFT_NUM.rowCount)
+        assertEquals(6, Layouts.TH_BASE_NUM.rowCount)
+        assertEquals(6, Layouts.TH_SHIFT_NUM.rowCount)
+
+        val expectedDigits = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+        assertEquals(expectedDigits, rowOutputs(Layouts.EN_BASE_NUM, 0))
+        assertEquals(expectedDigits, rowOutputs(Layouts.EN_SHIFT_NUM, 0))
+        assertEquals(expectedDigits, rowOutputs(Layouts.TH_BASE_NUM, 0))
+        assertEquals(expectedDigits, rowOutputs(Layouts.TH_SHIFT_NUM, 0))
+
+        // EN number-row layout shifts q..p to row 1 and omits redundant digit hints/secondaries.
+        assertEquals(listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"), rowOutputs(Layouts.EN_BASE_NUM, 1))
+        val qIdx = (0 until Layouts.EN_BASE_NUM.keyCount).first { Layouts.EN_BASE_NUM.primaryOutput(it) == "q" }
+        assertNull(Layouts.EN_BASE_NUM.hintLabel(qIdx))
+        assertEquals(0, Layouts.EN_BASE_NUM.secondaryCount(qIdx))
+
+        // TH number-row exposes Thai digits on long-press of 1..0 and hides redundant hints on / ภ ถ ...
+        val thaiDigits = listOf("\u0E51", "\u0E52", "\u0E53", "\u0E54", "\u0E55", "\u0E56", "\u0E57", "\u0E58", "\u0E59", "\u0E50")
+        for (i in 0 until 10) {
+            assertEquals(1, Layouts.TH_BASE_NUM.secondaryCount(i))
+            assertEquals(thaiDigits[i], Layouts.TH_BASE_NUM.secondaryOutput(i, 0))
+        }
+        val slashIdx = (0 until Layouts.TH_BASE_NUM.keyCount).first { Layouts.TH_BASE_NUM.primaryOutput(it) == "/" }
+        assertNull(Layouts.TH_BASE_NUM.hintLabel(slashIdx))
+        assertEquals(0, Layouts.TH_BASE_NUM.secondaryCount(slashIdx))
+        val hyphenIdx = (0 until Layouts.TH_BASE_NUM.keyCount).first { Layouts.TH_BASE_NUM.primaryOutput(it) == "-" }
+        assertNull(Layouts.TH_BASE_NUM.hintLabel(hyphenIdx))
+        assertEquals(listOf("_"), (0 until Layouts.TH_BASE_NUM.secondaryCount(hyphenIdx)).map { Layouts.TH_BASE_NUM.secondaryOutput(hyphenIdx, it) })
+
+        val state = KeyboardState()
+        state.onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+        assertEquals(Layouts.EN_BASE_NUM, Layouts.resolve(state, showNumberRow = true))
+        state.onShiftTapped(100L)
+        assertEquals(Layouts.EN_SHIFT_NUM, Layouts.resolve(state, showNumberRow = true))
+        state.onToggleLanguage()
+        assertEquals(Layouts.TH_BASE_NUM, Layouts.resolve(state, showNumberRow = true))
+        state.onShiftTapped(200L)
+        assertEquals(Layouts.TH_SHIFT_NUM, Layouts.resolve(state, showNumberRow = true))
+
+        // IME_FLAG_FORCE_ASCII with Thai active + showNumberRow uses EN_*_NUM.
+        val forceAsciiSpec = EditorFieldSpec.fromRaw(
+            InputType.TYPE_CLASS_TEXT,
+            EditorInfo.IME_FLAG_FORCE_ASCII,
+            0,
+            false,
+            0,
+        )
+        state.onStartInput(forceAsciiSpec, SubtypeId.TH_TH)
+        assertEquals(Layouts.EN_BASE_NUM, Layouts.resolve(state, showNumberRow = true))
     }
 
     private fun rowOutputs(spec: LayoutSpec, row: Int): List<String?> =

@@ -13,7 +13,7 @@ class ConfigStoreTest {
     }
 
     @Test
-    fun saveAndLoadRoundTripsExactSixSettings() {
+    fun saveAndLoadRoundTripsExactSevenSettings() {
         val prefs = InMemorySharedPreferences()
         val store = ConfigStore(prefs)
         val saved = Config(
@@ -23,6 +23,7 @@ class ConfigStoreTest {
             portraitBottomPaddingPercent = 3,
             landscapeBottomPaddingPercent = 9,
             themeMode = ThemeMode.DARK,
+            showNumberRow = true,
         )
         store.save(saved)
         assertEquals(saved, store.load())
@@ -34,6 +35,7 @@ class ConfigStoreTest {
                 ConfigStore.KEY_PORTRAIT_BOTTOM_PADDING_PERCENT,
                 ConfigStore.KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT,
                 ConfigStore.KEY_THEME_MODE,
+                ConfigStore.KEY_SHOW_NUMBER_ROW,
             ),
             prefs.all.keys,
         )
@@ -48,6 +50,7 @@ class ConfigStoreTest {
         prefs.data[ConfigStore.KEY_PORTRAIT_BOTTOM_PADDING_PERCENT] = -2
         prefs.data[ConfigStore.KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT] = 8
         prefs.data[ConfigStore.KEY_THEME_MODE] = 12345
+        prefs.data[ConfigStore.KEY_SHOW_NUMBER_ROW] = "not_a_boolean"
 
         val loaded = ConfigStore(prefs).load()
         assertEquals(Config.DEFAULT_HEIGHT_PERCENT, loaded.heightPercent)
@@ -56,6 +59,7 @@ class ConfigStoreTest {
         assertEquals(Config.DEFAULT_PORTRAIT_BOTTOM_PADDING_PERCENT, loaded.portraitBottomPaddingPercent)
         assertEquals(8, loaded.landscapeBottomPaddingPercent)
         assertEquals(ThemeMode.SYSTEM, loaded.themeMode)
+        assertEquals(false, loaded.showNumberRow)
     }
 
     @Test

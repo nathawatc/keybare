@@ -13,25 +13,28 @@ class ConfigTest {
         assertEquals(0, config.portraitBottomPaddingPercent)
         assertEquals(0, config.landscapeBottomPaddingPercent)
         assertEquals(ThemeMode.SYSTEM, config.themeMode)
+        assertEquals(false, config.showNumberRow)
     }
 
     @Test
     fun validBoundaryValuesAreAccepted() {
-        val minConfig = Config.fromRaw(20, 50, 0, 0, 0, "LIGHT")
+        val minConfig = Config.fromRaw(20, 50, 0, 0, 0, "LIGHT", showNumberRow = false)
         assertEquals(20, minConfig.heightPercent)
         assertEquals(50, minConfig.fontScalePercent)
         assertEquals(0, minConfig.sidePaddingPercent)
         assertEquals(0, minConfig.portraitBottomPaddingPercent)
         assertEquals(0, minConfig.landscapeBottomPaddingPercent)
         assertEquals(ThemeMode.LIGHT, minConfig.themeMode)
+        assertEquals(false, minConfig.showNumberRow)
 
-        val maxConfig = Config.fromRaw(50, 100, 8, 8, 12, "DARK")
+        val maxConfig = Config.fromRaw(50, 100, 8, 8, 12, "DARK", showNumberRow = true)
         assertEquals(50, maxConfig.heightPercent)
         assertEquals(100, maxConfig.fontScalePercent)
         assertEquals(8, maxConfig.sidePaddingPercent)
         assertEquals(8, maxConfig.portraitBottomPaddingPercent)
         assertEquals(12, maxConfig.landscapeBottomPaddingPercent)
         assertEquals(ThemeMode.DARK, maxConfig.themeMode)
+        assertEquals(true, maxConfig.showNumberRow)
     }
 
     @Test

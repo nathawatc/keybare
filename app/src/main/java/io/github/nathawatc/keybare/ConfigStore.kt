@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 
 /**
- * Persists the six appearance settings and the active language enum (`EN_US` / `TH_TH`)
+ * Persists the seven appearance settings and the active language enum (`EN_US` / `TH_TH`)
  * in device-protected [SharedPreferences] so Direct Boot works before credential-protected
  * storage is unlocked. Never stores user text.
  */
@@ -29,6 +29,7 @@ class ConfigStore internal constructor(
             Config.DEFAULT_LANDSCAPE_BOTTOM_PADDING_PERCENT,
         )
         val themeName = readString(KEY_THEME_MODE)
+        val showNumberRow = readBoolean(KEY_SHOW_NUMBER_ROW, Config.DEFAULT_SHOW_NUMBER_ROW)
         return Config.fromRaw(
             heightPercent = height,
             fontScalePercent = fontScale,
@@ -36,6 +37,7 @@ class ConfigStore internal constructor(
             portraitBottomPaddingPercent = portraitBottom,
             landscapeBottomPaddingPercent = landscapeBottom,
             themeName = themeName,
+            showNumberRow = showNumberRow,
         )
     }
 
@@ -47,6 +49,7 @@ class ConfigStore internal constructor(
             .putInt(KEY_PORTRAIT_BOTTOM_PADDING_PERCENT, config.portraitBottomPaddingPercent)
             .putInt(KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT, config.landscapeBottomPaddingPercent)
             .putString(KEY_THEME_MODE, config.themeMode.name)
+            .putBoolean(KEY_SHOW_NUMBER_ROW, config.showNumberRow)
             .apply()
     }
 
@@ -71,6 +74,12 @@ class ConfigStore internal constructor(
         null
     }
 
+    private fun readBoolean(key: String, default: Boolean): Boolean = try {
+        prefs.getBoolean(key, default)
+    } catch (_: ClassCastException) {
+        default
+    }
+
     companion object {
         const val PREFS_NAME = "keybare_config"
         const val KEY_HEIGHT_PERCENT = "height_percent"
@@ -79,6 +88,7 @@ class ConfigStore internal constructor(
         const val KEY_PORTRAIT_BOTTOM_PADDING_PERCENT = "portrait_bottom_padding_percent"
         const val KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT = "landscape_bottom_padding_percent"
         const val KEY_THEME_MODE = "theme_mode"
+        const val KEY_SHOW_NUMBER_ROW = "show_number_row"
         const val KEY_ACTIVE_LANGUAGE = "active_language"
     }
 }

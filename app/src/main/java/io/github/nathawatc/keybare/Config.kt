@@ -15,6 +15,7 @@ data class Config(
     val portraitBottomPaddingPercent: Int = DEFAULT_PORTRAIT_BOTTOM_PADDING_PERCENT,
     val landscapeBottomPaddingPercent: Int = DEFAULT_LANDSCAPE_BOTTOM_PADDING_PERCENT,
     val themeMode: ThemeMode = DEFAULT_THEME_MODE,
+    val showNumberRow: Boolean = DEFAULT_SHOW_NUMBER_ROW,
 ) {
     init {
         require(heightPercent in MIN_HEIGHT_PERCENT..MAX_HEIGHT_PERCENT)
@@ -50,6 +51,7 @@ data class Config(
         const val DEFAULT_LANDSCAPE_BOTTOM_PADDING_PERCENT = 0
 
         val DEFAULT_THEME_MODE = ThemeMode.SYSTEM
+        const val DEFAULT_SHOW_NUMBER_ROW = false
 
         /** Sanitizes persisted raw values, falling back to defaults for any out-of-range input. */
         fun fromRaw(
@@ -59,6 +61,7 @@ data class Config(
             portraitBottomPaddingPercent: Int,
             landscapeBottomPaddingPercent: Int,
             themeName: String?,
+            showNumberRow: Boolean = DEFAULT_SHOW_NUMBER_ROW,
         ): Config = Config(
             heightPercent = sanitize(heightPercent, MIN_HEIGHT_PERCENT, MAX_HEIGHT_PERCENT, DEFAULT_HEIGHT_PERCENT),
             fontScalePercent = sanitize(fontScalePercent, MIN_FONT_SCALE_PERCENT, MAX_FONT_SCALE_PERCENT, DEFAULT_FONT_SCALE_PERCENT),
@@ -76,6 +79,7 @@ data class Config(
                 DEFAULT_LANDSCAPE_BOTTOM_PADDING_PERCENT,
             ),
             themeMode = ThemeMode.entries.firstOrNull { it.name == themeName } ?: DEFAULT_THEME_MODE,
+            showNumberRow = showNumberRow,
         )
 
         private fun sanitize(value: Int, min: Int, max: Int, default: Int): Int =

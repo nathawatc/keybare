@@ -11,10 +11,11 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 
 /**
- * Native programmatic settings activity for Keybare's six appearance settings.
+ * Native programmatic settings activity for Keybare's seven appearance settings.
  * Persists directly to device-protected preferences without AndroidX or fragment dependencies.
  */
 class SettingsActivity : Activity() {
@@ -122,6 +123,25 @@ class SettingsActivity : Activity() {
             currentConfig = currentConfig.copy(landscapeBottomPaddingPercent = value)
             store.save(currentConfig)
         }
+
+        val numberRowSwitch = Switch(this).apply {
+            text = getString(R.string.settings_show_number_row)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            isChecked = currentConfig.showNumberRow
+            setOnCheckedChangeListener { _, isChecked ->
+                if (isChecked != currentConfig.showNumberRow) {
+                    currentConfig = currentConfig.copy(showNumberRow = isChecked)
+                    store.save(currentConfig)
+                }
+            }
+        }
+        val switchParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            bottomMargin = itemGap
+        }
+        container.addView(numberRowSwitch, switchParams)
 
         val themeLabel = TextView(this).apply {
             text = getString(R.string.settings_theme)

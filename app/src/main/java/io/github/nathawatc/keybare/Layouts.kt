@@ -20,9 +20,13 @@ object Layouts {
 
     val EN_BASE: LayoutSpec = buildEnglishLayout(id = "EN_BASE", shifted = false)
     val EN_SHIFT: LayoutSpec = buildEnglishLayout(id = "EN_SHIFT", shifted = true)
+    val EN_BASE_NUM: LayoutSpec = buildEnglishLayout(id = "EN_BASE_NUM", shifted = false, withNumberRow = true)
+    val EN_SHIFT_NUM: LayoutSpec = buildEnglishLayout(id = "EN_SHIFT_NUM", shifted = true, withNumberRow = true)
 
     val TH_BASE: LayoutSpec = buildThaiBaseLayout()
     val TH_SHIFT: LayoutSpec = buildThaiShiftLayout()
+    val TH_BASE_NUM: LayoutSpec = buildThaiBaseLayout(withNumberRow = true)
+    val TH_SHIFT_NUM: LayoutSpec = buildThaiShiftLayout(withNumberRow = true)
 
     val SYM_BASE: LayoutSpec = buildSymbolsBaseLayout()
     val SYM_SHIFT: LayoutSpec = buildSymbolsShiftLayout(forceAscii = false)
@@ -38,13 +42,24 @@ object Layouts {
     val NUM_TIME: LayoutSpec = buildNumericTime()
     val NUM_DATETIME: LayoutSpec = buildNumericDatetime()
 
-    /** Resolves the immutable layout corresponding to [state]. */
-    fun resolve(state: KeyboardState): LayoutSpec = when (state.page) {
+    /** Resolves the immutable layout corresponding to [state] and number-row preference. */
+    fun resolve(state: KeyboardState, showNumberRow: Boolean = false): LayoutSpec = when (state.page) {
         KeyboardPage.ALPHABET -> {
             val isShifted = state.shiftState != ShiftState.OFF
             when (state.effectiveAlphabetSubtype) {
-                SubtypeId.EN_US -> if (isShifted) EN_SHIFT else EN_BASE
-                SubtypeId.TH_TH -> if (isShifted) TH_SHIFT else TH_BASE
+                SubtypeId.EN_US -> when {
+                    showNumberRow && isShifted -> EN_SHIFT_NUM
+                    showNumberRow -> EN_BASE_NUM
+                    isShifted -> EN_SHIFT
+                    else -> EN_BASE
+                }
+
+                SubtypeId.TH_TH -> when {
+                    showNumberRow && isShifted -> TH_SHIFT_NUM
+                    showNumberRow -> TH_BASE_NUM
+                    isShifted -> TH_SHIFT
+                    else -> TH_BASE
+                }
             }
         }
 
@@ -70,18 +85,45 @@ object Layouts {
         }
     }
 
-    private fun buildEnglishLayout(id: String, shifted: Boolean): LayoutSpec {
-        val b = LayoutBuilder(id, rowCount = 4)
+    private fun appendNumberRow(b: LayoutBuilder, withThaiSecondaries: Boolean) {
+        val asciiDigits = arrayOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+        val thaiDigits = arrayOf(
+            "\u0E51", "\u0E52", "\u0E53", "\u0E54", "\u0E55",
+            "\u0E56", "\u0E57", "\u0E58", "\u0E59", "\u0E50",
+        )
+        for (i in asciiDigits.indices) {
+            val d = asciiDigits[i]
+            b.text(
+                row = 0,
+                output = d,
+                secondaries = if (withThaiSecondaries) arrayOf(thaiDigits[i]) else null,
+                width = 100,
+                a11y = "Digit $d",
+            )
+        }
+    }
+
+    private fun buildEnglishLayout(
+        id: String,
+        shifted: Boolean,
+        withNumberRow: Boolean = false,
+    ): LayoutSpec {
+        val rowOffset = if (withNumberRow) 1 else 0
+        val b = LayoutBuilder(id, rowCount = 4 + rowOffset)
+        if (withNumberRow) {
+            appendNumberRow(b, withThaiSecondaries = false)
+        }
+
         val row0 = arrayOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
         val row0Digits = arrayOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
         for (i in row0.indices) {
             val ch = if (shifted) row0[i].uppercase() else row0[i]
             val digit = row0Digits[i]
             b.text(
-                row = 0,
+                row = rowOffset,
                 output = ch,
-                hint = digit,
-                secondaries = arrayOf(digit),
+                hint = if (withNumberRow) null else digit,
+                secondaries = if (withNumberRow) null else arrayOf(digit),
                 width = 100,
                 a11y = englishLetterDescription(ch),
             )
@@ -90,197 +132,224 @@ object Layouts {
         val row1 = arrayOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
         for (letter in row1) {
             val ch = if (shifted) letter.uppercase() else letter
-            b.text(row = 1, output = ch, width = 100, a11y = englishLetterDescription(ch))
+            b.text(row = 1 + rowOffset, output = ch, width = 100, a11y = englishLetterDescription(ch))
         }
 
-        b.functional(row = 2, kind = KEY_SHIFT, label = "\u21E7", compact = "\u21E7", width = 150, a11y = "Shift")
+        b.functional(row = 2 + rowOffset, kind = KEY_SHIFT, label = "\u21E7", compact = "\u21E7", width = 150, a11y = "Shift")
         val row2 = arrayOf("z", "x", "c", "v", "b", "n", "m")
         for (letter in row2) {
             val ch = if (shifted) letter.uppercase() else letter
-            b.text(row = 2, output = ch, width = 100, a11y = englishLetterDescription(ch))
+            b.text(row = 2 + rowOffset, output = ch, width = 100, a11y = englishLetterDescription(ch))
         }
-        b.delete(row = 2, width = 150)
+        b.delete(row = 2 + rowOffset, width = 150)
 
-        b.functional(row = 3, kind = KEY_SYMBOLS, label = "?123", compact = "123", width = 150, a11y = "Symbols")
-        b.functional(row = 3, kind = KEY_LANGUAGE, label = "EN", compact = "EN", width = 110, a11y = "Switch language")
+        b.functional(row = 3 + rowOffset, kind = KEY_SYMBOLS, label = "?123", compact = "123", width = 150, a11y = "Symbols")
+        b.functional(row = 3 + rowOffset, kind = KEY_LANGUAGE, label = "EN", compact = "EN", width = 110, a11y = "Switch language")
         b.text(
-            row = 3,
+            row = 3 + rowOffset,
             output = ",",
             secondaries = arrayOf(";", ":"),
             width = 90,
             a11y = "Comma",
         )
-        b.space(row = 3, label = "English", width = 410)
+        b.space(row = 3 + rowOffset, label = "English", width = 410)
         b.text(
-            row = 3,
+            row = 3 + rowOffset,
             output = ".",
             hint = "?",
             secondaries = arrayOf("?", "!", ",", ":", ";", "'", "\"", "-", "/", "@"),
             width = 90,
             a11y = "Period",
         )
-        b.enter(row = 3, width = 150)
+        b.enter(row = 3 + rowOffset, width = 150)
         return b.build()
     }
 
-    private fun buildThaiBaseLayout(): LayoutSpec {
-        val b = LayoutBuilder("TH_BASE", rowCount = 5)
+    private fun buildThaiBaseLayout(withNumberRow: Boolean = false): LayoutSpec {
+        val rowOffset = if (withNumberRow) 1 else 0
+        val id = if (withNumberRow) "TH_BASE_NUM" else "TH_BASE"
+        val b = LayoutBuilder(id, rowCount = 5 + rowOffset)
+        if (withNumberRow) {
+            appendNumberRow(b, withThaiSecondaries = true)
+        }
         val thaiSignsOutputs = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", "\u0E4E")
         val thaiSignsLabels = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", DOTTED_CIRCLE + "\u0E4E")
 
-        // Row 0: ๅ / - ภ ถ ุ ึ ค ต จ ข ช
+        fun digitHint(digit: String): String? = if (withNumberRow) null else digit
+        fun digitAndThaiSecondaries(asciiDigit: String, thaiDigit: String): Array<String>? =
+            if (withNumberRow) null else arrayOf(asciiDigit, thaiDigit)
+
+        // Row 0 (+offset): ๅ / - ภ ถ ุ ึ ค ต จ ข ช
         b.text(
-            row = 0,
+            row = rowOffset,
             output = "\u0E45",
             secondaries = thaiSignsOutputs,
             secondaryLabels = thaiSignsLabels,
             width = 100,
             a11y = thaiDescription("\u0E45"),
         )
-        b.text(row = 0, output = "/", hint = "1", secondaries = arrayOf("1", "\u0E51"), width = 100, a11y = "Slash")
-        b.text(row = 0, output = "-", hint = "2", secondaries = arrayOf("2", "\u0E52", "_"), width = 100, a11y = "Hyphen")
-        b.text(row = 0, output = "\u0E20", hint = "3", secondaries = arrayOf("3", "\u0E53"), width = 100, a11y = thaiDescription("\u0E20"))
-        b.text(row = 0, output = "\u0E16", hint = "4", secondaries = arrayOf("4", "\u0E54"), width = 100, a11y = thaiDescription("\u0E16"))
-        b.thaiMark(row = 0, mark = "\u0E38", width = 100)
-        b.thaiMark(row = 0, mark = "\u0E36", width = 100)
-        b.text(row = 0, output = "\u0E04", hint = "5", secondaries = arrayOf("5", "\u0E55"), width = 100, a11y = thaiDescription("\u0E04"))
-        b.text(row = 0, output = "\u0E15", hint = "6", secondaries = arrayOf("6", "\u0E56"), width = 100, a11y = thaiDescription("\u0E15"))
-        b.text(row = 0, output = "\u0E08", hint = "7", secondaries = arrayOf("7", "\u0E57"), width = 100, a11y = thaiDescription("\u0E08"))
-        b.text(row = 0, output = "\u0E02", hint = "8", secondaries = arrayOf("8", "\u0E58"), width = 100, a11y = thaiDescription("\u0E02"))
-        b.text(row = 0, output = "\u0E0A", hint = "9", secondaries = arrayOf("9", "\u0E59"), width = 100, a11y = thaiDescription("\u0E0A"))
+        b.text(row = rowOffset, output = "/", hint = digitHint("1"), secondaries = digitAndThaiSecondaries("1", "\u0E51"), width = 100, a11y = "Slash")
+        b.text(
+            row = rowOffset,
+            output = "-",
+            hint = digitHint("2"),
+            secondaries = if (withNumberRow) arrayOf("_") else arrayOf("2", "\u0E52", "_"),
+            width = 100,
+            a11y = "Hyphen",
+        )
+        b.text(row = rowOffset, output = "\u0E20", hint = digitHint("3"), secondaries = digitAndThaiSecondaries("3", "\u0E53"), width = 100, a11y = thaiDescription("\u0E20"))
+        b.text(row = rowOffset, output = "\u0E16", hint = digitHint("4"), secondaries = digitAndThaiSecondaries("4", "\u0E54"), width = 100, a11y = thaiDescription("\u0E16"))
+        b.thaiMark(row = rowOffset, mark = "\u0E38", width = 100)
+        b.thaiMark(row = rowOffset, mark = "\u0E36", width = 100)
+        b.text(row = rowOffset, output = "\u0E04", hint = digitHint("5"), secondaries = digitAndThaiSecondaries("5", "\u0E55"), width = 100, a11y = thaiDescription("\u0E04"))
+        b.text(row = rowOffset, output = "\u0E15", hint = digitHint("6"), secondaries = digitAndThaiSecondaries("6", "\u0E56"), width = 100, a11y = thaiDescription("\u0E15"))
+        b.text(row = rowOffset, output = "\u0E08", hint = digitHint("7"), secondaries = digitAndThaiSecondaries("7", "\u0E57"), width = 100, a11y = thaiDescription("\u0E08"))
+        b.text(row = rowOffset, output = "\u0E02", hint = digitHint("8"), secondaries = digitAndThaiSecondaries("8", "\u0E58"), width = 100, a11y = thaiDescription("\u0E02"))
+        b.text(row = rowOffset, output = "\u0E0A", hint = digitHint("9"), secondaries = digitAndThaiSecondaries("9", "\u0E59"), width = 100, a11y = thaiDescription("\u0E0A"))
 
-        // Row 1: ๆ ไ ำ พ ะ ั ี ร น ย บ ล
-        b.text(row = 1, output = "\u0E46", hint = "0", secondaries = arrayOf("0", "\u0E50"), width = 100, a11y = thaiDescription("\u0E46"))
-        b.text(row = 1, output = "\u0E44", width = 100, a11y = thaiDescription("\u0E44"))
-        b.text(row = 1, output = "\u0E33", width = 100, a11y = thaiDescription("\u0E33"))
-        b.text(row = 1, output = "\u0E1E", width = 100, a11y = thaiDescription("\u0E1E"))
-        b.text(row = 1, output = "\u0E30", width = 100, a11y = thaiDescription("\u0E30"))
-        b.thaiMark(row = 1, mark = "\u0E31", width = 100)
-        b.thaiMark(row = 1, mark = "\u0E35", width = 100)
-        b.text(row = 1, output = "\u0E23", width = 100, a11y = thaiDescription("\u0E23"))
-        b.text(row = 1, output = "\u0E19", width = 100, a11y = thaiDescription("\u0E19"))
-        b.text(row = 1, output = "\u0E22", width = 100, a11y = thaiDescription("\u0E22"))
-        b.text(row = 1, output = "\u0E1A", width = 100, a11y = thaiDescription("\u0E1A"))
-        b.text(row = 1, output = "\u0E25", width = 100, a11y = thaiDescription("\u0E25"))
+        // Row 1 (+offset): ๆ ไ ำ พ ะ ั ี ร น ย บ ล
+        val r1 = 1 + rowOffset
+        b.text(row = r1, output = "\u0E46", hint = digitHint("0"), secondaries = digitAndThaiSecondaries("0", "\u0E50"), width = 100, a11y = thaiDescription("\u0E46"))
+        b.text(row = r1, output = "\u0E44", width = 100, a11y = thaiDescription("\u0E44"))
+        b.text(row = r1, output = "\u0E33", width = 100, a11y = thaiDescription("\u0E33"))
+        b.text(row = r1, output = "\u0E1E", width = 100, a11y = thaiDescription("\u0E1E"))
+        b.text(row = r1, output = "\u0E30", width = 100, a11y = thaiDescription("\u0E30"))
+        b.thaiMark(row = r1, mark = "\u0E31", width = 100)
+        b.thaiMark(row = r1, mark = "\u0E35", width = 100)
+        b.text(row = r1, output = "\u0E23", width = 100, a11y = thaiDescription("\u0E23"))
+        b.text(row = r1, output = "\u0E19", width = 100, a11y = thaiDescription("\u0E19"))
+        b.text(row = r1, output = "\u0E22", width = 100, a11y = thaiDescription("\u0E22"))
+        b.text(row = r1, output = "\u0E1A", width = 100, a11y = thaiDescription("\u0E1A"))
+        b.text(row = r1, output = "\u0E25", width = 100, a11y = thaiDescription("\u0E25"))
 
-        // Row 2: ฟ ห ก ด เ ้ ่ า ส ว ง ฃ
-        b.text(row = 2, output = "\u0E1F", width = 100, a11y = thaiDescription("\u0E1F"))
-        b.text(row = 2, output = "\u0E2B", width = 100, a11y = thaiDescription("\u0E2B"))
-        b.text(row = 2, output = "\u0E01", width = 100, a11y = thaiDescription("\u0E01"))
-        b.text(row = 2, output = "\u0E14", width = 100, a11y = thaiDescription("\u0E14"))
-        b.text(row = 2, output = "\u0E40", width = 100, a11y = thaiDescription("\u0E40"))
-        b.thaiMark(row = 2, mark = "\u0E49", width = 100)
-        b.thaiMark(row = 2, mark = "\u0E48", width = 100)
-        b.text(row = 2, output = "\u0E32", width = 100, a11y = thaiDescription("\u0E32"))
-        b.text(row = 2, output = "\u0E2A", width = 100, a11y = thaiDescription("\u0E2A"))
-        b.text(row = 2, output = "\u0E27", width = 100, a11y = thaiDescription("\u0E27"))
-        b.text(row = 2, output = "\u0E07", width = 100, a11y = thaiDescription("\u0E07"))
-        b.text(row = 2, output = "\u0E03", width = 100, a11y = thaiDescription("\u0E03"))
+        // Row 2 (+offset): ฟ ห ก ด เ ้ ่ า ส ว ง ฃ
+        val r2 = 2 + rowOffset
+        b.text(row = r2, output = "\u0E1F", width = 100, a11y = thaiDescription("\u0E1F"))
+        b.text(row = r2, output = "\u0E2B", width = 100, a11y = thaiDescription("\u0E2B"))
+        b.text(row = r2, output = "\u0E01", width = 100, a11y = thaiDescription("\u0E01"))
+        b.text(row = r2, output = "\u0E14", width = 100, a11y = thaiDescription("\u0E14"))
+        b.text(row = r2, output = "\u0E40", width = 100, a11y = thaiDescription("\u0E40"))
+        b.thaiMark(row = r2, mark = "\u0E49", width = 100)
+        b.thaiMark(row = r2, mark = "\u0E48", width = 100)
+        b.text(row = r2, output = "\u0E32", width = 100, a11y = thaiDescription("\u0E32"))
+        b.text(row = r2, output = "\u0E2A", width = 100, a11y = thaiDescription("\u0E2A"))
+        b.text(row = r2, output = "\u0E27", width = 100, a11y = thaiDescription("\u0E27"))
+        b.text(row = r2, output = "\u0E07", width = 100, a11y = thaiDescription("\u0E07"))
+        b.text(row = r2, output = "\u0E03", width = 100, a11y = thaiDescription("\u0E03"))
 
-        // Row 3: SHIFT ผ ป แ อ ิ ื ท ม ใ ฝ DELETE
-        b.functional(row = 3, kind = KEY_SHIFT, label = "\u21E7", compact = "\u21E7", width = 100, a11y = "Shift")
-        b.text(row = 3, output = "\u0E1C", width = 100, a11y = thaiDescription("\u0E1C"))
-        b.text(row = 3, output = "\u0E1B", width = 100, a11y = thaiDescription("\u0E1B"))
-        b.text(row = 3, output = "\u0E41", width = 100, a11y = thaiDescription("\u0E41"))
-        b.text(row = 3, output = "\u0E2D", width = 100, a11y = thaiDescription("\u0E2D"))
-        b.thaiMark(row = 3, mark = "\u0E34", width = 100)
-        b.thaiMark(row = 3, mark = "\u0E37", width = 100)
-        b.text(row = 3, output = "\u0E17", width = 100, a11y = thaiDescription("\u0E17"))
-        b.text(row = 3, output = "\u0E21", width = 100, a11y = thaiDescription("\u0E21"))
-        b.text(row = 3, output = "\u0E43", width = 100, a11y = thaiDescription("\u0E43"))
-        b.text(row = 3, output = "\u0E1D", width = 100, a11y = thaiDescription("\u0E1D"))
-        b.delete(row = 3, width = 100)
+        // Row 3 (+offset): SHIFT ผ ป แ อ ิ ื ท ม ใ ฝ DELETE
+        val r3 = 3 + rowOffset
+        b.functional(row = r3, kind = KEY_SHIFT, label = "\u21E7", compact = "\u21E7", width = 100, a11y = "Shift")
+        b.text(row = r3, output = "\u0E1C", width = 100, a11y = thaiDescription("\u0E1C"))
+        b.text(row = r3, output = "\u0E1B", width = 100, a11y = thaiDescription("\u0E1B"))
+        b.text(row = r3, output = "\u0E41", width = 100, a11y = thaiDescription("\u0E41"))
+        b.text(row = r3, output = "\u0E2D", width = 100, a11y = thaiDescription("\u0E2D"))
+        b.thaiMark(row = r3, mark = "\u0E34", width = 100)
+        b.thaiMark(row = r3, mark = "\u0E37", width = 100)
+        b.text(row = r3, output = "\u0E17", width = 100, a11y = thaiDescription("\u0E17"))
+        b.text(row = r3, output = "\u0E21", width = 100, a11y = thaiDescription("\u0E21"))
+        b.text(row = r3, output = "\u0E43", width = 100, a11y = thaiDescription("\u0E43"))
+        b.text(row = r3, output = "\u0E1D", width = 100, a11y = thaiDescription("\u0E1D"))
+        b.delete(row = r3, width = 100)
 
-        appendThaiActionRow(b)
+        appendThaiActionRow(b, row = 4 + rowOffset)
         return b.build()
     }
 
-    private fun buildThaiShiftLayout(): LayoutSpec {
-        val b = LayoutBuilder("TH_SHIFT", rowCount = 5)
+    private fun buildThaiShiftLayout(withNumberRow: Boolean = false): LayoutSpec {
+        val rowOffset = if (withNumberRow) 1 else 0
+        val id = if (withNumberRow) "TH_SHIFT_NUM" else "TH_SHIFT"
+        val b = LayoutBuilder(id, rowCount = 5 + rowOffset)
+        if (withNumberRow) {
+            appendNumberRow(b, withThaiSecondaries = true)
+        }
         val thaiSignsOutputs = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", "\u0E4E")
         val thaiSignsLabels = arrayOf("\u0E4F", "\u0E5A", "\u0E5B", DOTTED_CIRCLE + "\u0E4E")
 
-        // Row 0: + ๑ ๒ ๓ ๔ ู ฿ ๕ ๖ ๗ ๘ ๙
-        b.text(row = 0, output = "+", width = 100, a11y = "Plus")
-        b.text(row = 0, output = "\u0E51", width = 100, a11y = thaiDescription("\u0E51"))
-        b.text(row = 0, output = "\u0E52", width = 100, a11y = thaiDescription("\u0E52"))
-        b.text(row = 0, output = "\u0E53", width = 100, a11y = thaiDescription("\u0E53"))
-        b.text(row = 0, output = "\u0E54", width = 100, a11y = thaiDescription("\u0E54"))
-        b.thaiMark(row = 0, mark = "\u0E39", width = 100)
-        b.text(row = 0, output = "\u0E3F", width = 100, a11y = "Thai Baht sign")
-        b.text(row = 0, output = "\u0E55", width = 100, a11y = thaiDescription("\u0E55"))
-        b.text(row = 0, output = "\u0E56", width = 100, a11y = thaiDescription("\u0E56"))
-        b.text(row = 0, output = "\u0E57", width = 100, a11y = thaiDescription("\u0E57"))
-        b.text(row = 0, output = "\u0E58", width = 100, a11y = thaiDescription("\u0E58"))
-        b.text(row = 0, output = "\u0E59", width = 100, a11y = thaiDescription("\u0E59"))
+        // Row 0 (+offset): + ๑ ๒ ๓ ๔ ู ฿ ๕ ๖ ๗ ๘ ๙
+        b.text(row = rowOffset, output = "+", width = 100, a11y = "Plus")
+        b.text(row = rowOffset, output = "\u0E51", width = 100, a11y = thaiDescription("\u0E51"))
+        b.text(row = rowOffset, output = "\u0E52", width = 100, a11y = thaiDescription("\u0E52"))
+        b.text(row = rowOffset, output = "\u0E53", width = 100, a11y = thaiDescription("\u0E53"))
+        b.text(row = rowOffset, output = "\u0E54", width = 100, a11y = thaiDescription("\u0E54"))
+        b.thaiMark(row = rowOffset, mark = "\u0E39", width = 100)
+        b.text(row = rowOffset, output = "\u0E3F", width = 100, a11y = "Thai Baht sign")
+        b.text(row = rowOffset, output = "\u0E55", width = 100, a11y = thaiDescription("\u0E55"))
+        b.text(row = rowOffset, output = "\u0E56", width = 100, a11y = thaiDescription("\u0E56"))
+        b.text(row = rowOffset, output = "\u0E57", width = 100, a11y = thaiDescription("\u0E57"))
+        b.text(row = rowOffset, output = "\u0E58", width = 100, a11y = thaiDescription("\u0E58"))
+        b.text(row = rowOffset, output = "\u0E59", width = 100, a11y = thaiDescription("\u0E59"))
 
-        // Row 1: ๐ " ฎ ฑ ธ ํ ๊ ณ ฯ ญ ฐ ,
-        b.text(row = 1, output = "\u0E50", width = 100, a11y = thaiDescription("\u0E50"))
-        b.text(row = 1, output = "\"", width = 100, a11y = "Quotation mark")
-        b.text(row = 1, output = "\u0E0E", width = 100, a11y = thaiDescription("\u0E0E"))
-        b.text(row = 1, output = "\u0E11", width = 100, a11y = thaiDescription("\u0E11"))
-        b.text(row = 1, output = "\u0E18", width = 100, a11y = thaiDescription("\u0E18"))
-        b.thaiMark(row = 1, mark = "\u0E4D", width = 100)
-        b.thaiMark(row = 1, mark = "\u0E4A", width = 100)
-        b.text(row = 1, output = "\u0E13", width = 100, a11y = thaiDescription("\u0E13"))
+        // Row 1 (+offset): ๐ " ฎ ฑ ธ ํ ๊ ณ ฯ ญ ฐ ,
+        val r1 = 1 + rowOffset
+        b.text(row = r1, output = "\u0E50", width = 100, a11y = thaiDescription("\u0E50"))
+        b.text(row = r1, output = "\"", width = 100, a11y = "Quotation mark")
+        b.text(row = r1, output = "\u0E0E", width = 100, a11y = thaiDescription("\u0E0E"))
+        b.text(row = r1, output = "\u0E11", width = 100, a11y = thaiDescription("\u0E11"))
+        b.text(row = r1, output = "\u0E18", width = 100, a11y = thaiDescription("\u0E18"))
+        b.thaiMark(row = r1, mark = "\u0E4D", width = 100)
+        b.thaiMark(row = r1, mark = "\u0E4A", width = 100)
+        b.text(row = r1, output = "\u0E13", width = 100, a11y = thaiDescription("\u0E13"))
         b.text(
-            row = 1,
+            row = r1,
             output = "\u0E2F",
             secondaries = thaiSignsOutputs,
             secondaryLabels = thaiSignsLabels,
             width = 100,
             a11y = thaiDescription("\u0E2F"),
         )
-        b.text(row = 1, output = "\u0E0D", width = 100, a11y = thaiDescription("\u0E0D"))
-        b.text(row = 1, output = "\u0E10", width = 100, a11y = thaiDescription("\u0E10"))
-        b.text(row = 1, output = ",", width = 100, a11y = "Comma")
+        b.text(row = r1, output = "\u0E0D", width = 100, a11y = thaiDescription("\u0E0D"))
+        b.text(row = r1, output = "\u0E10", width = 100, a11y = thaiDescription("\u0E10"))
+        b.text(row = r1, output = ",", width = 100, a11y = "Comma")
 
-        // Row 2: ฤ ฆ ฏ โ ฌ ็ ๋ ษ ศ ซ . ฅ
-        b.text(row = 2, output = "\u0E24", width = 100, a11y = thaiDescription("\u0E24"))
-        b.text(row = 2, output = "\u0E06", width = 100, a11y = thaiDescription("\u0E06"))
-        b.text(row = 2, output = "\u0E0F", width = 100, a11y = thaiDescription("\u0E0F"))
-        b.text(row = 2, output = "\u0E42", width = 100, a11y = thaiDescription("\u0E42"))
-        b.text(row = 2, output = "\u0E0C", width = 100, a11y = thaiDescription("\u0E0C"))
-        b.thaiMark(row = 2, mark = "\u0E47", width = 100)
-        b.thaiMark(row = 2, mark = "\u0E4B", width = 100)
-        b.text(row = 2, output = "\u0E29", width = 100, a11y = thaiDescription("\u0E29"))
-        b.text(row = 2, output = "\u0E28", width = 100, a11y = thaiDescription("\u0E28"))
-        b.text(row = 2, output = "\u0E0B", width = 100, a11y = thaiDescription("\u0E0B"))
-        b.text(row = 2, output = ".", width = 100, a11y = "Period")
-        b.text(row = 2, output = "\u0E05", width = 100, a11y = thaiDescription("\u0E05"))
+        // Row 2 (+offset): ฤ ฆ ฏ โ ฌ ็ ๋ ษ ศ ซ . ฅ
+        val r2 = 2 + rowOffset
+        b.text(row = r2, output = "\u0E24", width = 100, a11y = thaiDescription("\u0E24"))
+        b.text(row = r2, output = "\u0E06", width = 100, a11y = thaiDescription("\u0E06"))
+        b.text(row = r2, output = "\u0E0F", width = 100, a11y = thaiDescription("\u0E0F"))
+        b.text(row = r2, output = "\u0E42", width = 100, a11y = thaiDescription("\u0E42"))
+        b.text(row = r2, output = "\u0E0C", width = 100, a11y = thaiDescription("\u0E0C"))
+        b.thaiMark(row = r2, mark = "\u0E47", width = 100)
+        b.thaiMark(row = r2, mark = "\u0E4B", width = 100)
+        b.text(row = r2, output = "\u0E29", width = 100, a11y = thaiDescription("\u0E29"))
+        b.text(row = r2, output = "\u0E28", width = 100, a11y = thaiDescription("\u0E28"))
+        b.text(row = r2, output = "\u0E0B", width = 100, a11y = thaiDescription("\u0E0B"))
+        b.text(row = r2, output = ".", width = 100, a11y = "Period")
+        b.text(row = r2, output = "\u0E05", width = 100, a11y = thaiDescription("\u0E05"))
 
-        // Row 3: SHIFT ( ) ฉ ฮ ฺ ์ ? ฒ ฬ ฦ DELETE
-        b.functional(row = 3, kind = KEY_SHIFT, label = "\u21E7", compact = "\u21E7", width = 100, a11y = "Shift")
-        b.text(row = 3, output = "(", width = 100, a11y = "Left parenthesis")
-        b.text(row = 3, output = ")", width = 100, a11y = "Right parenthesis")
-        b.text(row = 3, output = "\u0E09", width = 100, a11y = thaiDescription("\u0E09"))
-        b.text(row = 3, output = "\u0E2E", width = 100, a11y = thaiDescription("\u0E2E"))
-        b.thaiMark(row = 3, mark = "\u0E3A", width = 100)
-        b.thaiMark(row = 3, mark = "\u0E4C", width = 100)
-        b.text(row = 3, output = "?", width = 100, a11y = "Question mark")
-        b.text(row = 3, output = "\u0E12", width = 100, a11y = thaiDescription("\u0E12"))
-        b.text(row = 3, output = "\u0E2C", width = 100, a11y = thaiDescription("\u0E2C"))
-        b.text(row = 3, output = "\u0E26", width = 100, a11y = thaiDescription("\u0E26"))
-        b.delete(row = 3, width = 100)
+        // Row 3 (+offset): SHIFT ( ) ฉ ฮ ฺ ์ ? ฒ ฬ ฦ DELETE
+        val r3 = 3 + rowOffset
+        b.functional(row = r3, kind = KEY_SHIFT, label = "\u21E7", compact = "\u21E7", width = 100, a11y = "Shift")
+        b.text(row = r3, output = "(", width = 100, a11y = "Left parenthesis")
+        b.text(row = r3, output = ")", width = 100, a11y = "Right parenthesis")
+        b.text(row = r3, output = "\u0E09", width = 100, a11y = thaiDescription("\u0E09"))
+        b.text(row = r3, output = "\u0E2E", width = 100, a11y = thaiDescription("\u0E2E"))
+        b.thaiMark(row = r3, mark = "\u0E3A", width = 100)
+        b.thaiMark(row = r3, mark = "\u0E4C", width = 100)
+        b.text(row = r3, output = "?", width = 100, a11y = "Question mark")
+        b.text(row = r3, output = "\u0E12", width = 100, a11y = thaiDescription("\u0E12"))
+        b.text(row = r3, output = "\u0E2C", width = 100, a11y = thaiDescription("\u0E2C"))
+        b.text(row = r3, output = "\u0E26", width = 100, a11y = thaiDescription("\u0E26"))
+        b.delete(row = r3, width = 100)
 
-        appendThaiActionRow(b)
+        appendThaiActionRow(b, row = 4 + rowOffset)
         return b.build()
     }
 
-    private fun appendThaiActionRow(b: LayoutBuilder) {
-        b.functional(row = 4, kind = KEY_SYMBOLS, label = "?123", compact = "123", width = 180, a11y = "Symbols")
-        b.functional(row = 4, kind = KEY_LANGUAGE, label = "TH", compact = "TH", width = 140, a11y = "Switch language")
-        b.text(row = 4, output = ",", width = 100, a11y = "Comma")
-        b.space(row = 4, label = "\u0E44\u0E17\u0E22", width = 500)
+    private fun appendThaiActionRow(b: LayoutBuilder, row: Int) {
+        b.functional(row = row, kind = KEY_SYMBOLS, label = "?123", compact = "123", width = 180, a11y = "Symbols")
+        b.functional(row = row, kind = KEY_LANGUAGE, label = "TH", compact = "TH", width = 140, a11y = "Switch language")
+        b.text(row = row, output = ",", width = 100, a11y = "Comma")
+        b.space(row = row, label = "\u0E44\u0E17\u0E22", width = 500)
         b.text(
-            row = 4,
+            row = row,
             output = ".",
             hint = "?",
             secondaries = arrayOf("?", "!", ":", ";", "-", "/", "\u0E3F"),
             width = 100,
             a11y = "Period",
         )
-        b.enter(row = 4, width = 180)
+        b.enter(row = row, width = 180)
     }
 
     private fun buildSymbolsBaseLayout(): LayoutSpec {
