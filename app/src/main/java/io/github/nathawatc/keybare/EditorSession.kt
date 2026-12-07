@@ -239,6 +239,11 @@ class EditorSession(
         clearSpaceDrag()
     }
 
+    fun updateLocale(locale: Locale) {
+        graphemeStepper.setLocale(locale)
+        graphemeStepper.clear()
+    }
+
     /** Commits [text] directly without batching or surrounding reads. */
     fun commitText(text: String, expectedGeneration: Int = generation): EditorOutcome {
         val conn = requireActiveConnection(expectedGeneration) ?: return EditorOutcome.INVALIDATED

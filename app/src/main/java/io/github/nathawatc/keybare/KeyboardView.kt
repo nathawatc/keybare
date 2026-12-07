@@ -40,6 +40,9 @@ class KeyboardView(context: Context) : View(context) {
         isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
     )
     private var activeGeneration: Int = 0
+    private var systemInsetLeft: Int = 0
+    private var systemInsetRight: Int = 0
+    private var systemInsetBottom: Int = 0
     private var activeSpec: LayoutSpec = Layouts.resolve(state)
     private var geometry: LayoutGeometry = LayoutGeometry.EMPTY
     private var fittedLabels: FittedLabels = FittedLabels.EMPTY
@@ -156,7 +159,23 @@ class KeyboardView(context: Context) : View(context) {
     init {
         isClickable = true
         isFocusable = true
+        isHapticFeedbackEnabled = false
     }
+
+    internal val currentLayoutSpec: LayoutSpec get() = activeSpec
+    internal val currentGeometry: LayoutGeometry get() = geometry
+    internal val currentFittedLabels: FittedLabels get() = fittedLabels
+    internal val currentLayoutEpoch: Int get() = state.layoutEpoch
+    internal val currentGeneration: Int get() = activeGeneration
+    internal val currentEnterAction: EnterAction get() = state.fieldSpec.enterAction
+    internal val currentShiftState: ShiftState get() = state.shiftState
+    internal val currentPage: KeyboardPage get() = state.page
+    internal val currentSubtype: SubtypeId get() = state.subtype
+    internal val currentEffectiveSubtype: SubtypeId get() = state.effectiveAlphabetSubtype
+    internal val currentSymbolsShifted: Boolean get() = state.symbolsShifted
+    internal val openPanelKeyIndex: Int get() = panelKeyIndex
+    internal val openPanelItemCount: Int get() = panelItemCount
+    internal val openPanelSelectedIndex: Int get() = touchMachine.selectedSecondaryIndex
 
     /** Updates keyboard state, configuration, display metrics, and editor generation cleanly. */
     fun bindState(
@@ -192,6 +211,23 @@ class KeyboardView(context: Context) : View(context) {
         invalidate()
     }
 
+    /** Updates system navigation/cutout insets that constrain keyboard placement. */
+    fun updateSystemInsets(left: Int, right: Int, bottom: Int) {
+        val l = left.coerceAtLeast(0)
+        val r = right.coerceAtLeast(0)
+        val b = bottom.coerceAtLeast(0)
+        if (l == systemInsetLeft && r == systemInsetRight && b == systemInsetBottom) {
+            return
+        }
+        systemInsetLeft = l
+        systemInsetRight = r
+        systemInsetBottom = b
+        resetInteraction()
+        requestLayout()
+        rebuildGeometryAndLabels()
+        invalidate()
+    }
+
     /** Copies the interactive keyboard bounds in view coordinates into [outRect]. */
     fun copyInteractiveBounds(outRect: Rect) {
         if (!geometry.isUsable) {
@@ -204,6 +240,73 @@ class KeyboardView(context: Context) : View(context) {
                 geometry.interactiveBottom,
             )
         }
+    }
+
+    internal fun copySecondaryPanelRect(outRect: Rect): Boolean {
+        if (panelKeyIndex < 0 || panelRect.isEmpty) {
+            return false
+        }
+        outRect.set(panelRect)
+        return true
+    }
+
+    internal fun copySecondaryCellRect(secondaryIndex: Int, outRect: Rect): Boolean {
+        if (panelKeyIndex < 0 || secondaryIndex !in 0 until panelItemCount) {
+            return false
+        }
+        val left = panelContentLeft + secondaryIndex * panelCellWidth
+        outRect.set(left, panelContentTop, left + panelCellWidth, panelContentBottom)
+        return true
+    }
+
+    internal fun openSecondaryPanelForAccessibility(keyIndex: Int): Boolean {
+        touchMachine.reset()
+        val initial = prepareSecondaryPanel(keyIndex)
+        if (initial < 0) return false
+        invalidate()
+        return true
+    }
+
+    internal fun closeSecondaryPanelForAccessibility() {
+        if (panelKeyIndex >= 0) {
+            clearPanelState()
+            invalidate()
+        }
+    }
+
+    internal fun performAccessiblePrimaryKey(
+        keyIndex: Int,
+        expectedEpoch: Int,
+        expectedGeneration: Int,
+    ): Boolean {
+        if (!geometry.isUsable ||
+            expectedEpoch != state.layoutEpoch ||
+            expectedGeneration != activeGeneration ||
+            keyIndex !in 0 until activeSpec.keyCount ||
+            activeSpec.kind(keyIndex) == LayoutSpec.KEY_NOOP
+        ) {
+            return false
+        }
+        dispatchPrimaryKey(keyIndex)
+        return true
+    }
+
+    internal fun performAccessibleSecondaryKey(
+        keyIndex: Int,
+        secondaryIndex: Int,
+        expectedEpoch: Int,
+        expectedGeneration: Int,
+    ): Boolean {
+        if (!geometry.isUsable ||
+            expectedEpoch != state.layoutEpoch ||
+            expectedGeneration != activeGeneration ||
+            keyIndex !in 0 until activeSpec.keyCount ||
+            secondaryIndex !in 0 until activeSpec.secondaryCount(keyIndex)
+        ) {
+            return false
+        }
+        dispatchSecondaryKey(keyIndex, secondaryIndex)
+        return true
     }
 
     /** Returns true if a drawn secondary-key panel is currently visible. */
@@ -232,11 +335,13 @@ class KeyboardView(context: Context) : View(context) {
             heightSize
         }.coerceAtLeast(0)
 
-        val desiredHeight = computeDesiredKeyboardHeightPx(referenceMetrics, config, maxAvailableHeight)
+        val availableForKeyboard = (maxAvailableHeight - systemInsetBottom).coerceAtLeast(0)
+        val desiredKeyboardHeight = computeDesiredKeyboardHeightPx(referenceMetrics, config, availableForKeyboard)
+        val desiredTotalHeight = (desiredKeyboardHeight + systemInsetBottom).coerceAtMost(maxAvailableHeight)
         val measuredHeight = if (heightMode == MeasureSpec.EXACTLY) {
             heightSize
         } else {
-            desiredHeight.coerceAtMost(maxAvailableHeight)
+            desiredTotalHeight
         }.coerceAtLeast(0)
 
         setMeasuredDimension(measuredWidth, measuredHeight)
@@ -444,16 +549,19 @@ class KeyboardView(context: Context) : View(context) {
         val cellW = minOf(rawCellW, maxPanelContentW / count).coerceAtLeast(1)
         val panelW = count * cellW + 2 * panelPadPx
 
+        val usableRight = (width - systemInsetRight).coerceAtLeast(systemInsetLeft)
+        val usableBottom = (height - systemInsetBottom).coerceAtLeast(1)
         val anchorCenterX = (geometry.visualLeft(keyIndex) + geometry.visualRight(keyIndex)) / 2
-        val panelLeft = (anchorCenterX - panelW / 2).coerceIn(0, (width - panelW).coerceAtLeast(0))
-        val panelRight = (panelLeft + panelW).coerceAtMost(width)
+        val maxLeft = (usableRight - panelW).coerceAtLeast(systemInsetLeft)
+        val panelLeft = (anchorCenterX - panelW / 2).coerceIn(systemInsetLeft, maxLeft)
+        val panelRight = (panelLeft + panelW).coerceAtMost(usableRight)
 
-        val panelH = (geometry.rowHeightPx * 9 / 10).coerceIn(24.coerceAtMost(height.coerceAtLeast(1)), height.coerceAtLeast(1))
+        val panelH = (geometry.rowHeightPx * 9 / 10).coerceIn(24.coerceAtMost(usableBottom), usableBottom)
         var panelBottom = geometry.visualTop(keyIndex) - panelGapPx
         var panelTop = panelBottom - panelH
         if (panelTop < 0) {
-            panelTop = (geometry.visualBottom(keyIndex) + panelGapPx).coerceAtMost((height - panelH).coerceAtLeast(0))
-            panelBottom = (panelTop + panelH).coerceAtMost(height)
+            panelTop = (geometry.visualBottom(keyIndex) + panelGapPx).coerceAtMost((usableBottom - panelH).coerceAtLeast(0))
+            panelBottom = (panelTop + panelH).coerceAtMost(usableBottom)
         }
 
         panelRect.set(panelLeft, panelTop, panelRight, panelBottom)
@@ -557,6 +665,9 @@ class KeyboardView(context: Context) : View(context) {
             ref = referenceMetrics,
             viewWidthPx = width,
             viewHeightPx = height,
+            insetLeft = systemInsetLeft,
+            insetRight = systemInsetRight,
+            insetBottom = systemInsetBottom,
         )
         fittedLabels = FittedLabels.compute(
             spec = activeSpec,

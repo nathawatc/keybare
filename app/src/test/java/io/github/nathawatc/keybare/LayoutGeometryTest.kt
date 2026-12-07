@@ -67,6 +67,34 @@ class LayoutGeometryTest {
     }
 
     @Test
+    fun systemInsetsExcludeNavBarAndCutoutsFromInteractiveAndHitBounds() {
+        val ref = ReferenceMetrics(1080, 2200, isLandscape = true)
+        val config = Config(heightPercent = 40, sidePaddingPercent = 2, landscapeBottomPaddingPercent = 4)
+        val kbH = computeDesiredKeyboardHeightPx(ref, config, 2000)
+        val navInsetBottom = 72
+        val cutoutLeft = 64
+        val cutoutRight = 48
+        val geom = LayoutGeometry.compute(
+            spec = Layouts.EN_BASE,
+            config = config,
+            ref = ref,
+            viewWidthPx = 2400,
+            viewHeightPx = kbH + navInsetBottom,
+            insetLeft = cutoutLeft,
+            insetRight = cutoutRight,
+            insetBottom = navInsetBottom,
+        )
+        assertTrue(geom.isUsable)
+        assertTrue(geom.interactiveLeft >= cutoutLeft)
+        assertTrue(geom.interactiveRight <= 2400 - cutoutRight)
+        assertTrue(geom.interactiveBottom <= kbH)
+        assertEquals(-1, geom.findKeyAt(20f, 100f))
+        assertEquals(-1, geom.findKeyAt(2370f, 100f))
+        assertEquals(-1, geom.findKeyAt(1200f, (kbH + 20).toFloat()))
+        assertGeometryInvariants(Layouts.EN_BASE, geom)
+    }
+
+    @Test
     fun hitTargetNeverEntersSideOrBottomPaddingAndResolvesGapsDeterministically() {
         val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
         val config = Config(

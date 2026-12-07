@@ -151,8 +151,14 @@ class LayoutGeometry private constructor(
             ref: ReferenceMetrics,
             viewWidthPx: Int,
             viewHeightPx: Int,
+            insetLeft: Int = 0,
+            insetRight: Int = 0,
+            insetBottom: Int = 0,
         ): LayoutGeometry {
-            if (viewWidthPx <= 0 || viewHeightPx <= 0 ||
+            val usableWidthPx = viewWidthPx - insetLeft - insetRight
+            val usableHeightPx = viewHeightPx - insetBottom
+            if (insetLeft < 0 || insetRight < 0 || insetBottom < 0 ||
+                usableWidthPx <= 0 || usableHeightPx <= 0 ||
                 ref.referenceScreenWidthPx <= 0 || ref.referenceScreenHeightPx <= 0
             ) {
                 return EMPTY
@@ -186,12 +192,12 @@ class LayoutGeometry private constructor(
                     maxMinAvailWidth = minWidth
                 }
             }
-            if (viewWidthPx < maxMinAvailWidth || viewHeightPx < rowCount * MIN_USABLE_KEY_PX) {
+            if (usableWidthPx < maxMinAvailWidth || usableHeightPx < rowCount * MIN_USABLE_KEY_PX) {
                 return EMPTY
             }
 
             var sidePad = ((ref.referenceScreenWidthPx.toLong() * config.sidePaddingPercent) / 100L).toInt().coerceAtLeast(0)
-            var hGap = max(2, viewWidthPx / 120)
+            var hGap = max(2, usableWidthPx / 120)
 
             var maxNeededRowWidthWithGap = 0
             for (r in 0 until rowCount) {
@@ -201,14 +207,14 @@ class LayoutGeometry private constructor(
                 }
             }
 
-            if (viewWidthPx >= maxNeededRowWidthWithGap) {
-                sidePad = sidePad.coerceAtMost((viewWidthPx - maxNeededRowWidthWithGap) / 2)
+            if (usableWidthPx >= maxNeededRowWidthWithGap) {
+                sidePad = sidePad.coerceAtMost((usableWidthPx - maxNeededRowWidthWithGap) / 2)
             } else {
                 sidePad = 0
                 for (r in 0 until rowCount) {
                     val gaps = rowKeyCounts[r] - 1
                     if (gaps > 0) {
-                        val allowedGap = (viewWidthPx - rowMinAvailWidth[r]) / gaps
+                        val allowedGap = (usableWidthPx - rowMinAvailWidth[r]) / gaps
                         if (allowedGap < hGap) {
                             hGap = allowedGap.coerceAtLeast(0)
                         }
@@ -219,26 +225,26 @@ class LayoutGeometry private constructor(
             var bottomPad = ((ref.referenceScreenHeightPx.toLong() * config.bottomPaddingPercent(ref.isLandscape)) / 100L)
                 .toInt()
                 .coerceAtLeast(0)
-            var vGap = max(2, viewHeightPx / 48)
+            var vGap = max(2, usableHeightPx / 48)
             var topPad = vGap
 
             val minHeightWithGaps = rowCount * MIN_USABLE_KEY_PX + topPad + (rowCount - 1) * vGap
-            if (viewHeightPx >= minHeightWithGaps) {
-                bottomPad = bottomPad.coerceAtMost(viewHeightPx - minHeightWithGaps)
+            if (usableHeightPx >= minHeightWithGaps) {
+                bottomPad = bottomPad.coerceAtMost(usableHeightPx - minHeightWithGaps)
             } else {
                 bottomPad = 0
-                val slack = viewHeightPx - rowCount * MIN_USABLE_KEY_PX
+                val slack = usableHeightPx - rowCount * MIN_USABLE_KEY_PX
                 vGap = minOf(vGap, slack / rowCount)
                 topPad = minOf(topPad, slack - (rowCount - 1) * vGap)
             }
 
-            val interactiveLeft = sidePad
+            val interactiveLeft = insetLeft + sidePad
             val interactiveTop = 0
-            val interactiveRight = viewWidthPx - sidePad
-            val interactiveBottom = viewHeightPx - bottomPad
+            val interactiveRight = viewWidthPx - insetRight - sidePad
+            val interactiveBottom = viewHeightPx - insetBottom - bottomPad
             val interactiveWidth = interactiveRight - interactiveLeft
 
-            val availHeight = viewHeightPx - topPad - bottomPad - (rowCount - 1) * vGap
+            val availHeight = usableHeightPx - topPad - bottomPad - (rowCount - 1) * vGap
             val baseRowH = availHeight / rowCount
             val remRowH = availHeight % rowCount
 
