@@ -165,7 +165,7 @@ class TouchStateMachineTest {
     }
 
     @Test
-    fun secondPointerAndCancelAbortWithoutCommit() {
+    fun secondPointerCancelsOpenPanelAndSpaceDragWithoutCommit() {
         val cb = FakeTouchCallbacks()
         val sm = TouchStateMachine(cb, spaceDragThresholdPx = 20f, spaceStepPx = 20f)
         val qIdx = findKey("q")
@@ -176,7 +176,7 @@ class TouchStateMachineTest {
         sm.onDown(0, 1, qx, qy, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onLongPressTimeout(cb.scheduledLongPress!!)
         assertEquals(TouchMode.LONG_PRESS_PANEL, sm.mode)
-        sm.onPointerDown()
+        assertFalse(sm.prepareForRollover(spec))
         assertEquals(TouchMode.CANCELLED, sm.mode)
         sm.onUp(0, isLastPointerUp = false, spec)
         assertEquals(TouchMode.CANCELLED, sm.mode)
@@ -185,19 +185,87 @@ class TouchStateMachineTest {
         assertTrue(cb.primaryCommits.isEmpty())
         assertTrue(cb.secondaryCommits.isEmpty())
 
-        // Space drag -> pointerCount > 1 on move cancels drag and suppresses space.
+        // Space drag -> second pointer down cancels drag and suppresses space commit.
         val spaceIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_SPACE }
         val sx = (geometry.visualLeft(spaceIdx) + geometry.visualRight(spaceIdx)) * 0.5f
         val sy = (geometry.visualTop(spaceIdx) + geometry.visualBottom(spaceIdx)) * 0.5f
         sm.onDown(0, 1, sx, sy, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onMove(0, 1, sx + 25f, sy, spec, geometry)
         assertEquals(TouchMode.SPACE_CURSOR_DRAG, sm.mode)
-        sm.onMove(0, 2, sx + 50f, sy, spec, geometry)
+        assertFalse(sm.prepareForRollover(spec))
         assertEquals(TouchMode.CANCELLED, sm.mode)
         assertEquals(1, cb.spaceDragEnds)
         sm.onCancel()
         assertEquals(TouchMode.IDLE, sm.mode)
         assertTrue(cb.primaryCommits.isEmpty())
+    }
+
+    @Test
+    fun twoFingerRolloverCommitsInPressOrderRegardlessOfLiftOrder() {
+        val cb = FakeTouchCallbacks()
+        val sm = TouchStateMachine(cb)
+        val qIdx = findKey("q")
+        val wIdx = findKey("w")
+        val eIdx = findKey("e")
+        val qx = (geometry.visualLeft(qIdx) + geometry.visualRight(qIdx)) * 0.5f
+        val qy = (geometry.visualTop(qIdx) + geometry.visualBottom(qIdx)) * 0.5f
+        val wx = (geometry.visualLeft(wIdx) + geometry.visualRight(wIdx)) * 0.5f
+        val wy = (geometry.visualTop(wIdx) + geometry.visualBottom(wIdx)) * 0.5f
+        val ex = (geometry.visualLeft(eIdx) + geometry.visualRight(eIdx)) * 0.5f
+        val ey = (geometry.visualTop(eIdx) + geometry.visualBottom(eIdx)) * 0.5f
+
+        // Alternating release: ptr 0 down (q) -> ptr 1 down (w) -> ptr 0 up -> ptr 1 up.
+        sm.onDown(0, 1, qx, qy, spec, geometry, generation = 1, layoutEpoch = 1)
+        assertTrue(sm.prepareForRollover(spec))
+        assertEquals(listOf(qIdx), cb.primaryCommits)
+        sm.onDown(1, 2, wx, wy, spec, geometry, generation = 1, layoutEpoch = 1)
+        assertEquals(1, sm.activePointerId)
+        assertEquals(wIdx, sm.activeKeyIndex)
+
+        sm.onUp(0, isLastPointerUp = false, spec)
+        assertEquals(TouchMode.PRESSED, sm.mode)
+        assertEquals(1, sm.activePointerId)
+        sm.onUp(1, isLastPointerUp = true, spec)
+        assertEquals(TouchMode.IDLE, sm.mode)
+        assertEquals(listOf(qIdx, wIdx), cb.primaryCommits)
+
+        // Reverse release + 3rd key while ptr 0 still held: q -> w (lift 1 first) -> e (lift 1, then lift 0).
+        cb.primaryCommits.clear()
+        sm.onDown(0, 1, qx, qy, spec, geometry, generation = 1, layoutEpoch = 1)
+        assertTrue(sm.prepareForRollover(spec))
+        sm.onDown(1, 2, wx, wy, spec, geometry, generation = 1, layoutEpoch = 1)
+        sm.onUp(1, isLastPointerUp = false, spec)
+        assertEquals(TouchMode.IDLE, sm.mode)
+        assertEquals(-1, sm.activePointerId)
+        assertEquals(listOf(qIdx, wIdx), cb.primaryCommits)
+
+        assertTrue(sm.prepareForRollover(spec))
+        sm.onDown(1, 2, ex, ey, spec, geometry, generation = 1, layoutEpoch = 1)
+        sm.onUp(0, isLastPointerUp = false, spec)
+        sm.onUp(1, isLastPointerUp = true, spec)
+        assertEquals(listOf(qIdx, wIdx, eIdx), cb.primaryCommits)
+    }
+
+    @Test
+    fun deleteRolloverRespectsAlreadyRepeatedFlag() {
+        val cb = FakeTouchCallbacks()
+        val sm = TouchStateMachine(cb)
+        val delIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_DELETE }
+        val dx = (geometry.visualLeft(delIdx) + geometry.visualRight(delIdx)) * 0.5f
+        val dy = (geometry.visualTop(delIdx) + geometry.visualBottom(delIdx)) * 0.5f
+
+        // Rollover before repeat tick deletes once.
+        sm.onDown(0, 1, dx, dy, spec, geometry, generation = 1, layoutEpoch = 1)
+        assertTrue(sm.prepareForRollover(spec))
+        assertEquals(1, cb.deleteCalls)
+
+        // Rollover after repeat tick does NOT dispatch an extra delete.
+        cb.deleteCalls = 0
+        sm.onDown(0, 1, dx, dy, spec, geometry, generation = 1, layoutEpoch = 1)
+        sm.onBackspaceRepeatTick(cb.scheduledRepeat!!)
+        assertEquals(1, cb.deleteCalls)
+        assertTrue(sm.prepareForRollover(spec))
+        assertEquals(1, cb.deleteCalls)
     }
 
     private fun findKey(output: String): Int =

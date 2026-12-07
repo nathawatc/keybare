@@ -37,9 +37,10 @@ interface TouchCallbacks {
 }
 
 /**
- * Deterministic single-pointer touch state machine enforcing Keybare's V1 touch invariants:
- * single active pointer, hysteresis, long-press secondary panel without primary commit,
- * repeat-aware backspace without extra release delete, and space drag suppression.
+ * Deterministic touch state machine with two-finger rollover typing:
+ * a second finger down while a primary key is pressed commits the first key in press order
+ * and begins tracking the new finger, while an open secondary panel or space cursor drag
+ * cancels without committing on a second finger.
  */
 class TouchStateMachine(
     private val callbacks: TouchCallbacks,
@@ -59,7 +60,9 @@ class TouchStateMachine(
     var selectedSecondaryIndex: Int = -1
         private set
 
-    private var activePointerId: Int = -1
+    var activePointerId: Int = -1
+        private set
+
     private var downX: Float = 0f
     private var downY: Float = 0f
     private var lastDragX: Float = 0f
@@ -70,7 +73,7 @@ class TouchStateMachine(
 
     fun onDown(
         pointerId: Int,
-        pointerCount: Int,
+        @Suppress("UNUSED_PARAMETER") pointerCount: Int,
         x: Float,
         y: Float,
         spec: LayoutSpec,
@@ -81,8 +84,8 @@ class TouchStateMachine(
         currentGeneration = generation
         currentLayoutEpoch = layoutEpoch
 
-        if (pointerCount > 1 || !geometry.isUsable) {
-            cancelActiveGesture(enterCancelled = pointerCount > 1)
+        if (!geometry.isUsable) {
+            cancelActiveGesture(enterCancelled = false)
             return
         }
 
@@ -109,30 +112,43 @@ class TouchStateMachine(
         scheduleTimersForKey(key, spec)
     }
 
-    /** Second pointer going down cancels any active press, panel, repeat, or space drag. */
-    fun onPointerDown() {
-        if (mode != TouchMode.IDLE) {
+    /**
+     * Handles an additional finger touching down: commits an active pressed primary key
+     * cleanly in press order and prepares for tracking the new finger, while canceling
+     * any open secondary panel or space cursor drag without committing.
+     */
+    fun prepareForRollover(spec: LayoutSpec): Boolean = when (mode) {
+        TouchMode.IDLE -> true
+        TouchMode.CANCELLED -> false
+        TouchMode.LONG_PRESS_PANEL, TouchMode.SPACE_CURSOR_DRAG -> {
             cancelActiveGesture(enterCancelled = true)
-        } else {
-            mode = TouchMode.CANCELLED
+            false
+        }
+
+        TouchMode.PRESSED -> {
+            cancelTimers()
+            val key = activeKeyIndex
+            val alreadyRepeated = repeatDispatched
+            mode = TouchMode.IDLE
+            activePointerId = -1
+            activeKeyIndex = -1
+            selectedSecondaryIndex = -1
+            repeatDispatched = false
+            spaceMovementEnabled = true
+            callbacks.onVisualStateChanged(key, -1, false)
+            commitPressedKey(key, alreadyRepeated, spec)
+            true
         }
     }
 
     fun onMove(
         pointerId: Int,
-        pointerCount: Int,
+        @Suppress("UNUSED_PARAMETER") pointerCount: Int,
         x: Float,
         y: Float,
         spec: LayoutSpec,
         geometry: LayoutGeometry,
     ) {
-        if (pointerCount > 1) {
-            if (mode != TouchMode.CANCELLED) {
-                cancelActiveGesture(enterCancelled = true)
-            }
-            return
-        }
-
         if (mode == TouchMode.IDLE || mode == TouchMode.CANCELLED || pointerId != activePointerId) {
             return
         }
@@ -176,8 +192,8 @@ class TouchStateMachine(
         val sec = selectedSecondaryIndex
         val alreadyRepeated = repeatDispatched
 
-        mode = if (isLastPointerUp) TouchMode.IDLE else TouchMode.CANCELLED
-        activePointerId = if (isLastPointerUp) -1 else activePointerId
+        mode = TouchMode.IDLE
+        activePointerId = -1
         activeKeyIndex = -1
         selectedSecondaryIndex = -1
         repeatDispatched = false
@@ -185,17 +201,7 @@ class TouchStateMachine(
         callbacks.onVisualStateChanged(key, -1, prevMode == TouchMode.LONG_PRESS_PANEL)
 
         when (prevMode) {
-            TouchMode.PRESSED -> {
-                if (key in 0 until spec.keyCount) {
-                    if (spec.kind(key) == LayoutSpec.KEY_DELETE) {
-                        if (!alreadyRepeated) {
-                            callbacks.onDelete()
-                        }
-                    } else {
-                        callbacks.onPrimaryKey(key)
-                    }
-                }
-            }
+            TouchMode.PRESSED -> commitPressedKey(key, alreadyRepeated, spec)
 
             TouchMode.LONG_PRESS_PANEL -> {
                 if (key in 0 until spec.keyCount && sec >= 0) {
@@ -205,6 +211,18 @@ class TouchStateMachine(
 
             TouchMode.SPACE_CURSOR_DRAG -> callbacks.onSpaceCursorDragEnd()
             TouchMode.IDLE, TouchMode.CANCELLED -> Unit
+        }
+    }
+
+    private fun commitPressedKey(key: Int, alreadyRepeated: Boolean, spec: LayoutSpec) {
+        if (key in 0 until spec.keyCount) {
+            if (spec.kind(key) == LayoutSpec.KEY_DELETE) {
+                if (!alreadyRepeated) {
+                    callbacks.onDelete()
+                }
+            } else {
+                callbacks.onPrimaryKey(key)
+            }
         }
     }
 
