@@ -1155,20 +1155,28 @@ class KeyboardView(context: Context) : View(context) {
         val usableLeft = systemInsetLeft.coerceAtLeast(0)
         val usableRight = (width - systemInsetRight).coerceAtLeast(usableLeft + 1)
         val usableBottom = (height - systemInsetBottom).coerceAtLeast(1)
-        val keyW = geometry.visualRight(keyIndex) - geometry.visualLeft(keyIndex)
-        val previewW = max(keyW, (34f * density).toInt())
-            .coerceAtMost((usableRight - usableLeft).coerceAtLeast(1))
-        val anchorCenterX = (geometry.visualLeft(keyIndex) + geometry.visualRight(keyIndex)) / 2
-        val maxLeft = (usableRight - previewW).coerceAtLeast(usableLeft)
-        val previewLeft = (anchorCenterX - previewW / 2).coerceIn(usableLeft, maxLeft)
-        val previewRight = (previewLeft + previewW).coerceAtMost(usableRight)
 
         val bubbleH = (geometry.rowHeightPx * 0.85f).toInt()
             .coerceAtLeast((24f * density).toInt())
             .coerceAtMost(usableBottom)
         val previewBottom = geometry.visualBottom(keyIndex).coerceAtMost(usableBottom)
         val previewTop = (geometry.visualTop(keyIndex) - bubbleH).coerceAtLeast(0)
-        if (previewRight <= previewLeft || previewBottom <= previewTop) {
+        val previewH = previewBottom - previewTop
+        if (previewH <= 0) {
+            clearPreviewState()
+            return
+        }
+
+        val keyW = geometry.visualRight(keyIndex) - geometry.visualLeft(keyIndex)
+        val maxRatioW = ((previewH * 2) / 3).coerceAtLeast(1)
+        val previewW = max(keyW, (34f * density).toInt())
+            .coerceAtMost(maxRatioW)
+            .coerceAtMost((usableRight - usableLeft).coerceAtLeast(1))
+        val anchorCenterX = (geometry.visualLeft(keyIndex) + geometry.visualRight(keyIndex)) / 2
+        val maxLeft = (usableRight - previewW).coerceAtLeast(usableLeft)
+        val previewLeft = (anchorCenterX - previewW / 2).coerceIn(usableLeft, maxLeft)
+        val previewRight = (previewLeft + previewW).coerceAtMost(usableRight)
+        if (previewRight <= previewLeft) {
             clearPreviewState()
             return
         }

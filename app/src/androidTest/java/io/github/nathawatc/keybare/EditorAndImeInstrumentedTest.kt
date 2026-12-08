@@ -932,6 +932,7 @@ class EditorAndImeInstrumentedTest {
                 assertThat(view.copyKeyPreviewRect(previewRect), equalTo(true))
                 assertTrue(previewRect.top >= 0 && previewRect.top < geom.visualTop(0))
                 assertTrue(previewRect.right <= view.width && previewRect.bottom <= view.height)
+                assertTrue(previewRect.width() * 3 <= previewRect.height() * 2)
                 assertThat(view.height, equalTo(initialHeight))
                 assertThat(view.currentGeometry.interactiveTop, equalTo(initialInteractiveTop))
 
@@ -1211,6 +1212,36 @@ class EditorAndImeInstrumentedTest {
                 assertThat(view.isKeyPreviewShowing(), equalTo(true))
                 view.resetInteraction()
                 assertThat(view.isKeyPreviewShowing(), equalTo(false))
+
+                // 6. Wide keys (landscape) cap preview width to 1:1.5 (height * 2 / 3) with edge clamping.
+                val landState = KeyboardState().apply {
+                    onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+                }
+                val landConfig = Config()
+                val landRef = ReferenceMetrics(2200, 1080, isLandscape = true)
+                view.bindState(landState, landConfig, landRef, generation = 2)
+                val landH = computeDesiredKeyboardHeightPx(landRef, landConfig, 1080) +
+                        (120 * view.resources.displayMetrics.density).toInt()
+                view.measure(
+                    MeasureSpec.makeMeasureSpec(2200, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(landH, MeasureSpec.AT_MOST),
+                )
+                view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+                val landGeom = view.currentGeometry
+                val landKeyW = landGeom.visualRight(0) - landGeom.visualLeft(0)
+                val lqx = (landGeom.visualLeft(0) + landGeom.visualRight(0)) * 0.5f
+                val lqy = (landGeom.visualTop(0) + landGeom.visualBottom(0)) * 0.5f
+                val tl2 = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(tl2, tl2, MotionEvent.ACTION_DOWN, lqx, lqy, 0)
+                )
+                val landPreviewRect = Rect()
+                assertThat(view.copyKeyPreviewRect(landPreviewRect), equalTo(true))
+                assertThat(landPreviewRect.width(), equalTo((landPreviewRect.height() * 2) / 3))
+                assertTrue(landPreviewRect.width() < landKeyW)
+                assertTrue(landPreviewRect.left >= 0 && landPreviewRect.right <= view.width)
+                assertTrue(landPreviewRect.top >= 0 && landPreviewRect.bottom <= view.height)
+                view.resetInteraction()
             }
         }
     }
