@@ -33,7 +33,7 @@ interface KeyboardActionListener {
 
 /**
  * Single custom Canvas view rendering keys, pressed state, and the drawn secondary-key panel.
- * Reuses all paint/rect/label objects across frames and invalidates only changed key regions.
+ * Reuses all paint/rect/label objects across frames.
  */
 class KeyboardView(context: Context) : View(context) {
     var actionListener: KeyboardActionListener? = null
@@ -106,7 +106,6 @@ class KeyboardView(context: Context) : View(context) {
 
     private val reusableRectF = RectF()
     private val panelRect = Rect()
-    private val prevPanelRect = Rect()
     private val panelRectF = RectF()
     private val previewRect = Rect()
     private val previewRectF = RectF()
@@ -373,8 +372,7 @@ class KeyboardView(context: Context) : View(context) {
         if (!geometry.isUsable ||
             expectedEpoch != state.layoutEpoch ||
             expectedGeneration != activeGeneration ||
-            keyIndex !in 0 until activeSpec.keyCount ||
-            activeSpec.kind(keyIndex) == LayoutSpec.KEY_NOOP
+            keyIndex !in 0 until activeSpec.keyCount
         ) {
             return false
         }
@@ -864,7 +862,6 @@ class KeyboardView(context: Context) : View(context) {
                 rectRight = cRight,
                 rectBottom = panelContentBottom,
                 rightAligned = false,
-                isBold = false,
                 measurer = measurer,
                 scratch = previewScratch,
                 out = fittedLabelScratch,
@@ -885,18 +882,12 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     private fun clearPanelState() {
-        if (panelKeyIndex != -1) {
-            prevPanelRect.set(panelRect)
-        }
         panelKeyIndex = -1
         panelItemCount = 0
         panelRect.setEmpty()
     }
 
     private fun invalidateChangedRegions(oldKey: Int, newKey: Int, panelChanged: Boolean) {
-        if (panelChanged && prevPanelRect != panelRect) {
-            prevPanelRect.setEmpty()
-        }
         if (oldKey != newKey || panelChanged || !geometry.isUsable) {
             invalidate()
         }
@@ -1198,7 +1189,6 @@ class KeyboardView(context: Context) : View(context) {
             rectRight = cRight,
             rectBottom = cBottom,
             rightAligned = false,
-            isBold = false,
             measurer = measurer,
             scratch = previewScratch,
             out = fittedLabelScratch,

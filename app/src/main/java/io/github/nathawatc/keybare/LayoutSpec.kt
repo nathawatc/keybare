@@ -103,7 +103,6 @@ class LayoutSpec internal constructor(
         const val KEY_LANGUAGE: Byte = 5
         const val KEY_SYMBOLS: Byte = 6
         const val KEY_NUMERIC_TOGGLE: Byte = 7
-        const val KEY_NOOP: Byte = 8
 
         const val FLAG_NONE: Byte = 0
         const val FLAG_REPEATABLE: Byte = 1

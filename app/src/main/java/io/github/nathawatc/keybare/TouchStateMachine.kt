@@ -122,7 +122,7 @@ class TouchStateMachine(
         }
 
         val key = geometry.findKeyAt(x, y)
-        if (key < 0 || key >= spec.keyCount || spec.kind(key) == LayoutSpec.KEY_NOOP) {
+        if (key !in 0 until spec.keyCount) {
             return
         }
 
@@ -343,7 +343,7 @@ class TouchStateMachine(
         cancelTimers()
         val oldKey = activeKeyIndex
         repeatDispatched = false
-        if (hitKey < 0 || hitKey >= spec.keyCount || spec.kind(hitKey) == LayoutSpec.KEY_NOOP) {
+        if (hitKey !in 0 until spec.keyCount) {
             activeKeyIndex = -1
             mode = TouchMode.CANCELLED
             callbacks.onVisualStateChanged(oldKey, -1, false)

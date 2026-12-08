@@ -10,7 +10,7 @@ import kotlin.math.ceil
 
 class LabelFitterTest {
     private val fakeMeasurer = object : TextMetricsMeasurer {
-        override fun measure(text: String, textSize: Float, isBold: Boolean, out: MeasuredLabel) {
+        override fun measure(text: String, textSize: Float, out: MeasuredLabel) {
             // Simulate realistic proportional metrics including Thai combining mark excursions.
             val widthPerChar = if (text.any { it.code > 0x0E00 }) 0.72f else 0.58f
             val advance = text.length * textSize * widthPerChar
@@ -83,7 +83,6 @@ class LabelFitterTest {
             rectRight = 18,
             rectBottom = 10,
             rightAligned = false,
-            isBold = false,
             measurer = fakeMeasurer,
         )
         assertTrue(wideSearch.textSize >= 1f)

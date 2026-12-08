@@ -26,7 +26,7 @@ class MeasuredLabel {
 
 /** Abstracts text measurement so fitting logic is testable with both Android [Paint] and JVM fakes. */
 interface TextMetricsMeasurer {
-    fun measure(text: String, textSize: Float, isBold: Boolean, out: MeasuredLabel)
+    fun measure(text: String, textSize: Float, out: MeasuredLabel)
 }
 
 /** Platform [Paint]-backed text measurer using Android's shaping and glyph bounds. */
@@ -36,7 +36,6 @@ class PaintTextMeasurer(
     private val bounds = Rect()
     private val fontMetrics = Paint.FontMetrics()
     private var lastTextSize: Float = Float.NaN
-    private var lastIsBold: Boolean = false
     private var cachedAscent: Float = 0f
     private var cachedDescent: Float = 0f
 
@@ -44,13 +43,11 @@ class PaintTextMeasurer(
         paint.textAlign = Paint.Align.LEFT
     }
 
-    override fun measure(text: String, textSize: Float, isBold: Boolean, out: MeasuredLabel) {
-        if (textSize != lastTextSize || isBold != lastIsBold) {
-            paint.isFakeBoldText = isBold
+    override fun measure(text: String, textSize: Float, out: MeasuredLabel) {
+        if (textSize != lastTextSize) {
             paint.textSize = textSize
             paint.getFontMetrics(fontMetrics)
             lastTextSize = textSize
-            lastIsBold = isBold
             cachedAscent = fontMetrics.ascent
             cachedDescent = fontMetrics.descent
         }
@@ -219,7 +216,6 @@ class FittedLabels private constructor(
                         rectRight = pRight,
                         rectBottom = pBottom,
                         rightAligned = false,
-                        isBold = false,
                         measurer = measurer,
                         scratch = scratch,
                         out = fittedOut,
@@ -241,7 +237,6 @@ class FittedLabels private constructor(
                                 rectRight = pRight,
                                 rectBottom = pBottom,
                                 rightAligned = false,
-                                isBold = false,
                                 measurer = measurer,
                                 scratch = scratch,
                                 out = fittedOut,
@@ -277,7 +272,6 @@ class FittedLabels private constructor(
                         rectRight = hRight,
                         rectBottom = hBottom,
                         rightAligned = true,
-                        isBold = false,
                         measurer = measurer,
                         scratch = scratch,
                         out = fittedOut,
@@ -314,7 +308,6 @@ class FittedLabels private constructor(
             rectRight: Int,
             rectBottom: Int,
             rightAligned: Boolean,
-            isBold: Boolean,
             measurer: TextMetricsMeasurer,
             scratch: MeasuredLabel = MeasuredLabel(),
         ): FittedSingleLabel {
@@ -327,7 +320,6 @@ class FittedLabels private constructor(
                 rectRight = rectRight,
                 rectBottom = rectBottom,
                 rightAligned = rightAligned,
-                isBold = isBold,
                 measurer = measurer,
                 scratch = scratch,
                 out = out,
@@ -349,7 +341,6 @@ class FittedLabels private constructor(
             rectRight: Int,
             rectBottom: Int,
             rightAligned: Boolean,
-            isBold: Boolean,
             measurer: TextMetricsMeasurer,
             scratch: MeasuredLabel,
             out: FittedLabelResult,
@@ -366,14 +357,14 @@ class FittedLabels private constructor(
             }
 
             val startSize = nominalSize.coerceAtLeast(1f)
-            measurer.measure(text, startSize, isBold, scratch)
+            measurer.measure(text, startSize, scratch)
 
             val wFit = if (scratch.inkWidth > 0f) rectW / scratch.inkWidth else 1f
             val hFit = if (scratch.inkHeight > 0f) rectH / scratch.inkHeight else 1f
             var finalSize = (startSize * min(1f, min(wFit, hFit))).coerceAtLeast(1f)
 
             if (finalSize != startSize) {
-                measurer.measure(text, finalSize, isBold, scratch)
+                measurer.measure(text, finalSize, scratch)
             }
             if (scratch.inkWidth > rectW + FIT_TOLERANCE_PX || scratch.inkHeight > rectH + FIT_TOLERANCE_PX) {
                 val rwFit = if (scratch.inkWidth > 0f) (rectW * 0.98f) / scratch.inkWidth else 1f
@@ -381,7 +372,7 @@ class FittedLabels private constructor(
                 val refinedSize = (finalSize * min(1f, min(rwFit, rhFit))).coerceAtLeast(1f)
                 if (refinedSize != finalSize) {
                     finalSize = refinedSize
-                    measurer.measure(text, finalSize, isBold, scratch)
+                    measurer.measure(text, finalSize, scratch)
                 }
             }
 

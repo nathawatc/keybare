@@ -50,9 +50,7 @@ class KeyboardAccessibilityProvider(
             applyBounds(host, localRect)
             if (geom.isUsable) {
                 for (i in 0 until spec.keyCount) {
-                    if (spec.kind(i) != LayoutSpec.KEY_NOOP) {
-                        host.addChild(view, encodePrimaryId(epoch, i))
-                    }
+                    host.addChild(view, encodePrimaryId(epoch, i))
                 }
                 val openKey = view.openPanelKeyIndex
                 if (openKey >= 0) {
@@ -176,7 +174,7 @@ class KeyboardAccessibilityProvider(
         geom: LayoutGeometry,
     ): AccessibilityNodeInfo? {
         val keyIndex = decodePrimaryKeyIndex(virtualViewId)
-        if (keyIndex !in 0 until spec.keyCount || spec.kind(keyIndex) == LayoutSpec.KEY_NOOP) {
+        if (keyIndex !in 0 until spec.keyCount) {
             return null
         }
 
@@ -271,7 +269,7 @@ class KeyboardAccessibilityProvider(
     private fun performPrimaryAction(virtualViewId: Int, action: Int, epoch: Int): Boolean {
         val spec = view.currentLayoutSpec
         val keyIndex = decodePrimaryKeyIndex(virtualViewId)
-        if (keyIndex !in 0 until spec.keyCount || spec.kind(keyIndex) == LayoutSpec.KEY_NOOP) {
+        if (keyIndex !in 0 until spec.keyCount) {
             return false
         }
 
@@ -371,9 +369,7 @@ class KeyboardAccessibilityProvider(
             }
         }
         val key = view.currentGeometry.findKeyAt(x, y)
-        return if (key in 0 until view.currentLayoutSpec.keyCount &&
-            view.currentLayoutSpec.kind(key) != LayoutSpec.KEY_NOOP
-        ) {
+        return if (key in 0 until view.currentLayoutSpec.keyCount) {
             encodePrimaryId(epoch, key)
         } else {
             INVALID_ID

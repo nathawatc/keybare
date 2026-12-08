@@ -11,13 +11,6 @@
 .DS_Store
 /build
 /captures
-.externalNativeBuild
-.cxx
-local.properties
-
-# Local reference repositories (do not commit)
-/LatinIME/
-/simple-keyboard/
 
 # Local IDE environment files (track shared inspection profile)
 /.idea/*
