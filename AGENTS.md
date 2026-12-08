@@ -133,8 +133,7 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
 - **Gradle / Kotlin setup**: Retain AGP built-in Kotlin and align
   `org.jetbrains.kotlin:kotlin-gradle-plugin` on the root `buildscript` classpath
   (`gradle/libs.versions.toml`), leaving `org.jetbrains.kotlin.android` unapplied. Set `JAVA_HOME`
-  to Android Studio's `jbr` (or JDK 17+) when `java` is absent from `$PATH`, and keep local
-  reference directories (`LatinIME/`, `simple-keyboard/`) untracked via `.gitignore`.
+  to Android Studio's `jbr` (or JDK 17+) when `java` is absent from `$PATH`.
 - **Required checks after code or resource edits (all must pass with 0 failures and 0 skipped
   tests)**:
     1. `./gradlew testDebugUnitTest assembleDebug assembleRelease lintDebug` -> all JVM unit suites
