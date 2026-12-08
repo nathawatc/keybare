@@ -514,6 +514,60 @@ class LayoutsTest {
         }
     }
 
+    @Test
+    fun spacebarLabelsAppearOnlyOnAlphabetLayoutsWhilePreservingOutputAndAccessibility() {
+        val englishLayouts = listOf(
+            Layouts.EN_BASE,
+            Layouts.EN_SHIFT,
+            Layouts.EN_BASE_NUM,
+            Layouts.EN_SHIFT_NUM,
+            Layouts.EN_BASE_PLAIN,
+            Layouts.EN_SHIFT_PLAIN,
+            Layouts.EN_BASE_NUM_PLAIN,
+            Layouts.EN_SHIFT_NUM_PLAIN,
+        )
+        for (spec in englishLayouts) {
+            val spaceIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_SPACE }
+            assertThat(spec.displayLabel(spaceIdx), equalTo("English"))
+            assertThat(spec.primaryOutput(spaceIdx), equalTo(" "))
+            assertThat(spec.accessibilityDescription(spaceIdx), equalTo("Space"))
+        }
+
+        val thaiLayouts = listOf(
+            Layouts.TH_BASE,
+            Layouts.TH_SHIFT,
+            Layouts.TH_BASE_NUM,
+            Layouts.TH_SHIFT_NUM,
+        )
+        for (spec in thaiLayouts) {
+            val spaceIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_SPACE }
+            assertThat(spec.displayLabel(spaceIdx), equalTo("\u0E44\u0E17\u0E22"))
+            assertThat(spec.primaryOutput(spaceIdx), equalTo(" "))
+            assertThat(spec.accessibilityDescription(spaceIdx), equalTo("Space"))
+        }
+
+        val blankSpaceLayouts = listOf(
+            Layouts.SYM_BASE,
+            Layouts.SYM_SHIFT,
+            Layouts.SYM_SHIFT_ASCII,
+            Layouts.NUM_PHONE,
+            Layouts.NUM_PHONE_SYMBOLS,
+            Layouts.NUM_DATE,
+            Layouts.NUM_TIME,
+            Layouts.NUM_DATETIME,
+        )
+        for (spec in blankSpaceLayouts) {
+            val spaceIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_SPACE }
+            assertThat(
+                "Expected blank space label in ${spec.id}",
+                spec.displayLabel(spaceIdx),
+                nullValue()
+            )
+            assertThat(spec.primaryOutput(spaceIdx), equalTo(" "))
+            assertThat(spec.accessibilityDescription(spaceIdx), equalTo("Space"))
+        }
+    }
+
     private fun rowOutputs(spec: LayoutSpec, row: Int): List<String?> =
         (0 until spec.keyCount)
             .filter { spec.row(it) == row }

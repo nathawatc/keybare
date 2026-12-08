@@ -751,7 +751,7 @@ object Layouts {
             a11y = "Switch language"
         )
         b.text(row = 3, output = ",", width = 90, a11y = "Comma")
-        b.space(row = 3, label = "Space", width = 410)
+        b.space(row = 3, width = 410)
         b.text(row = 3, output = ".", width = 90, a11y = "Period")
         b.enter(row = 3, width = 150)
     }
@@ -845,7 +845,7 @@ object Layouts {
             width = 100,
             a11y = "Digit 0"
         )
-        b.space(row = 3, label = "Space", width = 100)
+        b.space(row = 3, width = 100)
         b.enter(row = 3, width = 100)
         return b.build()
     }
@@ -876,7 +876,7 @@ object Layouts {
             a11y = "Digits"
         )
         b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
-        b.space(row = 3, label = "Space", width = 100)
+        b.space(row = 3, width = 100)
         b.enter(row = 3, width = 100)
         return b.build()
     }
@@ -890,7 +890,7 @@ object Layouts {
         )
         b.text(row = 3, output = "/", width = 100, a11y = "Slash")
         b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
-        b.space(row = 3, label = "Space", width = 100)
+        b.space(row = 3, width = 100)
         b.enter(row = 3, width = 100)
         return b.build()
     }
@@ -904,7 +904,7 @@ object Layouts {
         )
         b.text(row = 3, output = ":", width = 100, a11y = "Colon")
         b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
-        b.space(row = 3, label = "Space", width = 100)
+        b.space(row = 3, width = 100)
         b.enter(row = 3, width = 100)
         return b.build()
     }
@@ -925,7 +925,7 @@ object Layouts {
             a11y = "Slash"
         )
         b.text(row = 3, output = "0", width = 100, a11y = "Digit 0")
-        b.space(row = 3, label = "Space", width = 100)
+        b.space(row = 3, width = 100)
         b.enter(row = 3, width = 100)
         return b.build()
     }
@@ -1109,13 +1109,13 @@ object Layouts {
             )
         }
 
-        fun space(row: Int, label: String, width: Int) {
+        fun space(row: Int, width: Int, label: String? = null) {
             add(
                 row = row,
                 kind = KEY_SPACE,
                 primaryOutput = " ",
                 displayLabel = label,
-                compactLabel = "",
+                compactLabel = if (label != null) "" else null,
                 hintLabel = null,
                 secondaries = null,
                 secondaryLbls = null,
