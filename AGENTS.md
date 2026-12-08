@@ -41,8 +41,8 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
   invalidation. On `REJECTED`, stop the active repeat/gesture cleanly without retrying. Leave
   `InputConnection.closeConnection()` strictly to the editor/system.
 - **UTF-16 offsets & selection**: Offsets may be `-1` (unknown); preserve `-1` as unknown rather
-  than coercing to `0`. Treat `onUpdateSelection` as advisory visual state only, never as proof of
-  committed mutations or document length.
+  than coercing to `0`. Ignore `onUpdateSelection` callbacks and read fresh `operation-local`
+  `getSurroundingText()` snapshots before selection-dependent operations.
 - **Tap/repeat backspace**: On normal editors, request an `operation-local`
   `getSurroundingText(0, 0, 0)` per tap/repeat tick: replace non-collapsed selection via
   `commitText("", 1)` or delete one code point via `deleteSurroundingTextInCodePoints(1, 0)`

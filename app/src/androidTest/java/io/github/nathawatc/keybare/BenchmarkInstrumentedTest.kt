@@ -35,7 +35,7 @@ class BenchmarkInstrumentedTest {
                 var commitCount = 0
                 val countingConnection = CountingConnection()
                 val session = EditorSession()
-                session.onStartInput(EditorFieldSpec.DEFAULT, 10, 10)
+                session.onStartInput(EditorFieldSpec.DEFAULT)
                 session.onStartInputView(countingConnection, Locale.US, EditorFieldSpec.DEFAULT)
 
                 view.actionListener = object : KeyboardActionListener {
@@ -117,7 +117,7 @@ class BenchmarkInstrumentedTest {
                     false,
                     0,
                 )
-                session.onStartInput(pwSpec, -1, -1)
+                session.onStartInput(pwSpec)
                 session.onStartInputView(countingConnection, Locale.US, pwSpec)
                 countingConnection.resetCounts()
                 session.backspace(session.generation)
@@ -125,7 +125,7 @@ class BenchmarkInstrumentedTest {
                 assertThat(countingConnection.deleteKeyPairCalls, equalTo(1))
 
                 // Restore normal spec for latency/draw benchmarks.
-                session.onStartInput(EditorFieldSpec.DEFAULT, 10, 10)
+                session.onStartInput(EditorFieldSpec.DEFAULT)
                 session.onStartInputView(countingConnection, Locale.US, EditorFieldSpec.DEFAULT)
                 view.bindState(state, config, ref, session.generation)
 
@@ -203,7 +203,7 @@ class BenchmarkInstrumentedTest {
                 val editInfo = EditorInfo()
                 val realIc = host.singleLineEdit.onCreateInputConnection(editInfo)
                 val realSession = EditorSession()
-                realSession.onStartInput(EditorFieldSpec.DEFAULT, 0, 0)
+                realSession.onStartInput(EditorFieldSpec.DEFAULT)
                 realSession.onStartInputView(
                     PlatformEditorConnection(realIc),
                     Locale.US,

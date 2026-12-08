@@ -112,7 +112,7 @@ class PlatformEditorConnection(
     }
 }
 
-/** Grapheme boundary stepper used exclusively for spacebar cursor movement. */
+/** Grapheme boundary stepper used for spacebar cursor movement and Delete swipe. */
 interface GraphemeStepper {
     fun setLocale(locale: Locale)
     fun setText(text: String)
@@ -164,15 +164,6 @@ class EditorSession(
 
     private var fieldSpec: EditorFieldSpec = EditorFieldSpec.DEFAULT
 
-    var reportedSelectionStart: Int = UNKNOWN_OFFSET
-        private set
-
-    var reportedSelectionEnd: Int = UNKNOWN_OFFSET
-        private set
-
-    var reportedSelectionConfirmed: Boolean = false
-        private set
-
     private var activeConnection: EditorConnection? = null
     private var dragActive: Boolean = false
     private var dragGeneration: Int = 0
@@ -186,22 +177,13 @@ class EditorSession(
     private var deleteSwipeAnchorEnd: Int = UNKNOWN_OFFSET
     private var deleteSwipeExpectedStart: Int = UNKNOWN_OFFSET
 
-    fun onStartInput(spec: EditorFieldSpec, initialSelStart: Int, initialSelEnd: Int) {
+    fun onStartInput(spec: EditorFieldSpec) {
         generation++
         activeConnection = null
         clearSpaceDrag()
         clearDeleteSwipe()
         graphemeStepper.clear()
         fieldSpec = spec
-        if (initialSelStart >= 0 && initialSelEnd >= 0) {
-            reportedSelectionStart = minOf(initialSelStart, initialSelEnd)
-            reportedSelectionEnd = maxOf(initialSelStart, initialSelEnd)
-            reportedSelectionConfirmed = true
-        } else {
-            reportedSelectionStart = UNKNOWN_OFFSET
-            reportedSelectionEnd = UNKNOWN_OFFSET
-            reportedSelectionConfirmed = false
-        }
         lifecycle = SessionLifecycle.INPUT_STARTED
     }
 
@@ -217,21 +199,6 @@ class EditorSession(
         graphemeStepper.setLocale(locale)
         graphemeStepper.clear()
         lifecycle = SessionLifecycle.VIEW_SHOWN
-    }
-
-    fun onUpdateSelection(newSelStart: Int, newSelEnd: Int) {
-        if (lifecycle == SessionLifecycle.INPUT_FINISHING || lifecycle == SessionLifecycle.DESTROYED) {
-            return
-        }
-        if (newSelStart >= 0 && newSelEnd >= 0) {
-            reportedSelectionStart = minOf(newSelStart, newSelEnd)
-            reportedSelectionEnd = maxOf(newSelStart, newSelEnd)
-            reportedSelectionConfirmed = true
-        } else {
-            reportedSelectionStart = UNKNOWN_OFFSET
-            reportedSelectionEnd = UNKNOWN_OFFSET
-            reportedSelectionConfirmed = false
-        }
     }
 
     fun onFinishInputView() {
@@ -251,9 +218,6 @@ class EditorSession(
         clearSpaceDrag()
         clearDeleteSwipe()
         graphemeStepper.clear()
-        reportedSelectionStart = UNKNOWN_OFFSET
-        reportedSelectionEnd = UNKNOWN_OFFSET
-        reportedSelectionConfirmed = false
     }
 
     fun onDestroy() {
@@ -625,7 +589,6 @@ class EditorSession(
     ): EditorOutcome {
         return try {
             val accepted = block(conn)
-            reportedSelectionConfirmed = false
             if (accepted) EditorOutcome.ACCEPTED else EditorOutcome.REJECTED
         } catch (_: RuntimeException) {
             invalidateTransport()
@@ -642,7 +605,6 @@ class EditorSession(
 
     private fun invalidateTransport() {
         activeConnection = null
-        reportedSelectionConfirmed = false
         clearSpaceDrag()
         clearDeleteSwipe()
         graphemeStepper.clear()

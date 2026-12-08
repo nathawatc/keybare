@@ -16,10 +16,7 @@ class EditorSessionTest {
         val stepper = RecordingJvmStepper()
         val session = EditorSession(stepper)
 
-        session.onStartInput(EditorFieldSpec.DEFAULT, -1, -1)
-        assertThat(session.reportedSelectionStart, equalTo(EditorSession.UNKNOWN_OFFSET))
-        assertThat(session.reportedSelectionEnd, equalTo(EditorSession.UNKNOWN_OFFSET))
-        assertThat(session.reportedSelectionConfirmed, equalTo(false))
+        session.onStartInput(EditorFieldSpec.DEFAULT)
         assertThat(fake.surroundingReadCount, equalTo(0))
 
         session.onStartInputView(fake, Locale.US)
@@ -27,7 +24,6 @@ class EditorSessionTest {
 
         val gen1 = session.generation
         assertThat(session.commitText("!", gen1), equalTo(EditorOutcome.ACCEPTED))
-        assertThat(session.reportedSelectionConfirmed, equalTo(false))
         assertThat(fake.document.toString(), equalTo("hello!"))
 
         // Stale generation is invalidated and never touches connection.
@@ -49,7 +45,7 @@ class EditorSessionTest {
     fun runtimeFailureInvalidatesConnectionWithoutCrash() {
         val fake = FakeEditorConnection("abc", cursor = 3)
         val session = EditorSession(RecordingJvmStepper())
-        session.onStartInput(EditorFieldSpec.DEFAULT, 3, 3)
+        session.onStartInput(EditorFieldSpec.DEFAULT)
         session.onStartInputView(fake, Locale.US)
         val gen = session.generation
 
@@ -64,7 +60,7 @@ class EditorSessionTest {
         val initial = "ก\u0E49\uD83D\uDE00a"
         val fake = FakeEditorConnection(initial, cursor = initial.length)
         val session = EditorSession(RecordingJvmStepper())
-        session.onStartInput(EditorFieldSpec.DEFAULT, initial.length, initial.length)
+        session.onStartInput(EditorFieldSpec.DEFAULT)
         session.onStartInputView(fake, Locale.forLanguageTag("th-TH"))
         val gen = session.generation
 
@@ -80,9 +76,7 @@ class EditorSessionTest {
         assertThat(fake.deleteCodePointCalls, equalTo(3))
         assertThat(fake.deleteKeyPairCalls, equalTo(0))
 
-        // Even if an old onUpdateSelection callback reported a collapsed cursor, fresh snapshot
-        // reveals a nonempty selection and deletes the range via commitText("", 1).
-        session.onUpdateSelection(0, 0)
+        // Fresh snapshot reveals a nonempty selection and deletes the range via commitText("", 1).
         fake.document.replace(0, fake.document.length, "hello world")
         fake.selStart = 6
         fake.selEnd = 11
@@ -103,7 +97,7 @@ class EditorSessionTest {
         )
         val pwFake = FakeEditorConnection("secret", cursor = 6)
         val session = EditorSession(RecordingJvmStepper())
-        session.onStartInput(passwordSpec, -1, -1)
+        session.onStartInput(passwordSpec)
         session.onStartInputView(pwFake, Locale.US)
         assertThat(session.backspace(session.generation), equalTo(EditorOutcome.ACCEPTED))
         assertThat(pwFake.surroundingReadCount, equalTo(0))
@@ -112,7 +106,7 @@ class EditorSessionTest {
         // TYPE_NULL editor: zero surrounding reads, delegates delete key pair.
         val nullSpec = EditorFieldSpec.fromRaw(InputType.TYPE_NULL, 0, 0, false, 0)
         val nullFake = FakeEditorConnection("text", cursor = 4)
-        session.onStartInput(nullSpec, -1, -1)
+        session.onStartInput(nullSpec)
         session.onStartInputView(nullFake, Locale.US)
         assertThat(session.backspace(session.generation), equalTo(EditorOutcome.ACCEPTED))
         assertThat(nullFake.surroundingReadCount, equalTo(0))
@@ -123,7 +117,7 @@ class EditorSessionTest {
             returnNullSurrounding = true
             rejectNextMutation = true
         }
-        session.onStartInput(EditorFieldSpec.DEFAULT, 4, 4)
+        session.onStartInput(EditorFieldSpec.DEFAULT)
         session.onStartInputView(unavailableFake, Locale.US)
         assertThat(session.backspace(session.generation), equalTo(EditorOutcome.REJECTED))
         assertThat(unavailableFake.surroundingReadCount, equalTo(1))
@@ -137,14 +131,13 @@ class EditorSessionTest {
         val fake = FakeEditorConnection(text, cursor = 5)
         val stepper = RecordingJvmStepper()
         val session = EditorSession(stepper)
-        session.onStartInput(EditorFieldSpec.DEFAULT, 5, 5)
+        session.onStartInput(EditorFieldSpec.DEFAULT)
         session.onStartInputView(fake, Locale.forLanguageTag("th-TH"))
         val gen = session.generation
 
-        // Step left across 😀 (5 -> 3), then across ก้ (3 -> 1), even with stale delayed callback!
+        // Step left across 😀 (5 -> 3), then across ก้ (3 -> 1).
         assertThat(session.stepSpaceCursor(-1, gen), equalTo(EditorOutcome.ACCEPTED))
         assertThat(fake.selStart, equalTo(3))
-        session.onUpdateSelection(5, 5) // Delayed callback must NOT abort valid drag!
 
         assertThat(session.stepSpaceCursor(-1, gen), equalTo(EditorOutcome.ACCEPTED))
         assertThat(fake.selStart, equalTo(1))
@@ -198,7 +191,7 @@ class EditorSessionTest {
             selectionEnd = 1,
             offset = 50,
         )
-        session.onStartInput(EditorFieldSpec.DEFAULT, 51, 51)
+        session.onStartInput(EditorFieldSpec.DEFAULT)
         session.onStartInputView(edgeFake, Locale.US)
         assertThat(
             session.stepSpaceCursor(-1, session.generation),
@@ -215,7 +208,7 @@ class EditorSessionTest {
             0,
         )
         val pwFake = FakeEditorConnection("secret", cursor = 6)
-        session.onStartInput(pwSpec, -1, -1)
+        session.onStartInput(pwSpec)
         session.onStartInputView(pwFake, Locale.US)
         assertThat(session.stepSpaceCursor(-1, session.generation), equalTo(EditorOutcome.ACCEPTED))
         assertThat(session.stepSpaceCursor(1, session.generation), equalTo(EditorOutcome.ACCEPTED))
@@ -228,7 +221,7 @@ class EditorSessionTest {
         val text = "a\u0E01\u0E49\uD83D\uDE00"
         val fake = FakeEditorConnection(text, cursor = 5)
         val session = EditorSession(RecordingJvmStepper())
-        session.onStartInput(EditorFieldSpec.DEFAULT, 5, 5)
+        session.onStartInput(EditorFieldSpec.DEFAULT)
         session.onStartInputView(fake, Locale.forLanguageTag("th-TH"))
         val gen = session.generation
 
@@ -269,7 +262,7 @@ class EditorSessionTest {
             0,
         )
         val pwFake = FakeEditorConnection("secret", cursor = 6)
-        session.onStartInput(pwSpec, -1, -1)
+        session.onStartInput(pwSpec)
         session.onStartInputView(pwFake, Locale.US)
         assertThat(session.stepDeleteSwipe(-1, session.generation), equalTo(EditorOutcome.ACCEPTED))
         assertThat(session.stepDeleteSwipe(1, session.generation), equalTo(EditorOutcome.ACCEPTED))
@@ -295,7 +288,7 @@ class EditorSessionTest {
             hasActionLabel = true,
             initialCapsMode = 0,
         )
-        session.onStartInput(customSpec, 0, 0)
+        session.onStartInput(customSpec)
         session.onStartInputView(fake, Locale.US)
         val gen1 = session.generation
         assertThat(session.performEnter(gen1), equalTo(EditorOutcome.ACCEPTED))
@@ -307,7 +300,7 @@ class EditorSessionTest {
         assertThat(fake.commits.isEmpty(), equalTo(true))
 
         // Stale generation never executes previous editor's action.
-        session.onStartInput(EditorFieldSpec.DEFAULT, 0, 0)
+        session.onStartInput(EditorFieldSpec.DEFAULT)
         session.onStartInputView(fake, Locale.US)
         assertThat(session.performEnter(gen1), equalTo(EditorOutcome.INVALIDATED))
         assertThat(session.performEnter(session.generation), equalTo(EditorOutcome.ACCEPTED))
@@ -315,7 +308,7 @@ class EditorSessionTest {
 
         // TYPE_NULL uses enter key event pair.
         val nullSpec = EditorFieldSpec.fromRaw(InputType.TYPE_NULL, 0, 0, false, 0)
-        session.onStartInput(nullSpec, -1, -1)
+        session.onStartInput(nullSpec)
         session.onStartInputView(fake, Locale.US)
         assertThat(session.performEnter(session.generation), equalTo(EditorOutcome.ACCEPTED))
         assertThat(fake.enterKeyPairCalls, equalTo(1))

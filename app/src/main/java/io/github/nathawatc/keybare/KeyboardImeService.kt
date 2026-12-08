@@ -60,9 +60,7 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
         super.onStartInput(attribute, restarting)
         keyboardView?.resetInteraction()
         val spec = EditorFieldSpec.fromEditorInfo(attribute)
-        val initialStart = attribute?.initialSelStart ?: EditorSession.UNKNOWN_OFFSET
-        val initialEnd = attribute?.initialSelEnd ?: EditorSession.UNKNOWN_OFFSET
-        editorSession.onStartInput(spec, initialStart, initialEnd)
+        editorSession.onStartInput(spec)
         keyboardState.onStartInput(spec, loadActiveLanguage())
     }
 
@@ -89,25 +87,6 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
             )
             view.requestApplyInsets()
         }
-    }
-
-    override fun onUpdateSelection(
-        oldSelStart: Int,
-        oldSelEnd: Int,
-        newSelStart: Int,
-        newSelEnd: Int,
-        candidatesStart: Int,
-        candidatesEnd: Int,
-    ) {
-        super.onUpdateSelection(
-            oldSelStart,
-            oldSelEnd,
-            newSelStart,
-            newSelEnd,
-            candidatesStart,
-            candidatesEnd,
-        )
-        editorSession.onUpdateSelection(newSelStart, newSelEnd)
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {

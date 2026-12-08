@@ -44,7 +44,7 @@ class EditorAndImeInstrumentedTest {
                 val info = EditorInfo()
                 val ic = host.singleLineEdit.onCreateInputConnection(info)
                 val spec = EditorFieldSpec.fromEditorInfo(info)
-                session.onStartInput(spec, 0, 0)
+                session.onStartInput(spec)
                 session.onStartInputView(
                     PlatformEditorConnection(ic),
                     Locale.forLanguageTag("th-TH"),
@@ -142,7 +142,7 @@ class EditorAndImeInstrumentedTest {
                 val multiInfo = EditorInfo()
                 val multiIc = host.multilineEdit.onCreateInputConnection(multiInfo)
                 val multiSpec = EditorFieldSpec.fromEditorInfo(multiInfo)
-                session.onStartInput(multiSpec, 0, 0)
+                session.onStartInput(multiSpec)
                 session.onStartInputView(PlatformEditorConnection(multiIc), Locale.US, multiSpec)
                 assertThat(
                     session.commitText("line1", session.generation),
@@ -183,7 +183,7 @@ class EditorAndImeInstrumentedTest {
                 }
                 val pwSpec = EditorFieldSpec.fromEditorInfo(pwInfo)
                 assertThat(pwSpec.isSensitive, equalTo(true))
-                session.onStartInput(pwSpec, 0, 0)
+                session.onStartInput(pwSpec)
                 session.onStartInputView(PlatformEditorConnection(pwIc), Locale.US, pwSpec)
                 assertThat(
                     session.commitText("secret", session.generation),
@@ -213,7 +213,7 @@ class EditorAndImeInstrumentedTest {
                 val failInfo = EditorInfo()
                 val failIc = host.failingEditorView.onCreateInputConnection(failInfo)
                 val failSpec = EditorFieldSpec.fromEditorInfo(failInfo)
-                session.onStartInput(failSpec, -1, -1)
+                session.onStartInput(failSpec)
                 session.onStartInputView(PlatformEditorConnection(failIc), Locale.US, failSpec)
                 assertThat(
                     session.commitText("x", session.generation),
