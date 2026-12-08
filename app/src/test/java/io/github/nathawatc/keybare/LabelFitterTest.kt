@@ -1,8 +1,9 @@
 package io.github.nathawatc.keybare
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
+import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.CoreMatchers.notNullValue
+import org.hamcrest.CoreMatchers.nullValue
+import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.ceil
@@ -55,9 +56,10 @@ class LabelFitterTest {
                     isShiftLocked = false,
                     measurer = fakeMeasurer,
                 )
-                assertTrue(
+                assertThat(
                     "Primary labels failed fit for ${spec.id} with $config",
-                    fitted.allPrimaryLabelsFit
+                    fitted.allPrimaryLabelsFit,
+                    equalTo(true),
                 )
             }
         }
@@ -94,10 +96,10 @@ class LabelFitterTest {
             isShiftLocked = true,
             measurer = fakeMeasurer,
         )
-        assertNotNull(fitted.primaryLabels[enterIdx])
+        assertThat(fitted.primaryLabels[enterIdx], notNullValue())
         val shiftIdx =
             (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.kind(it) == LayoutSpec.KEY_SHIFT }
-        assertEquals("\u21EA", fitted.primaryLabels[shiftIdx])
+        assertThat(fitted.primaryLabels[shiftIdx], equalTo("\u21EA"))
 
         // Extremely small height causes hint omission rather than overflow.
         val tinyGeom = LayoutGeometry.compute(
@@ -120,7 +122,7 @@ class LabelFitterTest {
         if (qHint != null) {
             assertTrue(tinyFitted.hintSizes[0] >= 1f)
         } else {
-            assertNull(qHint)
+            assertThat(qHint, nullValue())
         }
     }
 }

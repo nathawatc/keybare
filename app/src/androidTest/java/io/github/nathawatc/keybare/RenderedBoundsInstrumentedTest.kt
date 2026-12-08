@@ -11,9 +11,9 @@ import android.view.MotionEvent
 import android.view.View.MeasureSpec
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
+import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.CoreMatchers.not
+import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,7 +67,7 @@ class RenderedBoundsInstrumentedTest {
             val w = ref.referenceScreenWidthPx
             for (spec in allLayouts) {
                 val geom = LayoutGeometry.compute(spec, config, ref, w, h)
-                assertTrue("Unusable geometry for ${spec.id}", geom.isUsable)
+                assertThat("Unusable geometry for ${spec.id}", geom.isUsable, equalTo(true))
                 for (action in actions) {
                     val fitted = FittedLabels.compute(
                         spec = spec,
@@ -77,15 +77,16 @@ class RenderedBoundsInstrumentedTest {
                         isShiftLocked = false,
                         measurer = measurer,
                     )
-                    assertTrue(
+                    assertThat(
                         "Primary label failed real font bounds check for ${spec.id} action=$action config=$config",
                         fitted.allPrimaryLabelsFit,
+                        equalTo(true),
                     )
                     for (i in 0 until spec.keyCount) {
-                        assertEquals(
+                        assertThat(
                             "Primary label not symmetrically centered vertically at key $i in ${spec.id}",
-                            geom.primaryTop(i) - geom.visualTop(i),
                             geom.visualBottom(i) - geom.primaryBottom(i),
+                            equalTo(geom.primaryTop(i) - geom.visualTop(i)),
                         )
                         if (fitted.hintLabels[i] != null) {
                             assertTrue(
@@ -121,7 +122,7 @@ class RenderedBoundsInstrumentedTest {
                 MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST),
             )
             view.layout(0, 0, view.measuredWidth, view.measuredHeight)
-            assertTrue(view.openSecondaryPanelForAccessibility(0))
+            assertThat(view.openSecondaryPanelForAccessibility(0), equalTo(true))
 
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
@@ -139,11 +140,11 @@ class RenderedBoundsInstrumentedTest {
 
         val lightPalette = KeyboardTheme.resolvePalette(baseContext, isSystemNight = false)
         val darkPalette = KeyboardTheme.resolvePalette(baseContext, isSystemNight = true)
-        assertNotEquals(lightPalette.background, darkPalette.background)
-        assertNotEquals(lightPalette.keyFill, darkPalette.keyFill)
-        assertNotEquals(lightPalette.keyActionFill, darkPalette.keyActionFill)
-        assertNotEquals(lightPalette.panelBackground, darkPalette.panelBackground)
-        assertNotEquals(lightPalette.previewBackground, darkPalette.previewBackground)
+        assertThat(darkPalette.background, not(equalTo(lightPalette.background)))
+        assertThat(darkPalette.keyFill, not(equalTo(lightPalette.keyFill)))
+        assertThat(darkPalette.keyActionFill, not(equalTo(lightPalette.keyActionFill)))
+        assertThat(darkPalette.panelBackground, not(equalTo(lightPalette.panelBackground)))
+        assertThat(darkPalette.previewBackground, not(equalTo(lightPalette.previewBackground)))
 
         for (isNight in listOf(false, true)) {
             val nightMask =
@@ -156,7 +157,7 @@ class RenderedBoundsInstrumentedTest {
                 KeyboardTheme.resolvePalette(themedContext, isSystemNight = isNight)
 
             val view = KeyboardView(themedContext)
-            assertEquals(expectedPalette, view.currentPalette)
+            assertThat(view.currentPalette, equalTo(expectedPalette))
 
             val toggledCfg = Configuration(themedCfg).apply {
                 val flipped =
@@ -164,12 +165,12 @@ class RenderedBoundsInstrumentedTest {
                 uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or flipped
             }
             view.dispatchConfigurationChanged(toggledCfg)
-            assertEquals(
-                KeyboardTheme.resolvePalette(themedContext, isSystemNight = !isNight),
-                view.currentPalette
+            assertThat(
+                view.currentPalette,
+                equalTo(KeyboardTheme.resolvePalette(themedContext, isSystemNight = !isNight)),
             )
             view.dispatchConfigurationChanged(themedCfg)
-            assertEquals(expectedPalette, view.currentPalette)
+            assertThat(view.currentPalette, equalTo(expectedPalette))
 
             val state = KeyboardState().apply {
                 onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
@@ -190,26 +191,26 @@ class RenderedBoundsInstrumentedTest {
 
             val baseBmp = renderBitmap(view)
             // Normal key ('q') uses 6dp radius so (2.5dp, 2.5dp) from corner is inside keyFill.
-            assertEquals(
-                expectedPalette.keyFill,
+            assertThat(
                 baseBmp.getPixel(geom.visualLeft(0) + inset, geom.visualTop(0) + inset),
+                equalTo(expectedPalette.keyFill),
             )
             // Enter key uses 25dp radius so (2.5dp, 2.5dp) from corner falls outside into background,
             // while its interior uses the dynamic accent fill.
             val enterIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_ENTER }
-            assertEquals(
-                expectedPalette.background,
+            assertThat(
                 baseBmp.getPixel(
                     geom.visualLeft(enterIdx) + inset,
                     geom.visualTop(enterIdx) + inset
                 ),
+                equalTo(expectedPalette.background),
             )
             val enterSampleX =
                 geom.visualLeft(enterIdx) + (geom.visualRight(enterIdx) - geom.visualLeft(enterIdx)) / 6
             val enterSampleY = (geom.visualTop(enterIdx) + geom.visualBottom(enterIdx)) / 2
-            assertEquals(
-                expectedPalette.keyActionFill,
-                baseBmp.getPixel(enterSampleX, enterSampleY)
+            assertThat(
+                baseBmp.getPixel(enterSampleX, enterSampleY),
+                equalTo(expectedPalette.keyActionFill),
             )
             if (dumpVisuals) {
                 saveBitmap(
@@ -228,17 +229,17 @@ class RenderedBoundsInstrumentedTest {
             val qy = (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f
             val t0 = SystemClock.uptimeMillis()
             view.dispatchTouchEvent(MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, qx, qy, 0))
-            assertTrue(view.isKeyPreviewShowing())
+            assertThat(view.isKeyPreviewShowing(), equalTo(true))
 
             val shiftPreviewBmp = renderBitmap(view)
             val shiftBgX =
                 geom.visualLeft(shiftIdx) + (geom.visualRight(shiftIdx) - geom.visualLeft(shiftIdx)) / 6
             val shiftBgY = (geom.visualTop(shiftIdx) + geom.visualBottom(shiftIdx)) / 2
-            assertEquals(
-                expectedPalette.keyFunctionalFill,
-                shiftPreviewBmp.getPixel(shiftBgX, shiftBgY)
+            assertThat(
+                shiftPreviewBmp.getPixel(shiftBgX, shiftBgY),
+                equalTo(expectedPalette.keyFunctionalFill),
             )
-            assertTrue(
+            assertThat(
                 "Expected accent pixels for active Shift icon",
                 containsColorInRect(
                     shiftPreviewBmp,
@@ -248,6 +249,7 @@ class RenderedBoundsInstrumentedTest {
                     geom.primaryRight(shiftIdx),
                     geom.primaryBottom(shiftIdx),
                 ),
+                equalTo(true),
             )
             if (dumpVisuals && !isNight) {
                 saveBitmap(baseContext, shiftPreviewBmp, "visual_light_shift_preview.png")
@@ -290,15 +292,15 @@ class RenderedBoundsInstrumentedTest {
             instrumentation.waitForIdleSync()
 
             instrumentation.runOnMainSync {
-                assertTrue(view.isSecondaryPanelShowing())
-                assertEquals(0, view.openPanelSelectedIndex)
-                assertFalse(view.isKeyPreviewShowing())
+                assertThat(view.isSecondaryPanelShowing(), equalTo(true))
+                assertThat(view.openPanelSelectedIndex, equalTo(0))
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
                 val pRect = Rect()
                 val sec0Rect = Rect()
-                assertTrue(view.copySecondaryPanelRect(pRect))
-                assertTrue(view.copySecondaryCellRect(0, sec0Rect))
+                assertThat(view.copySecondaryPanelRect(pRect), equalTo(true))
+                assertThat(view.copySecondaryCellRect(0, sec0Rect), equalTo(true))
                 val panelBmp = renderBitmap(view)
-                assertTrue(
+                assertThat(
                     "Expected selected secondary cell accent fill",
                     containsColorInRect(
                         panelBmp,
@@ -308,8 +310,9 @@ class RenderedBoundsInstrumentedTest {
                         sec0Rect.right,
                         sec0Rect.bottom,
                     ),
+                    equalTo(true),
                 )
-                assertTrue(
+                assertThat(
                     "Expected dynamic panel background fill",
                     containsColorInRect(
                         panelBmp,
@@ -319,6 +322,7 @@ class RenderedBoundsInstrumentedTest {
                         pRect.right,
                         pRect.bottom,
                     ),
+                    equalTo(true),
                 )
                 if (dumpVisuals) {
                     saveBitmap(
@@ -352,8 +356,8 @@ class RenderedBoundsInstrumentedTest {
                     view.resetInteraction()
                 }
             }
-            assertFalse(view.isKeyPreviewShowing())
-            assertFalse(view.isSecondaryPanelShowing())
+            assertThat(view.isKeyPreviewShowing(), equalTo(false))
+            assertThat(view.isSecondaryPanelShowing(), equalTo(false))
         }
     }
 

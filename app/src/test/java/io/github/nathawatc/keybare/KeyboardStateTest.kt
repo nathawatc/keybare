@@ -2,10 +2,9 @@ package io.github.nathawatc.keybare
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
+import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.CoreMatchers.nullValue
+import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Test
 
 class KeyboardStateTest {
@@ -16,16 +15,16 @@ class KeyboardStateTest {
         val startEpoch = state.layoutEpoch
 
         state.onShiftTapped(1_000L)
-        assertEquals(ShiftState.ONE_SHOT, state.shiftState)
-        assertEquals(startEpoch + 1, state.layoutEpoch)
+        assertThat(state.shiftState, equalTo(ShiftState.ONE_SHOT))
+        assertThat(state.layoutEpoch, equalTo(startEpoch + 1))
 
         state.onCharacterCommitted()
-        assertEquals(ShiftState.OFF, state.shiftState)
-        assertEquals(startEpoch + 2, state.layoutEpoch)
+        assertThat(state.shiftState, equalTo(ShiftState.OFF))
+        assertThat(state.layoutEpoch, equalTo(startEpoch + 2))
 
         // Committing again when OFF is a no-op and keeps epoch stable.
         state.onCharacterCommitted()
-        assertEquals(startEpoch + 2, state.layoutEpoch)
+        assertThat(state.layoutEpoch, equalTo(startEpoch + 2))
     }
 
     @Test
@@ -34,17 +33,17 @@ class KeyboardStateTest {
         state.onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
 
         state.onShiftTapped(1_000L)
-        assertEquals(ShiftState.ONE_SHOT, state.shiftState)
+        assertThat(state.shiftState, equalTo(ShiftState.ONE_SHOT))
 
         state.onShiftTapped(1_250L)
-        assertEquals(ShiftState.LOCKED, state.shiftState)
+        assertThat(state.shiftState, equalTo(ShiftState.LOCKED))
 
         // Character commits do not clear locked shift.
         state.onCharacterCommitted()
-        assertEquals(ShiftState.LOCKED, state.shiftState)
+        assertThat(state.shiftState, equalTo(ShiftState.LOCKED))
 
         state.onShiftTapped(2_000L)
-        assertEquals(ShiftState.OFF, state.shiftState)
+        assertThat(state.shiftState, equalTo(ShiftState.OFF))
     }
 
     @Test
@@ -53,10 +52,10 @@ class KeyboardStateTest {
         state.onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
 
         state.onShiftTapped(1_000L)
-        assertEquals(ShiftState.ONE_SHOT, state.shiftState)
+        assertThat(state.shiftState, equalTo(ShiftState.ONE_SHOT))
 
         state.onShiftTapped(1_500L)
-        assertEquals(ShiftState.OFF, state.shiftState)
+        assertThat(state.shiftState, equalTo(ShiftState.OFF))
     }
 
     @Test
@@ -64,23 +63,23 @@ class KeyboardStateTest {
         val state = KeyboardState()
         state.onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
         state.onShiftTapped(100L)
-        assertEquals(ShiftState.ONE_SHOT, state.shiftState)
+        assertThat(state.shiftState, equalTo(ShiftState.ONE_SHOT))
 
         state.onToggleSymbols()
-        assertEquals(KeyboardPage.SYMBOLS, state.page)
-        assertEquals(ShiftState.OFF, state.shiftState)
-        assertFalse(state.symbolsShifted)
+        assertThat(state.page, equalTo(KeyboardPage.SYMBOLS))
+        assertThat(state.shiftState, equalTo(ShiftState.OFF))
+        assertThat(state.symbolsShifted, equalTo(false))
 
         state.onShiftTapped(200L)
-        assertTrue(state.symbolsShifted)
+        assertThat(state.symbolsShifted, equalTo(true))
 
         state.onCharacterCommitted()
-        assertTrue(state.symbolsShifted)
+        assertThat(state.symbolsShifted, equalTo(true))
 
         state.onToggleSymbols()
-        assertEquals(KeyboardPage.ALPHABET, state.page)
-        assertFalse(state.symbolsShifted)
-        assertEquals(ShiftState.OFF, state.shiftState)
+        assertThat(state.page, equalTo(KeyboardPage.ALPHABET))
+        assertThat(state.symbolsShifted, equalTo(false))
+        assertThat(state.shiftState, equalTo(ShiftState.OFF))
     }
 
     @Test
@@ -94,9 +93,9 @@ class KeyboardStateTest {
             initialCapsMode = 0,
         )
         state.onStartInput(forceAsciiSpec, SubtypeId.TH_TH)
-        assertEquals(SubtypeId.TH_TH, state.subtype)
-        assertEquals(SubtypeId.EN_US, state.effectiveAlphabetSubtype)
-        assertEquals(KeyboardPage.ALPHABET, state.page)
+        assertThat(state.subtype, equalTo(SubtypeId.TH_TH))
+        assertThat(state.effectiveAlphabetSubtype, equalTo(SubtypeId.EN_US))
+        assertThat(state.page, equalTo(KeyboardPage.ALPHABET))
     }
 
     @Test
@@ -110,38 +109,38 @@ class KeyboardStateTest {
             initialCapsMode = 0,
         )
         state.onStartInput(phoneSpec, SubtypeId.TH_TH)
-        assertEquals(KeyboardPage.NUMERIC, state.page)
+        assertThat(state.page, equalTo(KeyboardPage.NUMERIC))
         val epochAfterStart = state.layoutEpoch
 
         state.onSubtypeChanged(SubtypeId.EN_US)
-        assertEquals(KeyboardPage.NUMERIC, state.page)
-        assertEquals(SubtypeId.EN_US, state.subtype)
-        assertEquals(epochAfterStart + 1, state.layoutEpoch)
+        assertThat(state.page, equalTo(KeyboardPage.NUMERIC))
+        assertThat(state.subtype, equalTo(SubtypeId.EN_US))
+        assertThat(state.layoutEpoch, equalTo(epochAfterStart + 1))
 
         state.onTogglePhoneSymbols()
-        assertTrue(state.phoneSymbols)
+        assertThat(state.phoneSymbols, equalTo(true))
         state.onTogglePhoneSymbols()
-        assertFalse(state.phoneSymbols)
+        assertThat(state.phoneSymbols, equalTo(false))
 
         // Symbols toggle is ignored while on NUMERIC page.
         val epochBeforeToggleSymbols = state.layoutEpoch
         state.onToggleSymbols()
-        assertEquals(KeyboardPage.NUMERIC, state.page)
-        assertEquals(epochBeforeToggleSymbols, state.layoutEpoch)
+        assertThat(state.page, equalTo(KeyboardPage.NUMERIC))
+        assertThat(state.layoutEpoch, equalTo(epochBeforeToggleSymbols))
     }
 
     @Test
     fun subtypeLanguageTagParsing() {
-        assertEquals(SubtypeId.TH_TH, SubtypeId.fromLanguageTag("th-TH"))
-        assertEquals(SubtypeId.TH_TH, SubtypeId.fromLanguageTag("th"))
-        assertEquals(SubtypeId.EN_US, SubtypeId.fromLanguageTag("en-US"))
-        assertEquals(SubtypeId.EN_US, SubtypeId.fromLanguageTag(null))
-        assertEquals(SubtypeId.TH_TH, SubtypeId.EN_US.toggled())
-        assertEquals(SubtypeId.EN_US, SubtypeId.TH_TH.toggled())
-        assertEquals(SubtypeId.EN_US, SubtypeId.fromStoredName("EN_US"))
-        assertEquals(SubtypeId.TH_TH, SubtypeId.fromStoredName("TH_TH"))
-        assertNull(SubtypeId.fromStoredName("invalid"))
-        assertNull(SubtypeId.fromStoredName(null))
+        assertThat(SubtypeId.fromLanguageTag("th-TH"), equalTo(SubtypeId.TH_TH))
+        assertThat(SubtypeId.fromLanguageTag("th"), equalTo(SubtypeId.TH_TH))
+        assertThat(SubtypeId.fromLanguageTag("en-US"), equalTo(SubtypeId.EN_US))
+        assertThat(SubtypeId.fromLanguageTag(null), equalTo(SubtypeId.EN_US))
+        assertThat(SubtypeId.EN_US.toggled(), equalTo(SubtypeId.TH_TH))
+        assertThat(SubtypeId.TH_TH.toggled(), equalTo(SubtypeId.EN_US))
+        assertThat(SubtypeId.fromStoredName("EN_US"), equalTo(SubtypeId.EN_US))
+        assertThat(SubtypeId.fromStoredName("TH_TH"), equalTo(SubtypeId.TH_TH))
+        assertThat(SubtypeId.fromStoredName("invalid"), nullValue())
+        assertThat(SubtypeId.fromStoredName(null), nullValue())
     }
 
     @Test
@@ -150,31 +149,31 @@ class KeyboardStateTest {
         state.onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
         state.onShiftTapped(100L)
         state.onShiftTapped(200L)
-        assertEquals(ShiftState.LOCKED, state.shiftState)
+        assertThat(state.shiftState, equalTo(ShiftState.LOCKED))
 
         val epochBeforeToggle = state.layoutEpoch
-        assertTrue(state.onToggleLanguage())
-        assertEquals(SubtypeId.TH_TH, state.subtype)
-        assertEquals(KeyboardPage.ALPHABET, state.page)
-        assertEquals(ShiftState.OFF, state.shiftState)
-        assertEquals(epochBeforeToggle + 1, state.layoutEpoch)
+        assertThat(state.onToggleLanguage(), equalTo(true))
+        assertThat(state.subtype, equalTo(SubtypeId.TH_TH))
+        assertThat(state.page, equalTo(KeyboardPage.ALPHABET))
+        assertThat(state.shiftState, equalTo(ShiftState.OFF))
+        assertThat(state.layoutEpoch, equalTo(epochBeforeToggle + 1))
 
-        assertTrue(state.onToggleLanguage())
-        assertEquals(SubtypeId.EN_US, state.subtype)
-        assertEquals(epochBeforeToggle + 2, state.layoutEpoch)
+        assertThat(state.onToggleLanguage(), equalTo(true))
+        assertThat(state.subtype, equalTo(SubtypeId.EN_US))
+        assertThat(state.layoutEpoch, equalTo(epochBeforeToggle + 2))
 
         // From SYMBOLS (even when shifted), toggling language switches to alternate alphabet.
         state.onToggleSymbols()
         state.onShiftTapped(300L)
-        assertEquals(KeyboardPage.SYMBOLS, state.page)
-        assertTrue(state.symbolsShifted)
+        assertThat(state.page, equalTo(KeyboardPage.SYMBOLS))
+        assertThat(state.symbolsShifted, equalTo(true))
         val epochBeforeSymbolsLang = state.layoutEpoch
-        assertTrue(state.onToggleLanguage())
-        assertEquals(SubtypeId.TH_TH, state.subtype)
-        assertEquals(KeyboardPage.ALPHABET, state.page)
-        assertFalse(state.symbolsShifted)
-        assertEquals(ShiftState.OFF, state.shiftState)
-        assertEquals(epochBeforeSymbolsLang + 1, state.layoutEpoch)
+        assertThat(state.onToggleLanguage(), equalTo(true))
+        assertThat(state.subtype, equalTo(SubtypeId.TH_TH))
+        assertThat(state.page, equalTo(KeyboardPage.ALPHABET))
+        assertThat(state.symbolsShifted, equalTo(false))
+        assertThat(state.shiftState, equalTo(ShiftState.OFF))
+        assertThat(state.layoutEpoch, equalTo(epochBeforeSymbolsLang + 1))
     }
 
     @Test
@@ -189,9 +188,9 @@ class KeyboardStateTest {
         )
         state.onStartInput(forceAsciiSpec, SubtypeId.TH_TH)
         val forceEpoch = state.layoutEpoch
-        assertFalse(state.onToggleLanguage())
-        assertEquals(SubtypeId.TH_TH, state.subtype)
-        assertEquals(forceEpoch, state.layoutEpoch)
+        assertThat(state.onToggleLanguage(), equalTo(false))
+        assertThat(state.subtype, equalTo(SubtypeId.TH_TH))
+        assertThat(state.layoutEpoch, equalTo(forceEpoch))
 
         val numberSpec = EditorFieldSpec.fromRaw(
             inputType = InputType.TYPE_CLASS_NUMBER,
@@ -202,8 +201,8 @@ class KeyboardStateTest {
         )
         state.onStartInput(numberSpec, SubtypeId.EN_US)
         val numEpoch = state.layoutEpoch
-        assertFalse(state.onToggleLanguage())
-        assertEquals(SubtypeId.EN_US, state.subtype)
-        assertEquals(numEpoch, state.layoutEpoch)
+        assertThat(state.onToggleLanguage(), equalTo(false))
+        assertThat(state.subtype, equalTo(SubtypeId.EN_US))
+        assertThat(state.layoutEpoch, equalTo(numEpoch))
     }
 }

@@ -1,7 +1,7 @@
 package io.github.nathawatc.keybare
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,11 +36,23 @@ class LayoutGeometryTest {
     @Test
     fun desiredHeightIsNonCircularAndClamped() {
         val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
-        assertEquals(816, computeDesiredKeyboardHeightPx(ref, Config(heightPercent = 34), 2000))
-        assertEquals(480, computeDesiredKeyboardHeightPx(ref, Config(heightPercent = 20), 2000))
-        assertEquals(1200, computeDesiredKeyboardHeightPx(ref, Config(heightPercent = 50), 2000))
-        assertEquals(600, computeDesiredKeyboardHeightPx(ref, Config(heightPercent = 50), 600))
-        assertEquals(0, computeDesiredKeyboardHeightPx(ref, Config(), 0))
+        assertThat(
+            computeDesiredKeyboardHeightPx(ref, Config(heightPercent = 34), 2000),
+            equalTo(816),
+        )
+        assertThat(
+            computeDesiredKeyboardHeightPx(ref, Config(heightPercent = 20), 2000),
+            equalTo(480),
+        )
+        assertThat(
+            computeDesiredKeyboardHeightPx(ref, Config(heightPercent = 50), 2000),
+            equalTo(1200),
+        )
+        assertThat(
+            computeDesiredKeyboardHeightPx(ref, Config(heightPercent = 50), 600),
+            equalTo(600),
+        )
+        assertThat(computeDesiredKeyboardHeightPx(ref, Config(), 0), equalTo(0))
     }
 
     @Test
@@ -58,7 +70,11 @@ class LayoutGeometryTest {
             val w = ref.referenceScreenWidthPx
             for (spec in allLayouts) {
                 val geom = LayoutGeometry.compute(spec, config, ref, w, h)
-                assertTrue("Expected usable geometry for ${spec.id} at ${w}x${h}", geom.isUsable)
+                assertThat(
+                    "Expected usable geometry for ${spec.id} at ${w}x${h}",
+                    geom.isUsable,
+                    equalTo(true),
+                )
                 assertGeometryInvariants(spec, geom)
             }
         }
@@ -67,11 +83,23 @@ class LayoutGeometryTest {
     @Test
     fun unusableDimensionsReturnEmptyNonInteractiveGeometry() {
         val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
-        assertFalse(LayoutGeometry.compute(Layouts.TH_BASE, Config(), ref, 0, 500).isUsable)
-        assertFalse(LayoutGeometry.compute(Layouts.TH_BASE, Config(), ref, 500, 0).isUsable)
-        assertFalse(LayoutGeometry.compute(Layouts.TH_BASE, Config(), ref, 47, 500).isUsable)
-        assertFalse(LayoutGeometry.compute(Layouts.TH_BASE, Config(), ref, 500, 19).isUsable)
-        assertEquals(-1, LayoutGeometry.EMPTY.findKeyAt(10f, 10f))
+        assertThat(
+            LayoutGeometry.compute(Layouts.TH_BASE, Config(), ref, 0, 500).isUsable,
+            equalTo(false),
+        )
+        assertThat(
+            LayoutGeometry.compute(Layouts.TH_BASE, Config(), ref, 500, 0).isUsable,
+            equalTo(false),
+        )
+        assertThat(
+            LayoutGeometry.compute(Layouts.TH_BASE, Config(), ref, 47, 500).isUsable,
+            equalTo(false),
+        )
+        assertThat(
+            LayoutGeometry.compute(Layouts.TH_BASE, Config(), ref, 500, 19).isUsable,
+            equalTo(false),
+        )
+        assertThat(LayoutGeometry.EMPTY.findKeyAt(10f, 10f), equalTo(-1))
     }
 
     @Test
@@ -93,13 +121,13 @@ class LayoutGeometryTest {
             insetRight = cutoutRight,
             insetBottom = navInsetBottom,
         )
-        assertTrue(geom.isUsable)
+        assertThat(geom.isUsable, equalTo(true))
         assertTrue(geom.interactiveLeft >= cutoutLeft)
         assertTrue(geom.interactiveRight <= 2400 - cutoutRight)
         assertTrue(geom.interactiveBottom <= kbH)
-        assertEquals(-1, geom.findKeyAt(20f, 100f))
-        assertEquals(-1, geom.findKeyAt(2370f, 100f))
-        assertEquals(-1, geom.findKeyAt(1200f, (kbH + 20).toFloat()))
+        assertThat(geom.findKeyAt(20f, 100f), equalTo(-1))
+        assertThat(geom.findKeyAt(2370f, 100f), equalTo(-1))
+        assertThat(geom.findKeyAt(1200f, (kbH + 20).toFloat()), equalTo(-1))
         assertGeometryInvariants(Layouts.EN_BASE, geom)
     }
 
@@ -113,18 +141,18 @@ class LayoutGeometryTest {
         )
         val h = computeDesiredKeyboardHeightPx(ref, config, 2400)
         val geom = LayoutGeometry.compute(Layouts.EN_BASE, config, ref, 1080, h)
-        assertTrue(geom.isUsable)
+        assertThat(geom.isUsable, equalTo(true))
 
         // Left side padding (5% of 1080 = 54) and right side padding.
-        assertEquals(54, geom.interactiveLeft)
-        assertEquals(1026, geom.interactiveRight)
-        assertEquals(-1, geom.findKeyAt(10f, 100f))
-        assertEquals(-1, geom.findKeyAt(1050f, 100f))
+        assertThat(geom.interactiveLeft, equalTo(54))
+        assertThat(geom.interactiveRight, equalTo(1026))
+        assertThat(geom.findKeyAt(10f, 100f), equalTo(-1))
+        assertThat(geom.findKeyAt(1050f, 100f), equalTo(-1))
 
         // Bottom padding (6% of 2400 = 144).
-        assertEquals(h - 144, geom.interactiveBottom)
-        assertEquals(-1, geom.findKeyAt(540f, (h - 10).toFloat()))
-        assertEquals(-1, geom.findKeyAt(540f, geom.interactiveBottom.toFloat()))
+        assertThat(geom.interactiveBottom, equalTo(h - 144))
+        assertThat(geom.findKeyAt(540f, (h - 10).toFloat()), equalTo(-1))
+        assertThat(geom.findKeyAt(540f, geom.interactiveBottom.toFloat()), equalTo(-1))
 
         // Gap between keys 8 and 9 (equal widths on row 0): exact center tie breaks left-to-right to key 8.
         val k8Right = geom.visualRight(8)
@@ -133,8 +161,8 @@ class LayoutGeometryTest {
         val tieX =
             ((geom.visualLeft(8) + geom.visualRight(8)) + (geom.visualLeft(9) + geom.visualRight(9))) * 0.25f
         val centerY = (geom.visualTop(8) + geom.visualBottom(8)) * 0.5f
-        assertEquals(8, geom.findKeyAt(tieX, centerY))
-        assertEquals(9, geom.findKeyAt(tieX + 0.5f, centerY))
+        assertThat(geom.findKeyAt(tieX, centerY), equalTo(8))
+        assertThat(geom.findKeyAt(tieX + 0.5f, centerY), equalTo(9))
     }
 
     @Test
@@ -143,26 +171,26 @@ class LayoutGeometryTest {
         val config = Config(37, 82, 3, 2, 5)
         val a = LayoutGeometry.compute(Layouts.TH_BASE, config, ref, 1081, 888)
         val b = LayoutGeometry.compute(Layouts.TH_BASE, config, ref, 1081, 888)
-        assertEquals(a.keyCount, b.keyCount)
-        assertEquals(a.interactiveLeft, b.interactiveLeft)
-        assertEquals(a.interactiveBottom, b.interactiveBottom)
+        assertThat(b.keyCount, equalTo(a.keyCount))
+        assertThat(b.interactiveLeft, equalTo(a.interactiveLeft))
+        assertThat(b.interactiveBottom, equalTo(a.interactiveBottom))
         for (i in 0 until a.keyCount) {
-            assertEquals(a.visualLeft(i), b.visualLeft(i))
-            assertEquals(a.visualTop(i), b.visualTop(i))
-            assertEquals(a.visualRight(i), b.visualRight(i))
-            assertEquals(a.visualBottom(i), b.visualBottom(i))
-            assertEquals(a.hitLeft(i), b.hitLeft(i))
-            assertEquals(a.hitTop(i), b.hitTop(i))
-            assertEquals(a.hitRight(i), b.hitRight(i))
-            assertEquals(a.hitBottom(i), b.hitBottom(i))
-            assertEquals(a.primaryLeft(i), b.primaryLeft(i))
-            assertEquals(a.primaryTop(i), b.primaryTop(i))
-            assertEquals(a.primaryRight(i), b.primaryRight(i))
-            assertEquals(a.primaryBottom(i), b.primaryBottom(i))
-            assertEquals(a.hintLeft(i), b.hintLeft(i))
-            assertEquals(a.hintTop(i), b.hintTop(i))
-            assertEquals(a.hintRight(i), b.hintRight(i))
-            assertEquals(a.hintBottom(i), b.hintBottom(i))
+            assertThat(b.visualLeft(i), equalTo(a.visualLeft(i)))
+            assertThat(b.visualTop(i), equalTo(a.visualTop(i)))
+            assertThat(b.visualRight(i), equalTo(a.visualRight(i)))
+            assertThat(b.visualBottom(i), equalTo(a.visualBottom(i)))
+            assertThat(b.hitLeft(i), equalTo(a.hitLeft(i)))
+            assertThat(b.hitTop(i), equalTo(a.hitTop(i)))
+            assertThat(b.hitRight(i), equalTo(a.hitRight(i)))
+            assertThat(b.hitBottom(i), equalTo(a.hitBottom(i)))
+            assertThat(b.primaryLeft(i), equalTo(a.primaryLeft(i)))
+            assertThat(b.primaryTop(i), equalTo(a.primaryTop(i)))
+            assertThat(b.primaryRight(i), equalTo(a.primaryRight(i)))
+            assertThat(b.primaryBottom(i), equalTo(a.primaryBottom(i)))
+            assertThat(b.hintLeft(i), equalTo(a.hintLeft(i)))
+            assertThat(b.hintTop(i), equalTo(a.hintTop(i)))
+            assertThat(b.hintRight(i), equalTo(a.hintRight(i)))
+            assertThat(b.hintBottom(i), equalTo(a.hintBottom(i)))
         }
     }
 
@@ -180,21 +208,22 @@ class LayoutGeometryTest {
             viewHeightPx = kbH + topOffset,
             topOffsetPx = topOffset,
         )
-        assertTrue(geom.isUsable)
-        assertEquals(topOffset, geom.interactiveTop)
+        assertThat(geom.isUsable, equalTo(true))
+        assertThat(geom.interactiveTop, equalTo(topOffset))
         assertTrue(geom.visualTop(0) > topOffset)
-        assertEquals(-1, geom.findKeyAt(100f, (topOffset - 1).toFloat()))
-        assertTrue(
+        assertThat(geom.findKeyAt(100f, (topOffset - 1).toFloat()), equalTo(-1))
+        assertThat(
             geom.findKeyAt(
                 (geom.visualLeft(0) + geom.visualRight(0)) * 0.5f,
                 (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f
-            ) == 0
+            ),
+            equalTo(0),
         )
 
         // Compare hinted key ('q') vs unhinted row-0 key ('a' on row 1 has same height or check symmetry).
         val qTopMargin = geom.primaryTop(0) - geom.visualTop(0)
         val qBottomMargin = geom.visualBottom(0) - geom.primaryBottom(0)
-        assertEquals(qTopMargin, qBottomMargin)
+        assertThat(qBottomMargin, equalTo(qTopMargin))
         assertTrue(geom.hintRight(0) > (geom.visualLeft(0) + geom.visualRight(0)) / 2)
     }
 
@@ -220,9 +249,9 @@ class LayoutGeometryTest {
             assertTrue(geom.primaryTop(i) >= geom.visualTop(i))
             assertTrue(geom.primaryRight(i) <= geom.visualRight(i))
             assertTrue(geom.primaryBottom(i) <= geom.visualBottom(i))
-            assertEquals(
-                geom.primaryTop(i) - geom.visualTop(i),
-                geom.visualBottom(i) - geom.primaryBottom(i)
+            assertThat(
+                geom.visualBottom(i) - geom.primaryBottom(i),
+                equalTo(geom.primaryTop(i) - geom.visualTop(i)),
             )
             assertTrue(geom.primaryRight(i) > geom.primaryLeft(i))
             assertTrue(geom.primaryBottom(i) > geom.primaryTop(i))

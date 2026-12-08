@@ -1,9 +1,10 @@
 package io.github.nathawatc.keybare
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
+import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.CoreMatchers.not
+import org.hamcrest.CoreMatchers.notNullValue
+import org.hamcrest.CoreMatchers.nullValue
+import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Test
 
 class TouchStateMachineTest {
@@ -21,19 +22,19 @@ class TouchStateMachineTest {
         val qy = (geometry.visualTop(qIdx) + geometry.visualBottom(qIdx)) * 0.5f
 
         sm.onDown(0, qx, qy, spec, geometry, generation = 1, layoutEpoch = 1)
-        assertEquals(TouchMode.PRESSED, sm.mode)
-        assertEquals(qIdx, sm.activeKeyIndex)
-        assertTrue(cb.scheduledLongPress != null)
+        assertThat(sm.mode, equalTo(TouchMode.PRESSED))
+        assertThat(sm.activeKeyIndex, equalTo(qIdx))
+        assertThat(cb.scheduledLongPress, notNullValue())
 
         // Small jitter within hysteresis keeps original key and does not cancel long press.
         sm.onMove(0, qx + 10f, qy, spec, geometry)
-        assertEquals(qIdx, sm.activeKeyIndex)
-        assertEquals(0, cb.longPressCancelledCount)
+        assertThat(sm.activeKeyIndex, equalTo(qIdx))
+        assertThat(cb.longPressCancelledCount, equalTo(0))
 
         sm.onUp(0, isLastPointerUp = true, spec)
-        assertEquals(TouchMode.IDLE, sm.mode)
-        assertEquals(listOf(qIdx), cb.primaryCommits)
-        assertEquals(1, cb.longPressCancelledCount)
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(cb.primaryCommits, equalTo(listOf(qIdx)))
+        assertThat(cb.longPressCancelledCount, equalTo(1))
     }
 
     @Test
@@ -49,20 +50,20 @@ class TouchStateMachineTest {
 
         sm.onDown(0, qx, qy, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onMove(0, wx, wy, spec, geometry)
-        assertEquals(TouchMode.PRESSED, sm.mode)
-        assertEquals(wIdx, sm.activeKeyIndex)
+        assertThat(sm.mode, equalTo(TouchMode.PRESSED))
+        assertThat(sm.activeKeyIndex, equalTo(wIdx))
 
         sm.onUp(0, isLastPointerUp = true, spec)
-        assertEquals(listOf(wIdx), cb.primaryCommits)
+        assertThat(cb.primaryCommits, equalTo(listOf(wIdx)))
 
         // Slide outside interactive area -> cancels without commit.
         cb.primaryCommits.clear()
         sm.onDown(0, qx, qy, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onMove(0, 0f, qy, spec, geometry) // inside side padding -> outside hit area
-        assertEquals(TouchMode.CANCELLED, sm.mode)
+        assertThat(sm.mode, equalTo(TouchMode.CANCELLED))
         sm.onUp(0, isLastPointerUp = true, spec)
-        assertEquals(TouchMode.IDLE, sm.mode)
-        assertTrue(cb.primaryCommits.isEmpty())
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(cb.primaryCommits.isEmpty(), equalTo(true))
     }
 
     @Test
@@ -76,17 +77,17 @@ class TouchStateMachineTest {
         sm.onDown(0, px, py, spec, geometry, generation = 2, layoutEpoch = 3)
         val token = cb.scheduledLongPress!!
         sm.onLongPressTimeout(token)
-        assertEquals(TouchMode.LONG_PRESS_PANEL, sm.mode)
-        assertEquals(0, sm.selectedSecondaryIndex)
+        assertThat(sm.mode, equalTo(TouchMode.LONG_PRESS_PANEL))
+        assertThat(sm.selectedSecondaryIndex, equalTo(0))
 
         cb.secondaryHitIndex = 2
         sm.onMove(0, px - 50f, py - 80f, spec, geometry)
-        assertEquals(2, sm.selectedSecondaryIndex)
+        assertThat(sm.selectedSecondaryIndex, equalTo(2))
 
         sm.onUp(0, isLastPointerUp = true, spec)
-        assertEquals(TouchMode.IDLE, sm.mode)
-        assertTrue(cb.primaryCommits.isEmpty())
-        assertEquals(listOf(periodIdx to 2), cb.secondaryCommits)
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(cb.primaryCommits.isEmpty(), equalTo(true))
+        assertThat(cb.secondaryCommits, equalTo(listOf(periodIdx to 2)))
     }
 
     @Test
@@ -100,7 +101,7 @@ class TouchStateMachineTest {
         // Short tap before first tick: deletes once on release.
         sm.onDown(0, dx, dy, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onUp(0, isLastPointerUp = true, spec)
-        assertEquals(1, cb.deleteCalls)
+        assertThat(cb.deleteCalls, equalTo(1))
 
         // Held repeat: deletes on ticks, does NOT delete again on release.
         cb.deleteCalls = 0
@@ -108,9 +109,9 @@ class TouchStateMachineTest {
         val token = cb.scheduledRepeat!!
         sm.onBackspaceRepeatTick(token)
         sm.onBackspaceRepeatTick(token)
-        assertEquals(2, cb.deleteCalls)
+        assertThat(cb.deleteCalls, equalTo(2))
         sm.onUp(0, isLastPointerUp = true, spec)
-        assertEquals(2, cb.deleteCalls)
+        assertThat(cb.deleteCalls, equalTo(2))
 
         // Rejected delete stops repeat immediately.
         cb.deleteCalls = 0
@@ -119,10 +120,10 @@ class TouchStateMachineTest {
         val token2 = cb.scheduledRepeat!!
         cb.scheduledRepeat = null
         sm.onBackspaceRepeatTick(token2)
-        assertEquals(1, cb.deleteCalls)
-        assertEquals(null, cb.scheduledRepeat)
+        assertThat(cb.deleteCalls, equalTo(1))
+        assertThat(cb.scheduledRepeat, nullValue())
         sm.onUp(0, isLastPointerUp = true, spec)
-        assertEquals(1, cb.deleteCalls)
+        assertThat(cb.deleteCalls, equalTo(1))
 
         // Stale token after layoutEpoch or generation change is ignored.
         cb.deleteCalls = 0
@@ -144,7 +145,7 @@ class TouchStateMachineTest {
                 keyIndex = delIdx
             )
         )
-        assertEquals(0, cb.deleteCalls)
+        assertThat(cb.deleteCalls, equalTo(0))
     }
 
     @Test
@@ -159,24 +160,24 @@ class TouchStateMachineTest {
         sm.onDown(0, sx, sy, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onMove(0, sx + 10f, sy, spec, geometry)
         sm.onUp(0, isLastPointerUp = true, spec)
-        assertEquals(listOf(spaceIdx), cb.primaryCommits)
-        assertTrue(cb.spaceSteps.isEmpty())
+        assertThat(cb.primaryCommits, equalTo(listOf(spaceIdx)))
+        assertThat(cb.spaceSteps.isEmpty(), equalTo(true))
 
         // Drag past threshold suppresses space commit even when movement fails.
         cb.primaryCommits.clear()
         cb.spaceStepReturn = false
         sm.onDown(0, sx, sy, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onMove(0, sx + 25f, sy, spec, geometry)
-        assertEquals(TouchMode.SPACE_CURSOR_DRAG, sm.mode)
-        assertEquals(listOf(1), cb.spaceSteps)
+        assertThat(sm.mode, equalTo(TouchMode.SPACE_CURSOR_DRAG))
+        assertThat(cb.spaceSteps, equalTo(listOf(1)))
         // Further movement after rejection does not emit more cursor steps.
         sm.onMove(0, sx + 75f, sy, spec, geometry)
-        assertEquals(listOf(1), cb.spaceSteps)
+        assertThat(cb.spaceSteps, equalTo(listOf(1)))
 
         sm.onUp(0, isLastPointerUp = true, spec)
-        assertEquals(TouchMode.IDLE, sm.mode)
-        assertTrue(cb.primaryCommits.isEmpty())
-        assertEquals(1, cb.spaceDragEnds)
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(cb.primaryCommits.isEmpty(), equalTo(true))
+        assertThat(cb.spaceDragEnds, equalTo(1))
     }
 
     @Test
@@ -190,15 +191,15 @@ class TouchStateMachineTest {
         // Long press open -> second pointer cancels panel without committing.
         sm.onDown(0, qx, qy, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onLongPressTimeout(cb.scheduledLongPress!!)
-        assertEquals(TouchMode.LONG_PRESS_PANEL, sm.mode)
-        assertFalse(sm.prepareForRollover(spec))
-        assertEquals(TouchMode.CANCELLED, sm.mode)
+        assertThat(sm.mode, equalTo(TouchMode.LONG_PRESS_PANEL))
+        assertThat(sm.prepareForRollover(spec), equalTo(false))
+        assertThat(sm.mode, equalTo(TouchMode.CANCELLED))
         sm.onUp(0, isLastPointerUp = false, spec)
-        assertEquals(TouchMode.CANCELLED, sm.mode)
+        assertThat(sm.mode, equalTo(TouchMode.CANCELLED))
         sm.onUp(1, isLastPointerUp = true, spec)
-        assertEquals(TouchMode.IDLE, sm.mode)
-        assertTrue(cb.primaryCommits.isEmpty())
-        assertTrue(cb.secondaryCommits.isEmpty())
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(cb.primaryCommits.isEmpty(), equalTo(true))
+        assertThat(cb.secondaryCommits.isEmpty(), equalTo(true))
 
         // Space drag -> second pointer down cancels drag and suppresses space commit.
         val spaceIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_SPACE }
@@ -206,13 +207,13 @@ class TouchStateMachineTest {
         val sy = (geometry.visualTop(spaceIdx) + geometry.visualBottom(spaceIdx)) * 0.5f
         sm.onDown(0, sx, sy, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onMove(0, sx + 25f, sy, spec, geometry)
-        assertEquals(TouchMode.SPACE_CURSOR_DRAG, sm.mode)
-        assertFalse(sm.prepareForRollover(spec))
-        assertEquals(TouchMode.CANCELLED, sm.mode)
-        assertEquals(1, cb.spaceDragEnds)
+        assertThat(sm.mode, equalTo(TouchMode.SPACE_CURSOR_DRAG))
+        assertThat(sm.prepareForRollover(spec), equalTo(false))
+        assertThat(sm.mode, equalTo(TouchMode.CANCELLED))
+        assertThat(cb.spaceDragEnds, equalTo(1))
         sm.onCancel()
-        assertEquals(TouchMode.IDLE, sm.mode)
-        assertTrue(cb.primaryCommits.isEmpty())
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(cb.primaryCommits.isEmpty(), equalTo(true))
     }
 
     @Test
@@ -231,34 +232,34 @@ class TouchStateMachineTest {
 
         // Alternating release: ptr 0 down (q) -> ptr 1 down (w) -> ptr 0 up -> ptr 1 up.
         sm.onDown(0, qx, qy, spec, geometry, generation = 1, layoutEpoch = 1)
-        assertTrue(sm.prepareForRollover(spec))
-        assertEquals(listOf(qIdx), cb.primaryCommits)
+        assertThat(sm.prepareForRollover(spec), equalTo(true))
+        assertThat(cb.primaryCommits, equalTo(listOf(qIdx)))
         sm.onDown(1, wx, wy, spec, geometry, generation = 1, layoutEpoch = 1)
-        assertEquals(1, sm.activePointerId)
-        assertEquals(wIdx, sm.activeKeyIndex)
+        assertThat(sm.activePointerId, equalTo(1))
+        assertThat(sm.activeKeyIndex, equalTo(wIdx))
 
         sm.onUp(0, isLastPointerUp = false, spec)
-        assertEquals(TouchMode.PRESSED, sm.mode)
-        assertEquals(1, sm.activePointerId)
+        assertThat(sm.mode, equalTo(TouchMode.PRESSED))
+        assertThat(sm.activePointerId, equalTo(1))
         sm.onUp(1, isLastPointerUp = true, spec)
-        assertEquals(TouchMode.IDLE, sm.mode)
-        assertEquals(listOf(qIdx, wIdx), cb.primaryCommits)
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(cb.primaryCommits, equalTo(listOf(qIdx, wIdx)))
 
         // Reverse release + 3rd key while ptr 0 still held: q -> w (lift 1 first) -> e (lift 1, then lift 0).
         cb.primaryCommits.clear()
         sm.onDown(0, qx, qy, spec, geometry, generation = 1, layoutEpoch = 1)
-        assertTrue(sm.prepareForRollover(spec))
+        assertThat(sm.prepareForRollover(spec), equalTo(true))
         sm.onDown(1, wx, wy, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onUp(1, isLastPointerUp = false, spec)
-        assertEquals(TouchMode.IDLE, sm.mode)
-        assertEquals(-1, sm.activePointerId)
-        assertEquals(listOf(qIdx, wIdx), cb.primaryCommits)
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(sm.activePointerId, equalTo(-1))
+        assertThat(cb.primaryCommits, equalTo(listOf(qIdx, wIdx)))
 
-        assertTrue(sm.prepareForRollover(spec))
+        assertThat(sm.prepareForRollover(spec), equalTo(true))
         sm.onDown(1, ex, ey, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onUp(0, isLastPointerUp = false, spec)
         sm.onUp(1, isLastPointerUp = true, spec)
-        assertEquals(listOf(qIdx, wIdx, eIdx), cb.primaryCommits)
+        assertThat(cb.primaryCommits, equalTo(listOf(qIdx, wIdx, eIdx)))
     }
 
     @Test
@@ -271,16 +272,16 @@ class TouchStateMachineTest {
 
         // Rollover before repeat tick deletes once.
         sm.onDown(0, dx, dy, spec, geometry, generation = 1, layoutEpoch = 1)
-        assertTrue(sm.prepareForRollover(spec))
-        assertEquals(1, cb.deleteCalls)
+        assertThat(sm.prepareForRollover(spec), equalTo(true))
+        assertThat(cb.deleteCalls, equalTo(1))
 
         // Rollover after repeat tick does NOT dispatch an extra delete.
         cb.deleteCalls = 0
         sm.onDown(0, dx, dy, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onBackspaceRepeatTick(cb.scheduledRepeat!!)
-        assertEquals(1, cb.deleteCalls)
-        assertTrue(sm.prepareForRollover(spec))
-        assertEquals(1, cb.deleteCalls)
+        assertThat(cb.deleteCalls, equalTo(1))
+        assertThat(sm.prepareForRollover(spec), equalTo(true))
+        assertThat(cb.deleteCalls, equalTo(1))
     }
 
     @Test
@@ -293,31 +294,34 @@ class TouchStateMachineTest {
 
         // Swipe left enters DELETE_SWIPE, cancels repeat timer, steps left/right, and commits on up.
         sm.onDown(0, dx, dy, spec, geometry, generation = 1, layoutEpoch = 1)
-        assertTrue(cb.scheduledRepeat != null)
+        assertThat(cb.scheduledRepeat, notNullValue())
         sm.onMove(0, dx - 45f, dy, spec, geometry)
-        assertEquals(TouchMode.DELETE_SWIPE, sm.mode)
-        assertEquals(1, cb.repeatCancelledCount)
-        assertEquals(listOf(-1, -1), cb.deleteSwipeSteps)
+        assertThat(sm.mode, equalTo(TouchMode.DELETE_SWIPE))
+        assertThat(cb.repeatCancelledCount, equalTo(1))
+        assertThat(cb.deleteSwipeSteps, equalTo(listOf(-1, -1)))
         sm.onMove(0, dx - 20f, dy, spec, geometry)
-        assertEquals(listOf(-1, -1, 1), cb.deleteSwipeSteps)
+        assertThat(cb.deleteSwipeSteps, equalTo(listOf(-1, -1, 1)))
         sm.onUp(0, isLastPointerUp = true, spec)
-        assertEquals(TouchMode.IDLE, sm.mode)
-        assertEquals(0, cb.deleteCalls) // Must NOT issue extra single-char delete on release.
-        assertEquals(listOf(true), cb.deleteSwipeEnds)
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(
+            cb.deleteCalls,
+            equalTo(0)
+        ) // Must NOT issue extra single-char delete on release.
+        assertThat(cb.deleteSwipeEnds, equalTo(listOf(true)))
 
         // Second pointer cancels active DELETE_SWIPE with commit = false.
         cb.deleteSwipeSteps.clear()
         cb.deleteSwipeEnds.clear()
         sm.onDown(0, dx, dy, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onMove(0, dx - 25f, dy, spec, geometry)
-        assertEquals(TouchMode.DELETE_SWIPE, sm.mode)
-        assertFalse(sm.prepareForRollover(spec))
-        assertEquals(TouchMode.CANCELLED, sm.mode)
-        assertEquals(listOf(false), cb.deleteSwipeEnds)
+        assertThat(sm.mode, equalTo(TouchMode.DELETE_SWIPE))
+        assertThat(sm.prepareForRollover(spec), equalTo(false))
+        assertThat(sm.mode, equalTo(TouchMode.CANCELLED))
+        assertThat(cb.deleteSwipeEnds, equalTo(listOf(false)))
         sm.onUp(0, isLastPointerUp = false, spec)
         sm.onUp(1, isLastPointerUp = true, spec)
-        assertEquals(TouchMode.IDLE, sm.mode)
-        assertEquals(0, cb.deleteCalls)
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(cb.deleteCalls, equalTo(0))
     }
 
     @Test
@@ -338,18 +342,18 @@ class TouchStateMachineTest {
         val sy = (geometry.visualTop(spaceIdx) + geometry.visualBottom(spaceIdx)) * 0.5f
         sm.onDown(0, sx, sy, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onMove(0, sx + 40f, sy, spec, geometry)
-        assertEquals(TouchMode.PRESSED, sm.mode)
-        assertTrue(cb.spaceSteps.isEmpty())
+        assertThat(sm.mode, equalTo(TouchMode.PRESSED))
+        assertThat(cb.spaceSteps.isEmpty(), equalTo(true))
         sm.onUp(0, isLastPointerUp = true, spec)
-        assertEquals(listOf(spaceIdx), cb.primaryCommits)
+        assertThat(cb.primaryCommits, equalTo(listOf(spaceIdx)))
 
         val delIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_DELETE }
         val dx = (geometry.visualLeft(delIdx) + geometry.visualRight(delIdx)) * 0.5f
         val dy = (geometry.visualTop(delIdx) + geometry.visualBottom(delIdx)) * 0.5f
         sm.onDown(0, dx, dy, spec, geometry, generation = 1, layoutEpoch = 1)
         sm.onMove(0, dx - 40f, dy, spec, geometry)
-        assertNotEquals(TouchMode.DELETE_SWIPE, sm.mode)
-        assertTrue(cb.deleteSwipeSteps.isEmpty())
+        assertThat(sm.mode, not(equalTo(TouchMode.DELETE_SWIPE)))
+        assertThat(cb.deleteSwipeSteps.isEmpty(), equalTo(true))
         sm.onUp(0, isLastPointerUp = true, spec)
     }
 

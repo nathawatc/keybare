@@ -1,14 +1,15 @@
 package io.github.nathawatc.keybare
 
 import android.content.SharedPreferences
-import org.junit.Assert.assertEquals
+import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Test
 
 class ConfigStoreTest {
     @Test
     fun emptyStoreReturnsDefaults() {
         val store = ConfigStore(InMemorySharedPreferences())
-        assertEquals(Config(), store.load())
+        assertThat(store.load(), equalTo(Config()))
     }
 
     @Test
@@ -27,20 +28,22 @@ class ConfigStoreTest {
             deleteSwipeEnabled = false,
         )
         store.save(saved)
-        assertEquals(saved, store.load())
-        assertEquals(
-            setOf(
-                ConfigStore.KEY_HEIGHT_PERCENT,
-                ConfigStore.KEY_FONT_SCALE_PERCENT,
-                ConfigStore.KEY_SIDE_PADDING_PERCENT,
-                ConfigStore.KEY_PORTRAIT_BOTTOM_PADDING_PERCENT,
-                ConfigStore.KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT,
-                ConfigStore.KEY_SHOW_NUMBER_ROW,
-                ConfigStore.KEY_SHOW_SPECIAL_CHARS,
-                ConfigStore.KEY_SPACE_SWIPE_ENABLED,
-                ConfigStore.KEY_DELETE_SWIPE_ENABLED,
-            ),
+        assertThat(store.load(), equalTo(saved))
+        assertThat(
             prefs.all.keys,
+            equalTo(
+                setOf(
+                    ConfigStore.KEY_HEIGHT_PERCENT,
+                    ConfigStore.KEY_FONT_SCALE_PERCENT,
+                    ConfigStore.KEY_SIDE_PADDING_PERCENT,
+                    ConfigStore.KEY_PORTRAIT_BOTTOM_PADDING_PERCENT,
+                    ConfigStore.KEY_LANDSCAPE_BOTTOM_PADDING_PERCENT,
+                    ConfigStore.KEY_SHOW_NUMBER_ROW,
+                    ConfigStore.KEY_SHOW_SPECIAL_CHARS,
+                    ConfigStore.KEY_SPACE_SWIPE_ENABLED,
+                    ConfigStore.KEY_DELETE_SWIPE_ENABLED,
+                )
+            ),
         )
     }
 
@@ -58,18 +61,18 @@ class ConfigStoreTest {
         prefs.data[ConfigStore.KEY_DELETE_SWIPE_ENABLED] = 0
 
         val loaded = ConfigStore(prefs).load()
-        assertEquals(Config.DEFAULT_HEIGHT_PERCENT, loaded.heightPercent)
-        assertEquals(Config.DEFAULT_FONT_SCALE_PERCENT, loaded.fontScalePercent)
-        assertEquals(Config.DEFAULT_SIDE_PADDING_PERCENT, loaded.sidePaddingPercent)
-        assertEquals(
-            Config.DEFAULT_PORTRAIT_BOTTOM_PADDING_PERCENT,
-            loaded.portraitBottomPaddingPercent
+        assertThat(loaded.heightPercent, equalTo(Config.DEFAULT_HEIGHT_PERCENT))
+        assertThat(loaded.fontScalePercent, equalTo(Config.DEFAULT_FONT_SCALE_PERCENT))
+        assertThat(loaded.sidePaddingPercent, equalTo(Config.DEFAULT_SIDE_PADDING_PERCENT))
+        assertThat(
+            loaded.portraitBottomPaddingPercent,
+            equalTo(Config.DEFAULT_PORTRAIT_BOTTOM_PADDING_PERCENT),
         )
-        assertEquals(8, loaded.landscapeBottomPaddingPercent)
-        assertEquals(false, loaded.showNumberRow)
-        assertEquals(true, loaded.showSpecialChars)
-        assertEquals(true, loaded.spaceSwipeEnabled)
-        assertEquals(true, loaded.deleteSwipeEnabled)
+        assertThat(loaded.landscapeBottomPaddingPercent, equalTo(8))
+        assertThat(loaded.showNumberRow, equalTo(false))
+        assertThat(loaded.showSpecialChars, equalTo(true))
+        assertThat(loaded.spaceSwipeEnabled, equalTo(true))
+        assertThat(loaded.deleteSwipeEnabled, equalTo(true))
     }
 
     @Test
@@ -77,28 +80,28 @@ class ConfigStoreTest {
         val prefs = InMemorySharedPreferences()
         val store = ConfigStore(prefs)
 
-        assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.TH_TH))
-        assertEquals(SubtypeId.EN_US, store.loadActiveLanguage(SubtypeId.EN_US))
+        assertThat(store.loadActiveLanguage(SubtypeId.TH_TH), equalTo(SubtypeId.TH_TH))
+        assertThat(store.loadActiveLanguage(SubtypeId.EN_US), equalTo(SubtypeId.EN_US))
 
         prefs.data[ConfigStore.KEY_ACTIVE_LANGUAGE] = 42
-        assertEquals(SubtypeId.EN_US, store.loadActiveLanguage(SubtypeId.EN_US))
+        assertThat(store.loadActiveLanguage(SubtypeId.EN_US), equalTo(SubtypeId.EN_US))
 
         prefs.data[ConfigStore.KEY_ACTIVE_LANGUAGE] = "FR_FR"
-        assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.TH_TH))
+        assertThat(store.loadActiveLanguage(SubtypeId.TH_TH), equalTo(SubtypeId.TH_TH))
 
         val customConfig = Config(heightPercent = 40, showSpecialChars = false)
         store.save(customConfig)
         store.saveActiveLanguage(SubtypeId.TH_TH)
-        assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.EN_US))
-        assertEquals(customConfig, store.load())
+        assertThat(store.loadActiveLanguage(SubtypeId.EN_US), equalTo(SubtypeId.TH_TH))
+        assertThat(store.load(), equalTo(customConfig))
 
         val updatedConfig = customConfig.copy(heightPercent = 36)
         store.save(updatedConfig)
-        assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.EN_US))
+        assertThat(store.loadActiveLanguage(SubtypeId.EN_US), equalTo(SubtypeId.TH_TH))
 
         store.saveActiveLanguage(SubtypeId.EN_US)
-        assertEquals(SubtypeId.EN_US, store.loadActiveLanguage(SubtypeId.TH_TH))
-        assertEquals(updatedConfig, store.load())
+        assertThat(store.loadActiveLanguage(SubtypeId.TH_TH), equalTo(SubtypeId.EN_US))
+        assertThat(store.load(), equalTo(updatedConfig))
     }
 
     private class InMemorySharedPreferences : SharedPreferences {

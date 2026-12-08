@@ -9,7 +9,8 @@ import android.view.View.MeasureSpec
 import android.view.inputmethod.EditorInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import org.junit.Assert.assertEquals
+import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Locale
@@ -82,27 +83,27 @@ class BenchmarkInstrumentedTest {
                 view.layout(0, 0, view.measuredWidth, view.measuredHeight)
 
                 // 1. IPC count invariants.
-                assertEquals(0, countingConnection.surroundingCalls)
+                assertThat(countingConnection.surroundingCalls, equalTo(0))
 
                 countingConnection.resetCounts()
                 session.commitText("a", session.generation)
-                assertEquals(1, countingConnection.totalIpcs)
-                assertEquals(1, countingConnection.commitCalls)
+                assertThat(countingConnection.totalIpcs, equalTo(1))
+                assertThat(countingConnection.commitCalls, equalTo(1))
 
                 countingConnection.resetCounts()
                 session.backspace(session.generation)
-                assertEquals(
-                    2,
-                    countingConnection.totalIpcs
+                assertThat(
+                    countingConnection.totalIpcs,
+                    equalTo(2)
                 ) // getSurroundingText(0,0,0) + deleteInCodePoints
-                assertEquals(1, countingConnection.surroundingCalls)
-                assertEquals(1, countingConnection.deleteCodePointsCalls)
+                assertThat(countingConnection.surroundingCalls, equalTo(1))
+                assertThat(countingConnection.deleteCodePointsCalls, equalTo(1))
 
                 countingConnection.resetCounts()
                 session.stepSpaceCursor(-1, session.generation)
-                assertEquals(
-                    2,
-                    countingConnection.totalIpcs
+                assertThat(
+                    countingConnection.totalIpcs,
+                    equalTo(2)
                 ) // getSurroundingText(64,64,0) + setSelection
                 session.endSpaceDrag()
 
@@ -117,8 +118,8 @@ class BenchmarkInstrumentedTest {
                 session.onStartInputView(countingConnection, Locale.US, pwSpec)
                 countingConnection.resetCounts()
                 session.backspace(session.generation)
-                assertEquals(0, countingConnection.surroundingCalls)
-                assertEquals(1, countingConnection.deleteKeyPairCalls)
+                assertThat(countingConnection.surroundingCalls, equalTo(0))
+                assertThat(countingConnection.deleteKeyPairCalls, equalTo(1))
 
                 // Restore normal spec for latency/draw benchmarks.
                 session.onStartInput(EditorFieldSpec.DEFAULT, 10, 10)
@@ -156,7 +157,7 @@ class BenchmarkInstrumentedTest {
                     touchLatenciesNs[i] = System.nanoTime() - startNs
                     up.recycle()
                 }
-                assertEquals(1_000, commitCount)
+                assertThat(commitCount, equalTo(1_000))
                 touchLatenciesNs.sort()
 
                 // 3. Real EditText backspace snapshot+delete latency over 200 calls.

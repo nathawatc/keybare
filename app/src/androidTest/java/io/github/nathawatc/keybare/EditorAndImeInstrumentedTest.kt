@@ -14,8 +14,8 @@ import android.view.inputmethod.SurroundingText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,83 +47,92 @@ class EditorAndImeInstrumentedTest {
                     spec
                 )
 
-                assertEquals(EditorOutcome.ACCEPTED, session.commitText("a", session.generation))
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.commitText("\u0E01", session.generation)
+                assertThat(
+                    session.commitText("a", session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.commitText("\u0E49", session.generation)
+                assertThat(
+                    session.commitText("\u0E01", session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.commitText("\uD83D\uDE00", session.generation)
+                assertThat(
+                    session.commitText("\u0E49", session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
-                assertEquals("a\u0E01\u0E49\uD83D\uDE00", host.singleLineEdit.text.toString())
+                assertThat(
+                    session.commitText("\uD83D\uDE00", session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
+                )
+                assertThat(
+                    host.singleLineEdit.text.toString(),
+                    equalTo("a\u0E01\u0E49\uD83D\uDE00"),
+                )
 
                 // Step left across 😀 (cursor 5 -> 3), then across ก้ (3 -> 1) using real Android ICU.
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.stepSpaceCursor(-1, session.generation)
+                assertThat(
+                    session.stepSpaceCursor(-1, session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
-                assertEquals(3, host.singleLineEdit.selectionStart)
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.stepSpaceCursor(-1, session.generation)
+                assertThat(host.singleLineEdit.selectionStart, equalTo(3))
+                assertThat(
+                    session.stepSpaceCursor(-1, session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
-                assertEquals(1, host.singleLineEdit.selectionStart)
+                assertThat(host.singleLineEdit.selectionStart, equalTo(1))
                 session.endSpaceDrag()
 
                 // Move back to end and backspace code points: removes 😀 then combining mark \u0E49.
                 Selection.setSelection(host.singleLineEdit.text, host.singleLineEdit.text.length)
-                assertEquals(EditorOutcome.ACCEPTED, session.backspace(session.generation))
-                assertEquals("a\u0E01\u0E49", host.singleLineEdit.text.toString())
-                assertEquals(EditorOutcome.ACCEPTED, session.backspace(session.generation))
-                assertEquals("a\u0E01", host.singleLineEdit.text.toString())
+                assertThat(session.backspace(session.generation), equalTo(EditorOutcome.ACCEPTED))
+                assertThat(host.singleLineEdit.text.toString(), equalTo("a\u0E01\u0E49"))
+                assertThat(session.backspace(session.generation), equalTo(EditorOutcome.ACCEPTED))
+                assertThat(host.singleLineEdit.text.toString(), equalTo("a\u0E01"))
 
                 // Selected range deletion via commitText("", 1), then Delete swipe on real EditText.
                 Selection.setSelection(host.singleLineEdit.text, 0, 1)
-                assertEquals(EditorOutcome.ACCEPTED, session.backspace(session.generation))
-                assertEquals("\u0E01", host.singleLineEdit.text.toString())
+                assertThat(session.backspace(session.generation), equalTo(EditorOutcome.ACCEPTED))
+                assertThat(host.singleLineEdit.text.toString(), equalTo("\u0E01"))
 
                 Selection.setSelection(host.singleLineEdit.text, 0, host.singleLineEdit.text.length)
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.commitText("x\u0E01\u0E49\uD83D\uDE00", session.generation)
+                assertThat(
+                    session.commitText("x\u0E01\u0E49\uD83D\uDE00", session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.stepDeleteSwipe(-1, session.generation)
+                assertThat(
+                    session.stepDeleteSwipe(-1, session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
-                assertEquals(3, host.singleLineEdit.selectionStart)
-                assertEquals(5, host.singleLineEdit.selectionEnd)
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.stepDeleteSwipe(-1, session.generation)
+                assertThat(host.singleLineEdit.selectionStart, equalTo(3))
+                assertThat(host.singleLineEdit.selectionEnd, equalTo(5))
+                assertThat(
+                    session.stepDeleteSwipe(-1, session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
-                assertEquals(1, host.singleLineEdit.selectionStart)
-                assertEquals(5, host.singleLineEdit.selectionEnd)
-                assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(1, session.generation))
-                assertEquals(3, host.singleLineEdit.selectionStart)
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.endDeleteSwipe(commit = true, session.generation)
+                assertThat(host.singleLineEdit.selectionStart, equalTo(1))
+                assertThat(host.singleLineEdit.selectionEnd, equalTo(5))
+                assertThat(
+                    session.stepDeleteSwipe(1, session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
-                assertEquals("x\u0E01\u0E49", host.singleLineEdit.text.toString())
+                assertThat(host.singleLineEdit.selectionStart, equalTo(3))
+                assertThat(
+                    session.endDeleteSwipe(commit = true, session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
+                )
+                assertThat(host.singleLineEdit.text.toString(), equalTo("x\u0E01\u0E49"))
 
                 // Cancelled Delete swipe restores collapsed cursor without deleting.
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.stepDeleteSwipe(-1, session.generation)
+                assertThat(
+                    session.stepDeleteSwipe(-1, session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.endDeleteSwipe(commit = false, session.generation)
+                assertThat(
+                    session.endDeleteSwipe(commit = false, session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
-                assertEquals("x\u0E01\u0E49", host.singleLineEdit.text.toString())
-                assertEquals(3, host.singleLineEdit.selectionStart)
-                assertEquals(3, host.singleLineEdit.selectionEnd)
+                assertThat(host.singleLineEdit.text.toString(), equalTo("x\u0E01\u0E49"))
+                assertThat(host.singleLineEdit.selectionStart, equalTo(3))
+                assertThat(host.singleLineEdit.selectionEnd, equalTo(3))
 
                 // 2. Multiline Enter commits newline.
                 val multiInfo = EditorInfo()
@@ -131,16 +140,19 @@ class EditorAndImeInstrumentedTest {
                 val multiSpec = EditorFieldSpec.fromEditorInfo(multiInfo)
                 session.onStartInput(multiSpec, 0, 0)
                 session.onStartInputView(PlatformEditorConnection(multiIc), Locale.US, multiSpec)
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.commitText("line1", session.generation)
+                assertThat(
+                    session.commitText("line1", session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
-                assertEquals(EditorOutcome.ACCEPTED, session.performEnter(session.generation))
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.commitText("line2", session.generation)
+                assertThat(
+                    session.performEnter(session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
-                assertEquals("line1\nline2", host.multilineEdit.text.toString())
+                assertThat(
+                    session.commitText("line2", session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
+                )
+                assertThat(host.multilineEdit.text.toString(), equalTo("line1\nline2"))
 
                 // 3. Password field delegates delete and retains no text; cursor drag disabled.
                 host.passwordEdit.requestFocus()
@@ -166,30 +178,32 @@ class EditorAndImeInstrumentedTest {
                     }
                 }
                 val pwSpec = EditorFieldSpec.fromEditorInfo(pwInfo)
-                assertTrue(pwSpec.isSensitive)
+                assertThat(pwSpec.isSensitive, equalTo(true))
                 session.onStartInput(pwSpec, 0, 0)
                 session.onStartInputView(PlatformEditorConnection(pwIc), Locale.US, pwSpec)
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.commitText("secret", session.generation)
+                assertThat(
+                    session.commitText("secret", session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
-                assertEquals(
-                    EditorOutcome.ACCEPTED,
-                    session.stepSpaceCursor(-1, session.generation)
+                assertThat(
+                    session.stepSpaceCursor(-1, session.generation),
+                    equalTo(EditorOutcome.ACCEPTED),
                 )
                 session.endSpaceDrag()
-                assertEquals(EditorOutcome.ACCEPTED, session.backspace(session.generation))
-                assertEquals(0, pwSurroundingCalls)
-                assertEquals(
-                    listOf(
-                        KeyEvent.ACTION_DOWN to KeyEvent.KEYCODE_DPAD_LEFT,
-                        KeyEvent.ACTION_UP to KeyEvent.KEYCODE_DPAD_LEFT,
-                        KeyEvent.ACTION_DOWN to KeyEvent.KEYCODE_DEL,
-                        KeyEvent.ACTION_UP to KeyEvent.KEYCODE_DEL,
-                    ),
+                assertThat(session.backspace(session.generation), equalTo(EditorOutcome.ACCEPTED))
+                assertThat(pwSurroundingCalls, equalTo(0))
+                assertThat(
                     pwKeyEvents,
+                    equalTo(
+                        listOf(
+                            KeyEvent.ACTION_DOWN to KeyEvent.KEYCODE_DPAD_LEFT,
+                            KeyEvent.ACTION_UP to KeyEvent.KEYCODE_DPAD_LEFT,
+                            KeyEvent.ACTION_DOWN to KeyEvent.KEYCODE_DEL,
+                            KeyEvent.ACTION_UP to KeyEvent.KEYCODE_DEL,
+                        )
+                    ),
                 )
-                assertEquals("secrt", host.passwordEdit.text.toString())
+                assertThat(host.passwordEdit.text.toString(), equalTo("secrt"))
 
                 // 4. Failing custom editor rejects without IME ever calling closeConnection().
                 val failInfo = EditorInfo()
@@ -197,11 +211,17 @@ class EditorAndImeInstrumentedTest {
                 val failSpec = EditorFieldSpec.fromEditorInfo(failInfo)
                 session.onStartInput(failSpec, -1, -1)
                 session.onStartInputView(PlatformEditorConnection(failIc), Locale.US, failSpec)
-                assertEquals(EditorOutcome.REJECTED, session.commitText("x", session.generation))
-                assertEquals(EditorOutcome.REJECTED, session.backspace(session.generation))
-                assertEquals(EditorOutcome.REJECTED, session.performEnter(session.generation))
+                assertThat(
+                    session.commitText("x", session.generation),
+                    equalTo(EditorOutcome.REJECTED),
+                )
+                assertThat(session.backspace(session.generation), equalTo(EditorOutcome.REJECTED))
+                assertThat(
+                    session.performEnter(session.generation),
+                    equalTo(EditorOutcome.REJECTED),
+                )
                 session.onFinishInput()
-                assertEquals(0, host.failingEditorView.closeConnectionCount)
+                assertThat(host.failingEditorView.closeConnectionCount, equalTo(0))
             }
         }
     }
@@ -276,7 +296,7 @@ class EditorAndImeInstrumentedTest {
                         0
                     )
                 )
-                assertEquals(listOf("q"), committed)
+                assertThat(committed, equalTo(listOf("q")))
 
                 // Two-finger rollover typing: down 'q' -> pointer down 'w' -> pointer up 'q' -> up 'w' commits ['q', 'w'].
                 committed.clear()
@@ -355,7 +375,7 @@ class EditorAndImeInstrumentedTest {
                         0,
                     ),
                 )
-                assertEquals(listOf("q", "w"), committed)
+                assertThat(committed, equalTo(listOf("q", "w")))
 
                 // Reverse release order: down 'q' (id=0) -> pointer down 'w' (id=1) -> pointer up 'w' (id=1) -> up 'q' (id=0).
                 committed.clear()
@@ -424,7 +444,7 @@ class EditorAndImeInstrumentedTest {
                         0,
                     ),
                 )
-                assertEquals(listOf("q", "w"), committed)
+                assertThat(committed, equalTo(listOf("q", "w")))
 
                 // Space drag past threshold suppresses space commit even when cursor step returns false.
                 committed.clear()
@@ -463,8 +483,8 @@ class EditorAndImeInstrumentedTest {
                         0
                     )
                 )
-                assertEquals(listOf(1), spaceSteps)
-                assertTrue(committed.isEmpty())
+                assertThat(spaceSteps, equalTo(listOf(1)))
+                assertThat(committed.isEmpty(), equalTo(true))
             }
         }
     }
@@ -473,7 +493,7 @@ class EditorAndImeInstrumentedTest {
     fun deviceProtectedConfigStoreImeMetadataAndSettingsActivityWork() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val deContext = context.createDeviceProtectedStorageContext()
-        assertTrue(deContext.isDeviceProtectedStorage)
+        assertThat(deContext.isDeviceProtectedStorage, equalTo(true))
 
         val store = ConfigStore(context)
         val original = store.load()
@@ -494,7 +514,7 @@ class EditorAndImeInstrumentedTest {
             deleteSwipeEnabled = false,
         )
         store.save(updated)
-        assertEquals(updated, store.load())
+        assertThat(store.load(), equalTo(updated))
 
         // Verify preference file contains ONLY the nine configuration keys + optional active_language (no user text).
         val configKeys = setOf(
@@ -508,12 +528,12 @@ class EditorAndImeInstrumentedTest {
             ConfigStore.KEY_SPACE_SWIPE_ENABLED,
             ConfigStore.KEY_DELETE_SWIPE_ENABLED,
         )
-        assertEquals(configKeys, prefs.all.keys)
+        assertThat(prefs.all.keys, equalTo(configKeys))
         store.saveActiveLanguage(SubtypeId.TH_TH)
-        assertEquals(SubtypeId.TH_TH, store.loadActiveLanguage(SubtypeId.EN_US))
+        assertThat(store.loadActiveLanguage(SubtypeId.EN_US), equalTo(SubtypeId.TH_TH))
         store.saveActiveLanguage(SubtypeId.EN_US)
-        assertEquals(SubtypeId.EN_US, store.loadActiveLanguage(SubtypeId.TH_TH))
-        assertEquals(configKeys + ConfigStore.KEY_ACTIVE_LANGUAGE, prefs.all.keys)
+        assertThat(store.loadActiveLanguage(SubtypeId.TH_TH), equalTo(SubtypeId.EN_US))
+        assertThat(prefs.all.keys, equalTo(configKeys + ConfigStore.KEY_ACTIVE_LANGUAGE))
         prefs.edit().clear().apply()
         store.save(original)
         if (hadSavedLanguage && originalLanguageRaw != null) {
@@ -523,15 +543,15 @@ class EditorAndImeInstrumentedTest {
         // Verify IME service exposes the single universal ASCII-capable keyboard subtype.
         val imm = context.getSystemService(InputMethodManager::class.java)
         val imi = imm.inputMethodList.first { it.packageName == context.packageName }
-        assertEquals(1, imi.subtypeCount)
+        assertThat(imi.subtypeCount, equalTo(1))
         val subtype = imi.getSubtypeAt(0)
-        assertEquals("keyboard", subtype.mode)
-        assertTrue(subtype.isAsciiCapable)
+        assertThat(subtype.mode, equalTo("keyboard"))
+        assertThat(subtype.isAsciiCapable, equalTo(true))
 
         // Launch SettingsActivity cleanly.
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                assertFalse(activity.isFinishing)
+                assertThat(activity.isFinishing, equalTo(false))
             }
         }
     }
@@ -609,18 +629,18 @@ class EditorAndImeInstrumentedTest {
                     )
                 }
 
-                assertEquals("EN_BASE", view.currentLayoutSpec.id)
+                assertThat(view.currentLayoutSpec.id, equalTo("EN_BASE"))
                 tapKey(LayoutSpec.KEY_LANGUAGE)
-                assertEquals("TH_BASE", view.currentLayoutSpec.id)
+                assertThat(view.currentLayoutSpec.id, equalTo("TH_BASE"))
 
                 tapKey(LayoutSpec.KEY_LANGUAGE)
-                assertEquals("EN_BASE", view.currentLayoutSpec.id)
+                assertThat(view.currentLayoutSpec.id, equalTo("EN_BASE"))
 
                 tapKey(LayoutSpec.KEY_SYMBOLS)
-                assertEquals("SYM_BASE", view.currentLayoutSpec.id)
+                assertThat(view.currentLayoutSpec.id, equalTo("SYM_BASE"))
 
                 tapKey(LayoutSpec.KEY_LANGUAGE)
-                assertEquals("TH_BASE", view.currentLayoutSpec.id)
+                assertThat(view.currentLayoutSpec.id, equalTo("TH_BASE"))
             }
         }
     }
@@ -692,14 +712,14 @@ class EditorAndImeInstrumentedTest {
             instrumentation.waitForIdleSync()
 
             scenario.onActivity {
-                assertTrue(view.isSecondaryPanelShowing())
+                assertThat(view.isSecondaryPanelShowing(), equalTo(true))
                 val panelRect = Rect()
-                assertTrue(view.copySecondaryPanelRect(panelRect))
+                assertThat(view.copySecondaryPanelRect(panelRect), equalTo(true))
                 assertTrue(
                     "Expected popup above row 0 key ($panelRect vs top=$qVisualTop)",
                     panelRect.top >= 0 && panelRect.bottom < qVisualTop
                 )
-                assertEquals(0, view.openPanelSelectedIndex)
+                assertThat(view.openPanelSelectedIndex, equalTo(0))
                 val tUp = SystemClock.uptimeMillis()
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
@@ -711,7 +731,7 @@ class EditorAndImeInstrumentedTest {
                         0
                     )
                 )
-                assertEquals(listOf("1"), committed)
+                assertThat(committed, equalTo(listOf("1")))
             }
 
             // Long-pressing '.' selects '?' (index 0) placed directly above '.'.
@@ -745,13 +765,13 @@ class EditorAndImeInstrumentedTest {
             instrumentation.waitForIdleSync()
 
             scenario.onActivity {
-                assertTrue(view.isSecondaryPanelShowing())
-                assertEquals(0, view.openPanelSelectedIndex)
+                assertThat(view.isSecondaryPanelShowing(), equalTo(true))
+                assertThat(view.openPanelSelectedIndex, equalTo(0))
                 val panelRect = Rect()
-                assertTrue(view.copySecondaryPanelRect(panelRect))
+                assertThat(view.copySecondaryPanelRect(panelRect), equalTo(true))
                 assertTrue(panelRect.bottom < periodVisualTop)
                 val sec0Rect = Rect()
-                assertTrue(view.copySecondaryCellRect(0, sec0Rect))
+                assertThat(view.copySecondaryCellRect(0, sec0Rect), equalTo(true))
                 assertTrue(
                     "First secondary cell $sec0Rect should lie directly above anchor center $periodCenterX",
                     periodCenterX in sec0Rect.left..sec0Rect.right,
@@ -767,7 +787,7 @@ class EditorAndImeInstrumentedTest {
                         0
                     )
                 )
-                assertEquals(listOf("?"), committed)
+                assertThat(committed, equalTo(listOf("?")))
             }
         }
     }
@@ -792,9 +812,9 @@ class EditorAndImeInstrumentedTest {
                 )
                 view.layout(0, 0, view.measuredWidth, view.measuredHeight)
 
-                assertEquals("EN_BASE_NUM", view.currentLayoutSpec.id)
-                assertEquals(5, view.currentLayoutSpec.rowCount)
-                assertTrue(view.currentGeometry.isUsable)
+                assertThat(view.currentLayoutSpec.id, equalTo("EN_BASE_NUM"))
+                assertThat(view.currentLayoutSpec.rowCount, equalTo(5))
+                assertThat(view.currentGeometry.isUsable, equalTo(true))
                 val qIdx = (0 until view.currentLayoutSpec.keyCount).first {
                     view.currentLayoutSpec.primaryOutput(it) == "q"
                 }
@@ -804,16 +824,16 @@ class EditorAndImeInstrumentedTest {
                 val zIdx = (0 until view.currentLayoutSpec.keyCount).first {
                     view.currentLayoutSpec.primaryOutput(it) == "z"
                 }
-                assertEquals("_", view.currentFittedLabels.hintLabels[qIdx])
-                assertEquals("@", view.currentFittedLabels.hintLabels[aIdx])
-                assertEquals("*", view.currentFittedLabels.hintLabels[zIdx])
+                assertThat(view.currentFittedLabels.hintLabels[qIdx], equalTo("_"))
+                assertThat(view.currentFittedLabels.hintLabels[aIdx], equalTo("@"))
+                assertThat(view.currentFittedLabels.hintLabels[zIdx], equalTo("*"))
 
                 state.onToggleLanguage()
                 view.applyStateChange(state, generation = 1)
-                assertEquals("TH_BASE_NUM", view.currentLayoutSpec.id)
-                assertEquals(6, view.currentLayoutSpec.rowCount)
-                assertTrue(view.currentGeometry.isUsable)
-                assertEquals("\u0E51", view.currentFittedLabels.hintLabels[0])
+                assertThat(view.currentLayoutSpec.id, equalTo("TH_BASE_NUM"))
+                assertThat(view.currentLayoutSpec.rowCount, equalTo(6))
+                assertThat(view.currentGeometry.isUsable, equalTo(true))
+                assertThat(view.currentFittedLabels.hintLabels[0], equalTo("\u0E51"))
             }
         }
     }
@@ -881,14 +901,14 @@ class EditorAndImeInstrumentedTest {
                         0
                     )
                 )
-                assertTrue(view.isKeyPreviewShowing())
-                assertEquals(0, view.activePreviewKeyIndex)
+                assertThat(view.isKeyPreviewShowing(), equalTo(true))
+                assertThat(view.activePreviewKeyIndex, equalTo(0))
                 val previewRect = Rect()
-                assertTrue(view.copyKeyPreviewRect(previewRect))
+                assertThat(view.copyKeyPreviewRect(previewRect), equalTo(true))
                 assertTrue(previewRect.top >= 0 && previewRect.top < geom.visualTop(0))
                 assertTrue(previewRect.right <= view.width && previewRect.bottom <= view.height)
-                assertEquals(initialHeight, view.height)
-                assertEquals(initialInteractiveTop, view.currentGeometry.interactiveTop)
+                assertThat(view.height, equalTo(initialHeight))
+                assertThat(view.currentGeometry.interactiveTop, equalTo(initialInteractiveTop))
 
                 // Release stays visible transiently until timer fires.
                 view.dispatchTouchEvent(
@@ -901,17 +921,18 @@ class EditorAndImeInstrumentedTest {
                         0
                     )
                 )
-                assertEquals(listOf("q"), committed)
-                assertTrue(view.isKeyPreviewShowing())
+                assertThat(committed, equalTo(listOf("q")))
+                assertThat(view.isKeyPreviewShowing(), equalTo(true))
             }
 
             SystemClock.sleep(110L)
             instrumentation.waitForIdleSync()
 
             scenario.onActivity {
-                assertFalse(
+                assertThat(
                     "Expected key preview to dismiss after delay",
-                    view.isKeyPreviewShowing()
+                    view.isKeyPreviewShowing(),
+                    equalTo(false),
                 )
 
                 // 2. Functional keys & spacebar show no preview.
@@ -938,7 +959,11 @@ class EditorAndImeInstrumentedTest {
                             0
                         )
                     )
-                    assertFalse("No preview expected for kind $kind", view.isKeyPreviewShowing())
+                    assertThat(
+                        "No preview expected for kind $kind",
+                        view.isKeyPreviewShowing(),
+                        equalTo(false),
+                    )
                     view.dispatchTouchEvent(
                         MotionEvent.obtain(
                             t,
@@ -949,7 +974,7 @@ class EditorAndImeInstrumentedTest {
                             0
                         )
                     )
-                    assertFalse(view.isKeyPreviewShowing())
+                    assertThat(view.isKeyPreviewShowing(), equalTo(false))
                 }
 
                 // 3. Long press on 'q' switches cleanly from preview to secondary panel.
@@ -966,23 +991,24 @@ class EditorAndImeInstrumentedTest {
                         0
                     )
                 )
-                assertTrue(view.isKeyPreviewShowing())
+                assertThat(view.isKeyPreviewShowing(), equalTo(true))
             }
 
             SystemClock.sleep(430L)
             instrumentation.waitForIdleSync()
 
             scenario.onActivity {
-                assertTrue(view.isSecondaryPanelShowing())
-                assertFalse(
+                assertThat(view.isSecondaryPanelShowing(), equalTo(true))
+                assertThat(
                     "Preview must hide when secondary panel opens",
-                    view.isKeyPreviewShowing()
+                    view.isKeyPreviewShowing(),
+                    equalTo(false),
                 )
-                assertEquals(initialHeight, view.height)
-                assertEquals(initialInteractiveTop, view.currentGeometry.interactiveTop)
+                assertThat(view.height, equalTo(initialHeight))
+                assertThat(view.currentGeometry.interactiveTop, equalTo(initialInteractiveTop))
                 view.resetInteraction()
-                assertFalse(view.isSecondaryPanelShowing())
-                assertFalse(view.isKeyPreviewShowing())
+                assertThat(view.isSecondaryPanelShowing(), equalTo(false))
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
 
                 // 4. Two-finger rollover transfers preview cleanly, and rollover to Space clears it.
                 val geom = view.currentGeometry
@@ -1011,7 +1037,7 @@ class EditorAndImeInstrumentedTest {
                         0
                     )
                 )
-                assertEquals(0, view.activePreviewKeyIndex)
+                assertThat(view.activePreviewKeyIndex, equalTo(0))
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
                         t,
@@ -1030,7 +1056,7 @@ class EditorAndImeInstrumentedTest {
                         0,
                     ),
                 )
-                assertEquals(1, view.activePreviewKeyIndex)
+                assertThat(view.activePreviewKeyIndex, equalTo(1))
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
                         t,
@@ -1049,7 +1075,7 @@ class EditorAndImeInstrumentedTest {
                         0,
                     ),
                 )
-                assertEquals(1, view.activePreviewKeyIndex)
+                assertThat(view.activePreviewKeyIndex, equalTo(1))
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
                         t,
@@ -1068,7 +1094,7 @@ class EditorAndImeInstrumentedTest {
                         0,
                     ),
                 )
-                assertEquals(listOf("q", "w"), committed)
+                assertThat(committed, equalTo(listOf("q", "w")))
 
                 // Rollover from 'q' to Space clears preview immediately.
                 val spaceIdx =
@@ -1090,7 +1116,7 @@ class EditorAndImeInstrumentedTest {
                         0
                     )
                 )
-                assertTrue(view.isKeyPreviewShowing())
+                assertThat(view.isKeyPreviewShowing(), equalTo(true))
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
                         ts,
@@ -1109,7 +1135,7 @@ class EditorAndImeInstrumentedTest {
                         0,
                     ),
                 )
-                assertFalse(view.isKeyPreviewShowing())
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
                         ts,
@@ -1120,7 +1146,7 @@ class EditorAndImeInstrumentedTest {
                         0
                     )
                 )
-                assertFalse(view.isKeyPreviewShowing())
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
 
                 // 5. ACTION_CANCEL and resetInteraction clear preview immediately.
                 val tc = SystemClock.uptimeMillis()
@@ -1134,7 +1160,7 @@ class EditorAndImeInstrumentedTest {
                         0
                     )
                 )
-                assertTrue(view.isKeyPreviewShowing())
+                assertThat(view.isKeyPreviewShowing(), equalTo(true))
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
                         tc,
@@ -1145,7 +1171,7 @@ class EditorAndImeInstrumentedTest {
                         0
                     )
                 )
-                assertFalse(view.isKeyPreviewShowing())
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
 
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
@@ -1157,9 +1183,9 @@ class EditorAndImeInstrumentedTest {
                         0
                     )
                 )
-                assertTrue(view.isKeyPreviewShowing())
+                assertThat(view.isKeyPreviewShowing(), equalTo(true))
                 view.resetInteraction()
-                assertFalse(view.isKeyPreviewShowing())
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
             }
         }
     }

@@ -2,9 +2,8 @@ package io.github.nathawatc.keybare
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Test
 
 class EditorFieldSpecTest {
@@ -17,12 +16,12 @@ class EditorFieldSpecTest {
             hasActionLabel = false,
             initialCapsMode = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
         )
-        assertEquals(LayoutFamily.ALPHABET, plain.layoutFamily)
-        assertEquals(EnterAction.NEWLINE, plain.enterAction)
-        assertFalse(plain.isSensitive)
-        assertFalse(plain.isLegacyTypeNull)
-        assertFalse(plain.forceAscii)
-        assertTrue(plain.initialShift)
+        assertThat(plain.layoutFamily, equalTo(LayoutFamily.ALPHABET))
+        assertThat(plain.enterAction, equalTo(EnterAction.NEWLINE))
+        assertThat(plain.isSensitive, equalTo(false))
+        assertThat(plain.isLegacyTypeNull, equalTo(false))
+        assertThat(plain.forceAscii, equalTo(false))
+        assertThat(plain.initialShift, equalTo(true))
 
         val passwordVariations = listOf(
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
@@ -37,10 +36,10 @@ class EditorFieldSpecTest {
                 hasActionLabel = false,
                 initialCapsMode = InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS,
             )
-            assertEquals(LayoutFamily.ALPHABET, spec.layoutFamily)
-            assertTrue(spec.isSensitive)
-            assertFalse(spec.initialShift)
-            assertEquals(EnterAction.DONE, spec.enterAction)
+            assertThat(spec.layoutFamily, equalTo(LayoutFamily.ALPHABET))
+            assertThat(spec.isSensitive, equalTo(true))
+            assertThat(spec.initialShift, equalTo(false))
+            assertThat(spec.enterAction, equalTo(EnterAction.DONE))
         }
     }
 
@@ -53,7 +52,7 @@ class EditorFieldSpecTest {
             hasActionLabel = false,
             initialCapsMode = 0,
         )
-        assertEquals(EnterAction.NEWLINE, multilineNoEnter.enterAction)
+        assertThat(multilineNoEnter.enterAction, equalTo(EnterAction.NEWLINE))
 
         val multilineWithAction = EditorFieldSpec.fromRaw(
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
@@ -62,7 +61,7 @@ class EditorFieldSpecTest {
             hasActionLabel = false,
             initialCapsMode = 0,
         )
-        assertEquals(EnterAction.SEND, multilineWithAction.enterAction)
+        assertThat(multilineWithAction.enterAction, equalTo(EnterAction.SEND))
 
         val forceAsciiEmail = EditorFieldSpec.fromRaw(
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
@@ -71,8 +70,8 @@ class EditorFieldSpecTest {
             hasActionLabel = false,
             initialCapsMode = 0,
         )
-        assertTrue(forceAsciiEmail.forceAscii)
-        assertEquals(EnterAction.NEXT, forceAsciiEmail.enterAction)
+        assertThat(forceAsciiEmail.forceAscii, equalTo(true))
+        assertThat(forceAsciiEmail.enterAction, equalTo(EnterAction.NEXT))
     }
 
     @Test
@@ -84,10 +83,10 @@ class EditorFieldSpecTest {
             false,
             0
         )
-        assertEquals(LayoutFamily.NUMERIC, plainNum.layoutFamily)
-        assertEquals(NumericVariant.PLAIN, plainNum.numericVariant)
-        assertTrue(plainNum.forceAscii)
-        assertFalse(plainNum.isSensitive)
+        assertThat(plainNum.layoutFamily, equalTo(LayoutFamily.NUMERIC))
+        assertThat(plainNum.numericVariant, equalTo(NumericVariant.PLAIN))
+        assertThat(plainNum.forceAscii, equalTo(true))
+        assertThat(plainNum.isSensitive, equalTo(false))
 
         val decimalNum = EditorFieldSpec.fromRaw(
             InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL,
@@ -96,7 +95,7 @@ class EditorFieldSpecTest {
             false,
             0,
         )
-        assertEquals(NumericVariant.DECIMAL, decimalNum.numericVariant)
+        assertThat(decimalNum.numericVariant, equalTo(NumericVariant.DECIMAL))
 
         val signedNum = EditorFieldSpec.fromRaw(
             InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED,
@@ -105,7 +104,7 @@ class EditorFieldSpecTest {
             false,
             0,
         )
-        assertEquals(NumericVariant.SIGNED, signedNum.numericVariant)
+        assertThat(signedNum.numericVariant, equalTo(NumericVariant.SIGNED))
 
         val decSignedNum = EditorFieldSpec.fromRaw(
             InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED,
@@ -114,7 +113,7 @@ class EditorFieldSpecTest {
             false,
             0,
         )
-        assertEquals(NumericVariant.DECIMAL_SIGNED, decSignedNum.numericVariant)
+        assertThat(decSignedNum.numericVariant, equalTo(NumericVariant.DECIMAL_SIGNED))
 
         val numPassword = EditorFieldSpec.fromRaw(
             InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD,
@@ -123,8 +122,8 @@ class EditorFieldSpecTest {
             false,
             0,
         )
-        assertEquals(NumericVariant.PLAIN, numPassword.numericVariant)
-        assertTrue(numPassword.isSensitive)
+        assertThat(numPassword.numericVariant, equalTo(NumericVariant.PLAIN))
+        assertThat(numPassword.isSensitive, equalTo(true))
 
         val phone = EditorFieldSpec.fromRaw(
             InputType.TYPE_CLASS_PHONE,
@@ -133,8 +132,8 @@ class EditorFieldSpecTest {
             false,
             0
         )
-        assertEquals(LayoutFamily.NUMERIC, phone.layoutFamily)
-        assertEquals(NumericVariant.PHONE, phone.numericVariant)
+        assertThat(phone.layoutFamily, equalTo(LayoutFamily.NUMERIC))
+        assertThat(phone.numericVariant, equalTo(NumericVariant.PHONE))
 
         val date = EditorFieldSpec.fromRaw(
             InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE,
@@ -143,7 +142,7 @@ class EditorFieldSpecTest {
             false,
             0,
         )
-        assertEquals(NumericVariant.DATE, date.numericVariant)
+        assertThat(date.numericVariant, equalTo(NumericVariant.DATE))
 
         val time = EditorFieldSpec.fromRaw(
             InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME,
@@ -152,7 +151,7 @@ class EditorFieldSpecTest {
             false,
             0,
         )
-        assertEquals(NumericVariant.TIME, time.numericVariant)
+        assertThat(time.numericVariant, equalTo(NumericVariant.TIME))
 
         val datetime = EditorFieldSpec.fromRaw(
             InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_NORMAL,
@@ -161,7 +160,7 @@ class EditorFieldSpecTest {
             false,
             0,
         )
-        assertEquals(NumericVariant.DATETIME, datetime.numericVariant)
+        assertThat(datetime.numericVariant, equalTo(NumericVariant.DATETIME))
     }
 
     @Test
@@ -173,9 +172,9 @@ class EditorFieldSpecTest {
             hasActionLabel = true,
             initialCapsMode = InputType.TYPE_TEXT_FLAG_CAP_WORDS,
         )
-        assertTrue(typeNull.isLegacyTypeNull)
-        assertEquals(EnterAction.LEGACY_KEY_EVENT, typeNull.enterAction)
-        assertFalse(typeNull.initialShift)
+        assertThat(typeNull.isLegacyTypeNull, equalTo(true))
+        assertThat(typeNull.enterAction, equalTo(EnterAction.LEGACY_KEY_EVENT))
+        assertThat(typeNull.initialShift, equalTo(false))
 
         val custom = EditorFieldSpec.fromRaw(
             inputType = InputType.TYPE_CLASS_TEXT,
@@ -184,8 +183,8 @@ class EditorFieldSpecTest {
             hasActionLabel = true,
             initialCapsMode = 0,
         )
-        assertEquals(EnterAction.CUSTOM_ACTION, custom.enterAction)
-        assertEquals(99, custom.actionId)
+        assertThat(custom.enterAction, equalTo(EnterAction.CUSTOM_ACTION))
+        assertThat(custom.actionId, equalTo(99))
 
         val customSuppressed = EditorFieldSpec.fromRaw(
             inputType = InputType.TYPE_CLASS_TEXT,
@@ -194,8 +193,8 @@ class EditorFieldSpecTest {
             hasActionLabel = true,
             initialCapsMode = 0,
         )
-        assertEquals(EnterAction.NEWLINE, customSuppressed.enterAction)
-        assertEquals(0, customSuppressed.actionId)
+        assertThat(customSuppressed.enterAction, equalTo(EnterAction.NEWLINE))
+        assertThat(customSuppressed.actionId, equalTo(0))
 
         val expectedActions = mapOf(
             EditorInfo.IME_ACTION_UNSPECIFIED to EnterAction.NEWLINE,
@@ -209,7 +208,7 @@ class EditorFieldSpecTest {
         )
         for ((imeAction, expected) in expectedActions) {
             val spec = EditorFieldSpec.fromRaw(InputType.TYPE_CLASS_TEXT, imeAction, 0, false, 0)
-            assertEquals(expected, spec.enterAction)
+            assertThat(spec.enterAction, equalTo(expected))
         }
     }
 }

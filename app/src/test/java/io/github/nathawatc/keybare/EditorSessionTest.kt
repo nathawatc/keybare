@@ -2,8 +2,8 @@ package io.github.nathawatc.keybare
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
@@ -17,32 +17,32 @@ class EditorSessionTest {
         val session = EditorSession(stepper)
 
         session.onStartInput(EditorFieldSpec.DEFAULT, -1, -1)
-        assertEquals(EditorSession.UNKNOWN_OFFSET, session.reportedSelectionStart)
-        assertEquals(EditorSession.UNKNOWN_OFFSET, session.reportedSelectionEnd)
-        assertFalse(session.reportedSelectionConfirmed)
-        assertEquals(0, fake.surroundingReadCount)
+        assertThat(session.reportedSelectionStart, equalTo(EditorSession.UNKNOWN_OFFSET))
+        assertThat(session.reportedSelectionEnd, equalTo(EditorSession.UNKNOWN_OFFSET))
+        assertThat(session.reportedSelectionConfirmed, equalTo(false))
+        assertThat(fake.surroundingReadCount, equalTo(0))
 
         session.onStartInputView(fake, Locale.US)
-        assertEquals(0, fake.surroundingReadCount)
+        assertThat(fake.surroundingReadCount, equalTo(0))
 
         val gen1 = session.generation
-        assertEquals(EditorOutcome.ACCEPTED, session.commitText("!", gen1))
-        assertFalse(session.reportedSelectionConfirmed)
-        assertEquals("hello!", fake.document.toString())
+        assertThat(session.commitText("!", gen1), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(session.reportedSelectionConfirmed, equalTo(false))
+        assertThat(fake.document.toString(), equalTo("hello!"))
 
         // Stale generation is invalidated and never touches connection.
-        assertEquals(EditorOutcome.INVALIDATED, session.commitText("x", gen1 - 1))
-        assertEquals("hello!", fake.document.toString())
+        assertThat(session.commitText("x", gen1 - 1), equalTo(EditorOutcome.INVALIDATED))
+        assertThat(fake.document.toString(), equalTo("hello!"))
 
         // Rejected mutation returns REJECTED and does not retry.
         fake.rejectNextMutation = true
-        assertEquals(EditorOutcome.REJECTED, session.commitText("?", gen1))
-        assertEquals("hello!", fake.document.toString())
+        assertThat(session.commitText("?", gen1), equalTo(EditorOutcome.REJECTED))
+        assertThat(fake.document.toString(), equalTo("hello!"))
 
         // After finish, operations are invalidated.
         session.onFinishInput()
-        assertEquals(EditorOutcome.INVALIDATED, session.commitText("z", gen1))
-        assertEquals(0, fake.closeConnectionCallCount)
+        assertThat(session.commitText("z", gen1), equalTo(EditorOutcome.INVALIDATED))
+        assertThat(fake.closeConnectionCallCount, equalTo(0))
     }
 
     @Test
@@ -54,8 +54,8 @@ class EditorSessionTest {
         val gen = session.generation
 
         fake.throwOnNextCall = true
-        assertEquals(EditorOutcome.INVALIDATED, session.commitText("d", gen))
-        assertEquals(EditorOutcome.INVALIDATED, session.commitText("d", gen))
+        assertThat(session.commitText("d", gen), equalTo(EditorOutcome.INVALIDATED))
+        assertThat(session.commitText("d", gen), equalTo(EditorOutcome.INVALIDATED))
     }
 
     @Test
@@ -69,16 +69,16 @@ class EditorSessionTest {
         val gen = session.generation
 
         // Delete 'a', then 😀 (2 UTF-16 units via 1 code point), then combining mark \u0E49, leaving 'ก'.
-        assertEquals(EditorOutcome.ACCEPTED, session.backspace(gen))
-        assertEquals("ก\u0E49\uD83D\uDE00", fake.document.toString())
+        assertThat(session.backspace(gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.document.toString(), equalTo("ก\u0E49\uD83D\uDE00"))
 
-        assertEquals(EditorOutcome.ACCEPTED, session.backspace(gen))
-        assertEquals("ก\u0E49", fake.document.toString())
+        assertThat(session.backspace(gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.document.toString(), equalTo("ก\u0E49"))
 
-        assertEquals(EditorOutcome.ACCEPTED, session.backspace(gen))
-        assertEquals("ก", fake.document.toString())
-        assertEquals(3, fake.deleteCodePointCalls)
-        assertEquals(0, fake.deleteKeyPairCalls)
+        assertThat(session.backspace(gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.document.toString(), equalTo("ก"))
+        assertThat(fake.deleteCodePointCalls, equalTo(3))
+        assertThat(fake.deleteKeyPairCalls, equalTo(0))
 
         // Even if an old onUpdateSelection callback reported a collapsed cursor, fresh snapshot
         // reveals a nonempty selection and deletes the range via commitText("", 1).
@@ -86,9 +86,9 @@ class EditorSessionTest {
         fake.document.replace(0, fake.document.length, "hello world")
         fake.selStart = 6
         fake.selEnd = 11
-        assertEquals(EditorOutcome.ACCEPTED, session.backspace(gen))
-        assertEquals("hello ", fake.document.toString())
-        assertEquals(listOf("" to 1), fake.commits)
+        assertThat(session.backspace(gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.document.toString(), equalTo("hello "))
+        assertThat(fake.commits, equalTo(listOf("" to 1)))
     }
 
     @Test
@@ -105,18 +105,18 @@ class EditorSessionTest {
         val session = EditorSession(RecordingJvmStepper())
         session.onStartInput(passwordSpec, -1, -1)
         session.onStartInputView(pwFake, Locale.US)
-        assertEquals(EditorOutcome.ACCEPTED, session.backspace(session.generation))
-        assertEquals(0, pwFake.surroundingReadCount)
-        assertEquals(1, pwFake.deleteKeyPairCalls)
+        assertThat(session.backspace(session.generation), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(pwFake.surroundingReadCount, equalTo(0))
+        assertThat(pwFake.deleteKeyPairCalls, equalTo(1))
 
         // TYPE_NULL editor: zero surrounding reads, delegates delete key pair.
         val nullSpec = EditorFieldSpec.fromRaw(InputType.TYPE_NULL, 0, 0, false, 0)
         val nullFake = FakeEditorConnection("text", cursor = 4)
         session.onStartInput(nullSpec, -1, -1)
         session.onStartInputView(nullFake, Locale.US)
-        assertEquals(EditorOutcome.ACCEPTED, session.backspace(session.generation))
-        assertEquals(0, nullFake.surroundingReadCount)
-        assertEquals(1, nullFake.deleteKeyPairCalls)
+        assertThat(session.backspace(session.generation), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(nullFake.surroundingReadCount, equalTo(0))
+        assertThat(nullFake.deleteKeyPairCalls, equalTo(1))
 
         // Normal editor returning null surrounding text falls back to one delete key pair and stops on rejection.
         val unavailableFake = FakeEditorConnection("text", cursor = 4).apply {
@@ -125,9 +125,9 @@ class EditorSessionTest {
         }
         session.onStartInput(EditorFieldSpec.DEFAULT, 4, 4)
         session.onStartInputView(unavailableFake, Locale.US)
-        assertEquals(EditorOutcome.REJECTED, session.backspace(session.generation))
-        assertEquals(1, unavailableFake.surroundingReadCount)
-        assertEquals(1, unavailableFake.deleteKeyPairCalls)
+        assertThat(session.backspace(session.generation), equalTo(EditorOutcome.REJECTED))
+        assertThat(unavailableFake.surroundingReadCount, equalTo(1))
+        assertThat(unavailableFake.deleteKeyPairCalls, equalTo(1))
     }
 
     @Test
@@ -142,29 +142,29 @@ class EditorSessionTest {
         val gen = session.generation
 
         // Step left across 😀 (5 -> 3), then across ก้ (3 -> 1), even with stale delayed callback!
-        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, gen))
-        assertEquals(3, fake.selStart)
+        assertThat(session.stepSpaceCursor(-1, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.selStart, equalTo(3))
         session.onUpdateSelection(5, 5) // Delayed callback must NOT abort valid drag!
 
-        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, gen))
-        assertEquals(1, fake.selStart)
+        assertThat(session.stepSpaceCursor(-1, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.selStart, equalTo(1))
 
         // Step right across ก้ (1 -> 3).
-        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(1, gen))
-        assertEquals(3, fake.selStart)
-        assertTrue(stepper.clearedAfterEveryUse)
+        assertThat(session.stepSpaceCursor(1, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.selStart, equalTo(3))
+        assertThat(stepper.clearedAfterEveryUse, equalTo(true))
 
         // External cursor move (mismatch with expected target 3) aborts drag safely.
         fake.selStart = 2
         fake.selEnd = 2
-        assertEquals(EditorOutcome.REJECTED, session.stepSpaceCursor(-1, gen))
+        assertThat(session.stepSpaceCursor(-1, gen), equalTo(EditorOutcome.REJECTED))
 
         // Unknown offset (< 0) when starting a drag falls back cleanly to DPAD without throwing.
         fake.forcedOffset = -1
         fake.selStart = 2
         fake.selEnd = 2
-        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, gen))
-        assertEquals(listOf(-1), fake.dpadKeyPairs)
+        assertThat(session.stepSpaceCursor(-1, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.dpadKeyPairs, equalTo(listOf(-1)))
         session.endSpaceDrag()
 
         // Active selection adjusts end across grapheme clusters without dropping selection until collapsed.
@@ -172,21 +172,21 @@ class EditorSessionTest {
         fake.dpadKeyPairs.clear()
         fake.selStart = 1
         fake.selEnd = 5
-        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, gen))
-        assertEquals(1, fake.selStart)
-        assertEquals(3, fake.selEnd)
-        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, gen))
-        assertEquals(1, fake.selStart)
-        assertEquals(1, fake.selEnd)
+        assertThat(session.stepSpaceCursor(-1, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.selStart, equalTo(1))
+        assertThat(fake.selEnd, equalTo(3))
+        assertThat(session.stepSpaceCursor(-1, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.selStart, equalTo(1))
+        assertThat(fake.selEnd, equalTo(1))
         session.endSpaceDrag()
 
         // Boundary clamping at document start keeps drag alive so reversing moves forward smoothly.
         fake.selStart = 0
         fake.selEnd = 0
-        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, gen))
-        assertEquals(0, fake.selStart)
-        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(1, gen))
-        assertEquals(1, fake.selStart)
+        assertThat(session.stepSpaceCursor(-1, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.selStart, equalTo(0))
+        assertThat(session.stepSpaceCursor(1, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.selStart, equalTo(1))
         session.endSpaceDrag()
 
         // Mid-drag truncated left edge (offset > 0, window hits boundary 0) returns SURROUNDING_UNAVAILABLE.
@@ -200,9 +200,9 @@ class EditorSessionTest {
         )
         session.onStartInput(EditorFieldSpec.DEFAULT, 51, 51)
         session.onStartInputView(edgeFake, Locale.US)
-        assertEquals(
-            EditorOutcome.SURROUNDING_UNAVAILABLE,
-            session.stepSpaceCursor(-1, session.generation)
+        assertThat(
+            session.stepSpaceCursor(-1, session.generation),
+            equalTo(EditorOutcome.SURROUNDING_UNAVAILABLE),
         )
         assertTrue(stepper.clearedCount > 0)
 
@@ -217,10 +217,10 @@ class EditorSessionTest {
         val pwFake = FakeEditorConnection("secret", cursor = 6)
         session.onStartInput(pwSpec, -1, -1)
         session.onStartInputView(pwFake, Locale.US)
-        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(-1, session.generation))
-        assertEquals(EditorOutcome.ACCEPTED, session.stepSpaceCursor(1, session.generation))
-        assertEquals(0, pwFake.surroundingReadCount)
-        assertEquals(listOf(-1, 1), pwFake.dpadKeyPairs)
+        assertThat(session.stepSpaceCursor(-1, session.generation), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(session.stepSpaceCursor(1, session.generation), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(pwFake.surroundingReadCount, equalTo(0))
+        assertThat(pwFake.dpadKeyPairs, equalTo(listOf(-1, 1)))
     }
 
     @Test
@@ -233,32 +233,32 @@ class EditorSessionTest {
         val gen = session.generation
 
         // Swipe left across 😀 (5 -> 3), then ก้ (3 -> 1), then shrink back right (1 -> 3).
-        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, gen))
-        assertEquals(3, fake.selStart)
-        assertEquals(5, fake.selEnd)
-        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, gen))
-        assertEquals(1, fake.selStart)
-        assertEquals(5, fake.selEnd)
-        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(1, gen))
-        assertEquals(3, fake.selStart)
-        assertEquals(5, fake.selEnd)
+        assertThat(session.stepDeleteSwipe(-1, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.selStart, equalTo(3))
+        assertThat(fake.selEnd, equalTo(5))
+        assertThat(session.stepDeleteSwipe(-1, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.selStart, equalTo(1))
+        assertThat(fake.selEnd, equalTo(5))
+        assertThat(session.stepDeleteSwipe(1, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.selStart, equalTo(3))
+        assertThat(fake.selEnd, equalTo(5))
 
         // Release commits deletion of highlighted range (😀), leaving "aก้".
-        assertEquals(EditorOutcome.ACCEPTED, session.endDeleteSwipe(commit = true, gen))
-        assertEquals("a\u0E01\u0E49", fake.document.toString())
-        assertEquals(3, fake.selStart)
-        assertEquals(3, fake.selEnd)
+        assertThat(session.endDeleteSwipe(commit = true, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.document.toString(), equalTo("a\u0E01\u0E49"))
+        assertThat(fake.selStart, equalTo(3))
+        assertThat(fake.selEnd, equalTo(3))
 
         // Swipe left to start + clamp at 0, then cancel restores cursor without deleting.
-        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, gen))
-        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, gen))
-        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, gen)) // clamps at 0
-        assertEquals(0, fake.selStart)
-        assertEquals(3, fake.selEnd)
-        assertEquals(EditorOutcome.ACCEPTED, session.endDeleteSwipe(commit = false, gen))
-        assertEquals("a\u0E01\u0E49", fake.document.toString())
-        assertEquals(3, fake.selStart)
-        assertEquals(3, fake.selEnd)
+        assertThat(session.stepDeleteSwipe(-1, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(session.stepDeleteSwipe(-1, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(session.stepDeleteSwipe(-1, gen), equalTo(EditorOutcome.ACCEPTED)) // clamps at 0
+        assertThat(fake.selStart, equalTo(0))
+        assertThat(fake.selEnd, equalTo(3))
+        assertThat(session.endDeleteSwipe(commit = false, gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.document.toString(), equalTo("a\u0E01\u0E49"))
+        assertThat(fake.selStart, equalTo(3))
+        assertThat(fake.selEnd, equalTo(3))
 
         // Password editor delegates KEYCODE_DEL with zero surrounding reads.
         val pwSpec = EditorFieldSpec.fromRaw(
@@ -271,15 +271,15 @@ class EditorSessionTest {
         val pwFake = FakeEditorConnection("secret", cursor = 6)
         session.onStartInput(pwSpec, -1, -1)
         session.onStartInputView(pwFake, Locale.US)
-        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(-1, session.generation))
-        assertEquals(EditorOutcome.ACCEPTED, session.stepDeleteSwipe(1, session.generation))
-        assertEquals(
-            EditorOutcome.ACCEPTED,
-            session.endDeleteSwipe(commit = false, session.generation)
+        assertThat(session.stepDeleteSwipe(-1, session.generation), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(session.stepDeleteSwipe(1, session.generation), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(
+            session.endDeleteSwipe(commit = false, session.generation),
+            equalTo(EditorOutcome.ACCEPTED),
         )
-        assertEquals(0, pwFake.surroundingReadCount)
-        assertEquals(1, pwFake.deleteKeyPairCalls)
-        assertEquals("secre", pwFake.document.toString())
+        assertThat(pwFake.surroundingReadCount, equalTo(0))
+        assertThat(pwFake.deleteKeyPairCalls, equalTo(1))
+        assertThat(pwFake.document.toString(), equalTo("secre"))
     }
 
     @Test
@@ -298,27 +298,27 @@ class EditorSessionTest {
         session.onStartInput(customSpec, 0, 0)
         session.onStartInputView(fake, Locale.US)
         val gen1 = session.generation
-        assertEquals(EditorOutcome.ACCEPTED, session.performEnter(gen1))
-        assertEquals(listOf(77), fake.editorActions)
+        assertThat(session.performEnter(gen1), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.editorActions, equalTo(listOf(77)))
 
         // Rejected action NEVER falls back to newline commit.
         fake.rejectNextMutation = true
-        assertEquals(EditorOutcome.REJECTED, session.performEnter(gen1))
-        assertTrue(fake.commits.isEmpty())
+        assertThat(session.performEnter(gen1), equalTo(EditorOutcome.REJECTED))
+        assertThat(fake.commits.isEmpty(), equalTo(true))
 
         // Stale generation never executes previous editor's action.
         session.onStartInput(EditorFieldSpec.DEFAULT, 0, 0)
         session.onStartInputView(fake, Locale.US)
-        assertEquals(EditorOutcome.INVALIDATED, session.performEnter(gen1))
-        assertEquals(EditorOutcome.ACCEPTED, session.performEnter(session.generation))
-        assertEquals(listOf("\n" to 1), fake.commits)
+        assertThat(session.performEnter(gen1), equalTo(EditorOutcome.INVALIDATED))
+        assertThat(session.performEnter(session.generation), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.commits, equalTo(listOf("\n" to 1)))
 
         // TYPE_NULL uses enter key event pair.
         val nullSpec = EditorFieldSpec.fromRaw(InputType.TYPE_NULL, 0, 0, false, 0)
         session.onStartInput(nullSpec, -1, -1)
         session.onStartInputView(fake, Locale.US)
-        assertEquals(EditorOutcome.ACCEPTED, session.performEnter(session.generation))
-        assertEquals(1, fake.enterKeyPairCalls)
+        assertThat(session.performEnter(session.generation), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.enterKeyPairCalls, equalTo(1))
     }
 
     private class RecordingJvmStepper : GraphemeStepper {

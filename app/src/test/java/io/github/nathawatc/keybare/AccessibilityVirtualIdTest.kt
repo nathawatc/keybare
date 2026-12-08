@@ -1,9 +1,9 @@
 package io.github.nathawatc.keybare
 
 import android.view.accessibility.AccessibilityNodeProvider
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
+import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.CoreMatchers.not
+import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,41 +18,53 @@ class AccessibilityVirtualIdTest {
             for (keyIndex in 0..53) {
                 val pid = KeyboardAccessibilityProvider.encodePrimaryId(epoch, keyIndex)
                 assertTrue(pid >= 0)
-                assertNotEquals(AccessibilityNodeProvider.HOST_VIEW_ID, pid)
-                assertFalse(KeyboardAccessibilityProvider.isSecondaryId(pid))
-                assertEquals(epoch and 0x7FFF, KeyboardAccessibilityProvider.decodeEpoch(pid))
-                assertEquals(keyIndex, KeyboardAccessibilityProvider.decodePrimaryKeyIndex(pid))
+                assertThat(pid, not(equalTo(AccessibilityNodeProvider.HOST_VIEW_ID)))
+                assertThat(KeyboardAccessibilityProvider.isSecondaryId(pid), equalTo(false))
+                assertThat(
+                    KeyboardAccessibilityProvider.decodeEpoch(pid),
+                    equalTo(epoch and 0x7FFF),
+                )
+                assertThat(
+                    KeyboardAccessibilityProvider.decodePrimaryKeyIndex(pid),
+                    equalTo(keyIndex),
+                )
                 if (epoch <= 0x7FFF) {
-                    assertTrue(seenPrimary.add(pid))
+                    assertThat(seenPrimary.add(pid), equalTo(true))
                 }
 
                 for (secIndex in 0..10) {
                     val sid =
                         KeyboardAccessibilityProvider.encodeSecondaryId(epoch, keyIndex, secIndex)
                     assertTrue(sid >= 0)
-                    assertNotEquals(AccessibilityNodeProvider.HOST_VIEW_ID, sid)
-                    assertNotEquals(pid, sid)
-                    assertTrue(KeyboardAccessibilityProvider.isSecondaryId(sid))
-                    assertEquals(epoch and 0x7FFF, KeyboardAccessibilityProvider.decodeEpoch(sid))
-                    assertEquals(
-                        keyIndex,
-                        KeyboardAccessibilityProvider.decodeSecondaryParentKey(sid)
+                    assertThat(sid, not(equalTo(AccessibilityNodeProvider.HOST_VIEW_ID)))
+                    assertThat(sid, not(equalTo(pid)))
+                    assertThat(KeyboardAccessibilityProvider.isSecondaryId(sid), equalTo(true))
+                    assertThat(
+                        KeyboardAccessibilityProvider.decodeEpoch(sid),
+                        equalTo(epoch and 0x7FFF),
                     )
-                    assertEquals(secIndex, KeyboardAccessibilityProvider.decodeSecondaryIndex(sid))
+                    assertThat(
+                        KeyboardAccessibilityProvider.decodeSecondaryParentKey(sid),
+                        equalTo(keyIndex),
+                    )
+                    assertThat(
+                        KeyboardAccessibilityProvider.decodeSecondaryIndex(sid),
+                        equalTo(secIndex),
+                    )
                     if (epoch <= 0x7FFF) {
-                        assertTrue(seenSecondary.add(sid))
+                        assertThat(seenSecondary.add(sid), equalTo(true))
                     }
                 }
             }
         }
-        assertTrue(seenPrimary.intersect(seenSecondary).isEmpty())
+        assertThat(seenPrimary.intersect(seenSecondary).isEmpty(), equalTo(true))
     }
 
     @Test
     fun epochWrapRemainsDistinguishableFromPriorEpoch() {
         val oldId = KeyboardAccessibilityProvider.encodePrimaryId(0x7FFF, 12)
         val wrappedId = KeyboardAccessibilityProvider.encodePrimaryId(0x8000, 12)
-        assertNotEquals(oldId, wrappedId)
-        assertEquals(0, KeyboardAccessibilityProvider.decodeEpoch(wrappedId))
+        assertThat(wrappedId, not(equalTo(oldId)))
+        assertThat(KeyboardAccessibilityProvider.decodeEpoch(wrappedId), equalTo(0))
     }
 }

@@ -1,21 +1,22 @@
 package io.github.nathawatc.keybare
 
-import org.junit.Assert.assertEquals
+import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Test
 
 class ConfigTest {
     @Test
     fun defaultsMatchSpecification() {
         val config = Config()
-        assertEquals(34, config.heightPercent)
-        assertEquals(100, config.fontScalePercent)
-        assertEquals(1, config.sidePaddingPercent)
-        assertEquals(0, config.portraitBottomPaddingPercent)
-        assertEquals(0, config.landscapeBottomPaddingPercent)
-        assertEquals(false, config.showNumberRow)
-        assertEquals(true, config.showSpecialChars)
-        assertEquals(true, config.spaceSwipeEnabled)
-        assertEquals(true, config.deleteSwipeEnabled)
+        assertThat(config.heightPercent, equalTo(34))
+        assertThat(config.fontScalePercent, equalTo(100))
+        assertThat(config.sidePaddingPercent, equalTo(1))
+        assertThat(config.portraitBottomPaddingPercent, equalTo(0))
+        assertThat(config.landscapeBottomPaddingPercent, equalTo(0))
+        assertThat(config.showNumberRow, equalTo(false))
+        assertThat(config.showSpecialChars, equalTo(true))
+        assertThat(config.spaceSwipeEnabled, equalTo(true))
+        assertThat(config.deleteSwipeEnabled, equalTo(true))
     }
 
     @Test
@@ -31,15 +32,15 @@ class ConfigTest {
             spaceSwipeEnabled = false,
             deleteSwipeEnabled = false,
         )
-        assertEquals(20, minConfig.heightPercent)
-        assertEquals(50, minConfig.fontScalePercent)
-        assertEquals(0, minConfig.sidePaddingPercent)
-        assertEquals(0, minConfig.portraitBottomPaddingPercent)
-        assertEquals(0, minConfig.landscapeBottomPaddingPercent)
-        assertEquals(false, minConfig.showNumberRow)
-        assertEquals(false, minConfig.showSpecialChars)
-        assertEquals(false, minConfig.spaceSwipeEnabled)
-        assertEquals(false, minConfig.deleteSwipeEnabled)
+        assertThat(minConfig.heightPercent, equalTo(20))
+        assertThat(minConfig.fontScalePercent, equalTo(50))
+        assertThat(minConfig.sidePaddingPercent, equalTo(0))
+        assertThat(minConfig.portraitBottomPaddingPercent, equalTo(0))
+        assertThat(minConfig.landscapeBottomPaddingPercent, equalTo(0))
+        assertThat(minConfig.showNumberRow, equalTo(false))
+        assertThat(minConfig.showSpecialChars, equalTo(false))
+        assertThat(minConfig.spaceSwipeEnabled, equalTo(false))
+        assertThat(minConfig.deleteSwipeEnabled, equalTo(false))
 
         val maxConfig = Config.fromRaw(
             50,
@@ -52,35 +53,35 @@ class ConfigTest {
             spaceSwipeEnabled = true,
             deleteSwipeEnabled = true,
         )
-        assertEquals(50, maxConfig.heightPercent)
-        assertEquals(100, maxConfig.fontScalePercent)
-        assertEquals(8, maxConfig.sidePaddingPercent)
-        assertEquals(8, maxConfig.portraitBottomPaddingPercent)
-        assertEquals(12, maxConfig.landscapeBottomPaddingPercent)
-        assertEquals(true, maxConfig.showNumberRow)
-        assertEquals(true, maxConfig.showSpecialChars)
-        assertEquals(true, maxConfig.spaceSwipeEnabled)
-        assertEquals(true, maxConfig.deleteSwipeEnabled)
+        assertThat(maxConfig.heightPercent, equalTo(50))
+        assertThat(maxConfig.fontScalePercent, equalTo(100))
+        assertThat(maxConfig.sidePaddingPercent, equalTo(8))
+        assertThat(maxConfig.portraitBottomPaddingPercent, equalTo(8))
+        assertThat(maxConfig.landscapeBottomPaddingPercent, equalTo(12))
+        assertThat(maxConfig.showNumberRow, equalTo(true))
+        assertThat(maxConfig.showSpecialChars, equalTo(true))
+        assertThat(maxConfig.spaceSwipeEnabled, equalTo(true))
+        assertThat(maxConfig.deleteSwipeEnabled, equalTo(true))
     }
 
     @Test
     fun invalidOrNullValuesResolveToDefaults() {
         val low = Config.fromRaw(19, 49, -1, -1, -1)
-        assertEquals(Config(), low)
+        assertThat(low, equalTo(Config()))
 
         val high = Config.fromRaw(51, 101, 9, 9, 13)
-        assertEquals(Config(), high)
+        assertThat(high, equalTo(Config()))
 
         val valid = Config.fromRaw(30, 80, 2, 3, 4)
-        assertEquals(30, valid.heightPercent)
-        assertEquals(80, valid.fontScalePercent)
-        assertEquals(2, valid.sidePaddingPercent)
-        assertEquals(3, valid.portraitBottomPaddingPercent)
-        assertEquals(4, valid.landscapeBottomPaddingPercent)
-        assertEquals(false, valid.showNumberRow)
-        assertEquals(true, valid.showSpecialChars)
-        assertEquals(true, valid.spaceSwipeEnabled)
-        assertEquals(true, valid.deleteSwipeEnabled)
+        assertThat(valid.heightPercent, equalTo(30))
+        assertThat(valid.fontScalePercent, equalTo(80))
+        assertThat(valid.sidePaddingPercent, equalTo(2))
+        assertThat(valid.portraitBottomPaddingPercent, equalTo(3))
+        assertThat(valid.landscapeBottomPaddingPercent, equalTo(4))
+        assertThat(valid.showNumberRow, equalTo(false))
+        assertThat(valid.showSpecialChars, equalTo(true))
+        assertThat(valid.spaceSwipeEnabled, equalTo(true))
+        assertThat(valid.deleteSwipeEnabled, equalTo(true))
     }
 
     @Test
@@ -89,7 +90,7 @@ class ConfigTest {
             portraitBottomPaddingPercent = 3,
             landscapeBottomPaddingPercent = 10,
         )
-        assertEquals(3, config.bottomPaddingPercent(isLandscape = false))
-        assertEquals(10, config.bottomPaddingPercent(isLandscape = true))
+        assertThat(config.bottomPaddingPercent(isLandscape = false), equalTo(3))
+        assertThat(config.bottomPaddingPercent(isLandscape = true), equalTo(10))
     }
 }
