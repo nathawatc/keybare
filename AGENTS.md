@@ -73,10 +73,28 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
 
 - **Layout conventions**: Thai is conventional mobile Kedmanee (aligned with AOSP LatinIME, Simple
   Keyboard, and LeanType: `_` U+005F on row 0 with `-` U+002D secondary, and single `ฃ`/`ฅ` on
-  row 3). English
-  QWERTY includes Simple Keyboard's long-press special characters when `Config.showSpecialChars` is
-  enabled (`EN_*` vs `EN_*_PLAIN`). Separate numeric layouts (`NUM_*`) restrict numeric fields from
-  alphabetic/Thai digits.
+  row 3). English QWERTY includes Simple Keyboard's long-press special characters when
+  `Config.showSpecialChars` is enabled (`EN_*` vs `EN_*_PLAIN`).
+- **Intentional layout deviations from AOSP LatinIME**: Preserve these design choices rather than
+  "fixing" them to match AOSP:
+    - **Numeric layouts (`NUM_*`)**: Expose only characters permitted by the editor's Android
+      `InputType` class, flags, and variation (`PLAIN`, `DECIMAL`, `SIGNED`, `DECIMAL_SIGNED`,
+      `PHONE`, `DATE`, `TIME`, `DATETIME`) instead of a single permissive numeric pad, restricting
+      numeric fields from alphabetic/Thai digits and disallowed punctuation.
+    - **Phone symbols (`NUM_PHONE_SYMBOLS`)**: Omit duplicate character outputs while preserving
+      full dial-string coverage (`( / ) - N , * . # ; + 0` and space) and keeping `0` in the same
+      bottom-row slot as `NUM_PHONE`.
+    - **Symbols Base (`SYM_BASE`)**: Redistribute punctuation across rows 1–2 (`/` on row 1, `_` on
+      row 2) to balance row density and keep the bottom action row (`ABC`, language, `,`, `Space`,
+      `.`, `Enter`) in consistent positions across pages.
+    - **Symbols Shift (`SYM_SHIFT`)**: Group related characters by category—ASCII operators and
+      paired brackets on row 0, currencies/legal/degree/angle brackets on row 1, and mathematical
+      and typographic symbols on row 2—rather than mirroring AOSP's mixed rows.
+    - **Currency placement**: Keep `$` on `SYM_BASE` and `฿` on `SYM_SHIFT` (alongside `€`, `£`,
+      `¥`) regardless of active language so symbol pages stay positionally invariant across EN/TH.
+    - **Force ASCII (`IME_FLAG_FORCE_ASCII`)**: Resolve alphabet to English and shifted symbols to
+      `SYM_SHIFT_ASCII`, preserving complete printable ASCII (`0x20`–`0x7E`) reachability while
+      preventing any non-ASCII output.
 - **Thai combining marks**: Keep committed `primaryOutput`/`secondaryOutput` as bare single
   combining code points; render standalone marks with a display-only leading space (`" " + mark`)
   centered horizontally on rendered ink bounds in `LabelFitter` so combining marks stay legible

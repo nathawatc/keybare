@@ -24,6 +24,21 @@ Material You dynamic colors and zero permissions.
   requested), no suggestions or autocorrect, no typing history, no telemetry, and
   `allowBackup="false"`.
 
+## Layout Notes
+
+Keybare's English QWERTY and Thai Kedmanee alphabet layouts follow conventional mobile mappings,
+while symbol and numeric layers intentionally depart from AOSP LatinIME in a few places:
+
+- **Context-strict numeric keypads**: Keys are limited to characters permitted by each field's
+  Android `InputType` flags (number, decimal, signed, phone, date/time).
+- **Phone symbols**: Duplicate outputs are removed while retaining full dial-string symbol coverage
+  and keeping `0` in the same bottom-row position as the digits view.
+- **Symbol pages & currencies**: Punctuation is balanced across rows to keep action-key positions
+  consistent, shifted symbols are grouped by category (ASCII operators/brackets, currencies, math
+  and typographic symbols), and `$` (base) / `฿` (shifted) stay fixed regardless of active language.
+- **Force-ASCII fields**: `IME_FLAG_FORCE_ASCII` fields switch to English and an ASCII-only shifted
+  symbol layer, keeping all printable ASCII reachable without emitting non-ASCII characters.
+
 ## Settings
 
 Open **Keybare Settings** from Android's **Settings -> System -> Keyboard -> On-screen keyboard** to
