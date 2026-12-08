@@ -2,6 +2,7 @@ package io.github.nathawatc.keybare
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
 import android.view.MotionEvent
@@ -27,7 +28,9 @@ class BenchmarkInstrumentedTest {
                 }
                 val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
                 val config = Config()
+                val viewInitStartNs = System.nanoTime()
                 val view = KeyboardView(activity)
+                val viewInitUs = (System.nanoTime() - viewInitStartNs) / 1_000L
 
                 var commitCount = 0
                 val countingConnection = CountingConnection()
@@ -126,13 +129,16 @@ class BenchmarkInstrumentedTest {
                 session.onStartInputView(countingConnection, Locale.US, EditorFieldSpec.DEFAULT)
                 view.bindState(state, config, ref, session.generation)
 
-                // 2. Touch-up -> commitText dispatch latency over 1,000 events.
+                // 2. Touch-down + Touch-up -> commitText dispatch latency & allocations over 1,000 events.
                 val geom = view.currentGeometry
                 val qx = (geom.visualLeft(0) + geom.visualRight(0)) * 0.5f
                 val qy = (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f
+                val touchDownNs = LongArray(1_000)
                 val touchLatenciesNs = LongArray(1_000)
                 val baseTime = SystemClock.uptimeMillis()
                 commitCount = 0
+                val touchAllocBefore = readAllocatedBytes()
+                val touchGcBefore = readGcCount()
                 for (i in 0 until 1_000) {
                     val down = MotionEvent.obtain(
                         baseTime + i,
@@ -142,7 +148,9 @@ class BenchmarkInstrumentedTest {
                         qy,
                         0
                     )
+                    val downStartNs = System.nanoTime()
                     view.dispatchTouchEvent(down)
+                    touchDownNs[i] = System.nanoTime() - downStartNs
                     down.recycle()
                     val up = MotionEvent.obtain(
                         baseTime + i,
@@ -157,8 +165,39 @@ class BenchmarkInstrumentedTest {
                     touchLatenciesNs[i] = System.nanoTime() - startNs
                     up.recycle()
                 }
+                val touchAllocBytes = (readAllocatedBytes() - touchAllocBefore).coerceAtLeast(0L)
+                val touchGcDelta = (readGcCount() - touchGcBefore).coerceAtLeast(0L)
                 assertThat(commitCount, equalTo(1_000))
+                touchDownNs.sort()
                 touchLatenciesNs.sort()
+
+                // 2b. Layout switch (Shift toggle + EN/TH toggle) and warm same-state bindState.
+                val bindSameNs = LongArray(50)
+                for (i in 0 until 50) {
+                    val startNs = System.nanoTime()
+                    view.bindState(state, config, ref, session.generation)
+                    bindSameNs[i] = System.nanoTime() - startNs
+                }
+                bindSameNs.sort()
+
+                val switchNs = LongArray(50)
+                val switchAllocBefore = readAllocatedBytes()
+                for (i in 0 until 50) {
+                    if (i % 2 == 0) {
+                        state.onShiftTapped(baseTime + i * 500L)
+                    } else {
+                        state.onToggleLanguage()
+                    }
+                    val startNs = System.nanoTime()
+                    view.applyStateChange(state, session.generation)
+                    switchNs[i] = System.nanoTime() - startNs
+                }
+                val switchAllocBytes = (readAllocatedBytes() - switchAllocBefore).coerceAtLeast(0L)
+                switchNs.sort()
+
+                // Restore EN_BASE for subsequent benchmarks.
+                state.onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+                view.applyStateChange(state, session.generation)
 
                 // 3. Real EditText backspace snapshot+delete latency over 200 calls.
                 val editInfo = EditorInfo()
@@ -179,25 +218,44 @@ class BenchmarkInstrumentedTest {
                 }
                 backspaceNs.sort()
 
-                // 4. Canvas frame draw cost over 100 redraws (including layout switch).
+                // 4. Canvas frame draw cost & allocations over 100 redraws (including layout switch).
                 val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
                 val canvas = Canvas(bitmap)
                 val drawNs = LongArray(100)
+                var drawAllocBytes = 0L
                 for (i in 0 until 100) {
                     if (i == 50) {
                         state.onSubtypeChanged(SubtypeId.TH_TH)
                         view.applyStateChange(state, session.generation)
                     }
+                    val allocBefore = readAllocatedBytes()
                     val startNs = System.nanoTime()
                     view.draw(canvas)
                     drawNs[i] = System.nanoTime() - startNs
+                    drawAllocBytes += (readAllocatedBytes() - allocBefore).coerceAtLeast(0L)
                 }
                 bitmap.recycle()
                 drawNs.sort()
 
+                val memInfo = Debug.MemoryInfo()
+                Debug.getMemoryInfo(memInfo)
+
+                Log.i(TAG, "view_init_us=$viewInitUs")
                 Log.i(
                     TAG,
-                    "touch_up_to_commit_us p50=${touchLatenciesNs[500] / 1_000} p95=${touchLatenciesNs[950] / 1_000} p99=${touchLatenciesNs[990] / 1_000}",
+                    "touch_down_us p50=${touchDownNs[500] / 1_000} p95=${touchDownNs[950] / 1_000} p99=${touchDownNs[990] / 1_000}",
+                )
+                Log.i(
+                    TAG,
+                    "touch_up_to_commit_us p50=${touchLatenciesNs[500] / 1_000} p95=${touchLatenciesNs[950] / 1_000} p99=${touchLatenciesNs[990] / 1_000} alloc_bytes=$touchAllocBytes gc_count=$touchGcDelta",
+                )
+                Log.i(
+                    TAG,
+                    "bind_same_us p50=${bindSameNs[25] / 1_000} p95=${bindSameNs[47] / 1_000}",
+                )
+                Log.i(
+                    TAG,
+                    "layout_switch_us p50=${switchNs[25] / 1_000} p95=${switchNs[47] / 1_000} alloc_bytes=$switchAllocBytes",
                 )
                 Log.i(
                     TAG,
@@ -205,7 +263,11 @@ class BenchmarkInstrumentedTest {
                 )
                 Log.i(
                     TAG,
-                    "canvas_draw_us p50=${drawNs[50] / 1_000} p95=${drawNs[95] / 1_000}",
+                    "canvas_draw_us p50=${drawNs[50] / 1_000} p95=${drawNs[95] / 1_000} alloc_bytes=$drawAllocBytes",
+                )
+                Log.i(
+                    TAG,
+                    "mem_kb total_pss=${memInfo.totalPss} dalvik_pss=${memInfo.dalvikPss} native_pss=${memInfo.nativePss}",
                 )
             }
         }
@@ -286,5 +348,11 @@ class BenchmarkInstrumentedTest {
 
     private companion object {
         const val TAG = "KeybareBench"
+
+        fun readAllocatedBytes(): Long =
+            Debug.getRuntimeStat("art.gc.bytes-allocated")?.toLongOrNull() ?: 0L
+
+        fun readGcCount(): Long =
+            Debug.getRuntimeStat("art.gc.gc-count")?.toLongOrNull() ?: 0L
     }
 }
