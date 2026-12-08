@@ -587,12 +587,29 @@ class KeyboardView(context: Context) : View(context) {
         )
 
         val spec = activeSpec
+        val keyCount = spec.keyCount
         val pressedKey = touchMachine.activeKeyIndex
         val shiftState = state.shiftState
         val isAlphabet = state.page == KeyboardPage.ALPHABET
         val isSymbolsShifted = state.page == KeyboardPage.SYMBOLS && state.symbolsShifted
+        val fontScale = config.fontScalePercent / 100f
+        val rowIconMax = geometry.rowHeightPx * 0.36f
 
-        for (i in 0 until spec.keyCount) {
+        val primaryLabels = fittedLabels.primaryLabels
+        val primarySizes = fittedLabels.primarySizes
+        val primaryX = fittedLabels.primaryX
+        val primaryBaselineY = fittedLabels.primaryBaselineY
+        val primaryFitsBounds = fittedLabels.primaryFitsBounds
+        val hintLabels = fittedLabels.hintLabels
+        val hintSizes = fittedLabels.hintSizes
+        val hintX = fittedLabels.hintX
+        val hintBaselineY = fittedLabels.hintBaselineY
+
+        hintPaint.color = palette.keyHintText
+        var lastTextSize = textPaint.textSize
+        var lastHintSize = hintPaint.textSize
+
+        for (i in 0 until keyCount) {
             val kind = spec.kind(i)
             val isPressed = i == pressedKey
             val isActionKey = kind == LayoutSpec.KEY_ENTER
@@ -630,10 +647,7 @@ class KeyboardView(context: Context) : View(context) {
                 val targetSize = minOf(
                     availW,
                     availH,
-                    (minOf(
-                        geometry.rowHeightPx * 0.36f,
-                        availW * 0.56f
-                    ) * (config.fontScalePercent / 100f)).toInt(),
+                    (minOf(rowIconMax, availW * 0.56f) * fontScale).toInt(),
                 ).coerceAtLeast(1)
                 val cx = (pLeft + pRight) / 2
                 val cy = (pTop + pBottom) / 2
@@ -646,50 +660,43 @@ class KeyboardView(context: Context) : View(context) {
                 icon.setBounds(cx - half, cy - half, cx - half + targetSize, cy - half + targetSize)
                 icon.draw(canvas)
             } else {
-                val label = fittedLabels.primaryLabels[i]
+                val label = primaryLabels[i]
                 if (label != null) {
-                    textPaint.textSize = fittedLabels.primarySizes[i]
+                    val size = primarySizes[i]
+                    if (size != lastTextSize) {
+                        textPaint.textSize = size
+                        lastTextSize = size
+                    }
                     textPaint.color = when {
                         isActionKey -> palette.keyActionContent
                         isShiftActive || isShiftLocked -> palette.keyShiftActiveContent
                         isFunctionalKey -> palette.keyFunctionalContent
                         else -> palette.keyText
                     }
-                    canvas.save()
-                    canvas.clipRect(
-                        geometry.primaryLeft(i),
-                        geometry.primaryTop(i),
-                        geometry.primaryRight(i),
-                        geometry.primaryBottom(i),
-                    )
-                    canvas.drawText(
-                        label,
-                        fittedLabels.primaryX[i],
-                        fittedLabels.primaryBaselineY[i],
-                        textPaint,
-                    )
-                    canvas.restore()
+                    if (primaryFitsBounds[i]) {
+                        canvas.drawText(label, primaryX[i], primaryBaselineY[i], textPaint)
+                    } else {
+                        canvas.save()
+                        canvas.clipRect(
+                            geometry.primaryLeft(i),
+                            geometry.primaryTop(i),
+                            geometry.primaryRight(i),
+                            geometry.primaryBottom(i),
+                        )
+                        canvas.drawText(label, primaryX[i], primaryBaselineY[i], textPaint)
+                        canvas.restore()
+                    }
                 }
             }
 
-            val hint = fittedLabels.hintLabels[i]
+            val hint = hintLabels[i]
             if (hint != null) {
-                hintPaint.textSize = fittedLabels.hintSizes[i]
-                hintPaint.color = palette.keyHintText
-                canvas.save()
-                canvas.clipRect(
-                    geometry.hintLeft(i),
-                    geometry.hintTop(i),
-                    geometry.hintRight(i),
-                    geometry.hintBottom(i),
-                )
-                canvas.drawText(
-                    hint,
-                    fittedLabels.hintX[i],
-                    fittedLabels.hintBaselineY[i],
-                    hintPaint,
-                )
-                canvas.restore()
+                val hSize = hintSizes[i]
+                if (hSize != lastHintSize) {
+                    hintPaint.textSize = hSize
+                    lastHintSize = hSize
+                }
+                canvas.drawText(hint, hintX[i], hintBaselineY[i], hintPaint)
             }
         }
 
