@@ -1,6 +1,9 @@
 package io.github.nathawatc.keybare
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.SystemClock
 import android.text.Selection
@@ -15,6 +18,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.CoreMatchers.nullValue
 import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -540,16 +544,37 @@ class EditorAndImeInstrumentedTest {
             prefs.edit().putString(ConfigStore.KEY_ACTIVE_LANGUAGE, originalLanguageRaw).apply()
         }
 
-        // Verify IME service exposes the single universal ASCII-capable keyboard subtype.
+        // Verify IME service exposes the single universal ASCII-capable keyboard subtype
+        // and points system IME settings at SettingsActivity without a launcher entry point.
         val imm = context.getSystemService(InputMethodManager::class.java)
         val imi = imm.inputMethodList.first { it.packageName == context.packageName }
         assertThat(imi.subtypeCount, equalTo(1))
         val subtype = imi.getSubtypeAt(0)
         assertThat(subtype.mode, equalTo("keyboard"))
         assertThat(subtype.isAsciiCapable, equalTo(true))
+        assertThat(imi.settingsActivity, equalTo(SettingsActivity::class.java.name))
 
-        // Launch SettingsActivity cleanly.
-        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+        val pm = context.packageManager
+        assertThat(pm.getLaunchIntentForPackage(context.packageName), nullValue())
+        val launcherMatches = pm.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .setPackage(context.packageName),
+            PackageManager.ResolveInfoFlags.of(0L),
+        )
+        assertThat(launcherMatches.size, equalTo(0))
+
+        val settingsComponent = ComponentName(imi.packageName, imi.settingsActivity)
+        val settingsInfo = pm.getActivityInfo(
+            settingsComponent,
+            PackageManager.ComponentInfoFlags.of(0L),
+        )
+        assertThat(settingsInfo.exported, equalTo(true))
+        assertThat(settingsInfo.directBootAware, equalTo(true))
+
+        // Launch SettingsActivity cleanly via the IME settingsActivity component.
+        val settingsIntent = Intent().setComponent(settingsComponent)
+        ActivityScenario.launch<SettingsActivity>(settingsIntent).use { scenario ->
             scenario.onActivity { activity ->
                 assertThat(activity.isFinishing, equalTo(false))
             }

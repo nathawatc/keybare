@@ -26,7 +26,8 @@ Material You dynamic colors and zero permissions.
 
 ## Settings
 
-Open **Keybare Settings** from the launcher (or Android's Keyboard settings) to adjust:
+Open **Keybare Settings** from Android's **Settings -> System -> Keyboard -> On-screen keyboard** to
+adjust:
 
 - **Keyboard height** (`20%–50%`, default `34%`)
 - **Keyboard font scale** (`50%–100%`, default `100%`)

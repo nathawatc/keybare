@@ -28,12 +28,7 @@
             android:name=".SettingsActivity"
             android:directBootAware="true"
             android:exported="true"
-            android:label="@string/settings_title">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:label="@string/settings_title" />
     </application>
 
 </manifest>
