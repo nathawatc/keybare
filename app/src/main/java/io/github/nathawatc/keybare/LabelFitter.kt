@@ -35,20 +35,33 @@ class PaintTextMeasurer(
 ) : TextMetricsMeasurer {
     private val bounds = Rect()
     private val fontMetrics = Paint.FontMetrics()
+    private var lastTextSize: Float = Float.NaN
+    private var lastIsBold: Boolean = false
+    private var cachedAscent: Float = 0f
+    private var cachedDescent: Float = 0f
+
+    init {
+        paint.textAlign = Paint.Align.LEFT
+    }
 
     override fun measure(text: String, textSize: Float, isBold: Boolean, out: MeasuredLabel) {
-        paint.textAlign = Paint.Align.LEFT
-        paint.isFakeBoldText = isBold
-        paint.textSize = textSize
+        if (textSize != lastTextSize || isBold != lastIsBold) {
+            paint.isFakeBoldText = isBold
+            paint.textSize = textSize
+            paint.getFontMetrics(fontMetrics)
+            lastTextSize = textSize
+            lastIsBold = isBold
+            cachedAscent = fontMetrics.ascent
+            cachedDescent = fontMetrics.descent
+        }
         out.advance = paint.measureText(text)
         paint.getTextBounds(text, 0, text.length, bounds)
-        paint.getFontMetrics(fontMetrics)
         out.boundsLeft = bounds.left
         out.boundsTop = bounds.top
         out.boundsRight = bounds.right
         out.boundsBottom = bounds.bottom
-        out.ascent = fontMetrics.ascent
-        out.descent = fontMetrics.descent
+        out.ascent = cachedAscent
+        out.descent = cachedDescent
     }
 }
 

@@ -54,6 +54,17 @@ class KeyboardView(context: Context) : View(context) {
         Layouts.resolve(state, config.showNumberRow, config.showSpecialChars)
     private var geometry: LayoutGeometry = LayoutGeometry.EMPTY
     private var fittedLabels: FittedLabels = FittedLabels.EMPTY
+    private var lastGeomSpec: LayoutSpec? = null
+    private var lastGeomConfig: Config? = null
+    private var lastGeomRef: ReferenceMetrics? = null
+    private var lastGeomInsetLeft: Int = -1
+    private var lastGeomInsetRight: Int = -1
+    private var lastGeomInsetBottom: Int = -1
+    private var lastFittedSpec: LayoutSpec? = null
+    private var lastFittedGeometry: LayoutGeometry? = null
+    private var lastFittedFontScale: Int = -1
+    private var lastFittedEnterAction: EnterAction? = null
+    private var lastFittedShiftLocked: Boolean = false
     private var palette: KeyboardPalette = KeyboardTheme.resolvePalette(context)
     private var functionalIconFilter =
         BlendModeColorFilter(palette.keyFunctionalContent, BlendMode.SRC_IN)
@@ -973,27 +984,62 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     private fun rebuildGeometryAndLabels() {
-        activeSpec = Layouts.resolve(state, config.showNumberRow, config.showSpecialChars)
+        val spec = Layouts.resolve(state, config.showNumberRow, config.showSpecialChars)
+        activeSpec = spec
         ensureActiveIconsLoaded()
-        geometry = LayoutGeometry.compute(
-            spec = activeSpec,
-            config = config,
-            ref = referenceMetrics,
-            viewWidthPx = width,
-            viewHeightPx = height,
-            insetLeft = systemInsetLeft,
-            insetRight = systemInsetRight,
-            insetBottom = systemInsetBottom,
-            topOffsetPx = popupHeadroomPx,
-        )
-        fittedLabels = FittedLabels.compute(
-            spec = activeSpec,
-            geometry = geometry,
-            config = config,
-            enterAction = state.fieldSpec.enterAction,
-            isShiftLocked = state.page == KeyboardPage.ALPHABET && state.shiftState == ShiftState.LOCKED,
-            measurer = measurer,
-        )
+
+        if (spec !== lastGeomSpec ||
+            config != lastGeomConfig ||
+            referenceMetrics != lastGeomRef ||
+            geometry.viewWidthPx != width ||
+            geometry.viewHeightPx != height ||
+            systemInsetLeft != lastGeomInsetLeft ||
+            systemInsetRight != lastGeomInsetRight ||
+            systemInsetBottom != lastGeomInsetBottom ||
+            geometry.interactiveTop != popupHeadroomPx
+        ) {
+            geometry = LayoutGeometry.compute(
+                spec = spec,
+                config = config,
+                ref = referenceMetrics,
+                viewWidthPx = width,
+                viewHeightPx = height,
+                insetLeft = systemInsetLeft,
+                insetRight = systemInsetRight,
+                insetBottom = systemInsetBottom,
+                topOffsetPx = popupHeadroomPx,
+            )
+            lastGeomSpec = spec
+            lastGeomConfig = config
+            lastGeomRef = referenceMetrics
+            lastGeomInsetLeft = systemInsetLeft
+            lastGeomInsetRight = systemInsetRight
+            lastGeomInsetBottom = systemInsetBottom
+        }
+
+        val enterAction = state.fieldSpec.enterAction
+        val isShiftLocked =
+            state.page == KeyboardPage.ALPHABET && state.shiftState == ShiftState.LOCKED
+        if (spec !== lastFittedSpec ||
+            geometry !== lastFittedGeometry ||
+            config.fontScalePercent != lastFittedFontScale ||
+            enterAction != lastFittedEnterAction ||
+            isShiftLocked != lastFittedShiftLocked
+        ) {
+            fittedLabels = FittedLabels.compute(
+                spec = spec,
+                geometry = geometry,
+                config = config,
+                enterAction = enterAction,
+                isShiftLocked = isShiftLocked,
+                measurer = measurer,
+            )
+            lastFittedSpec = spec
+            lastFittedGeometry = geometry
+            lastFittedFontScale = config.fontScalePercent
+            lastFittedEnterAction = enterAction
+            lastFittedShiftLocked = isShiftLocked
+        }
     }
 
     private fun syncStateCopy(source: KeyboardState) {
