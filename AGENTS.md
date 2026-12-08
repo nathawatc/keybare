@@ -71,8 +71,9 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
 
 ## Layouts & Typography Invariants
 
-- **Layout conventions**: Thai is conventional mobile Kedmanee (CLDR Windows Kedmanee + mobile rows:
-  `-` U+002D on row 0 and single `ฃ`/`ฅ` on row 3, rather than physical TIS 820-2538). English
+- **Layout conventions**: Thai is conventional mobile Kedmanee (aligned with AOSP LatinIME, Simple
+  Keyboard, and LeanType: `_` U+005F on row 0 with `-` U+002D secondary, and single `ฃ`/`ฅ` on
+  row 3). English
   QWERTY includes Simple Keyboard's long-press special characters when `Config.showSpecialChars` is
   enabled (`EN_*` vs `EN_*_PLAIN`). Separate numeric layouts (`NUM_*`) restrict numeric fields from
   alphabetic/Thai digits.

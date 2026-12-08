@@ -393,7 +393,7 @@ object Layouts {
         fun digitAndThaiSecondaries(asciiDigit: String, thaiDigit: String): Array<String>? =
             if (withNumberRow) null else arrayOf(asciiDigit, thaiDigit)
 
-        // Row 0 (+offset): ๅ / - ภ ถ ุ ึ ค ต จ ข ช
+        // Row 0 (+offset): ๅ / _ ภ ถ ุ ึ ค ต จ ข ช
         b.text(
             row = rowOffset,
             output = "\u0E45",
@@ -413,11 +413,11 @@ object Layouts {
         )
         b.text(
             row = rowOffset,
-            output = "-",
-            hint = if (withNumberRow) "_" else "2",
-            secondaries = if (withNumberRow) arrayOf("_") else arrayOf("2", "\u0E52", "_"),
+            output = "_",
+            hint = if (withNumberRow) "-" else "2",
+            secondaries = if (withNumberRow) arrayOf("-") else arrayOf("2", "\u0E52", "-"),
             width = 100,
-            a11y = "Hyphen",
+            a11y = "Underscore",
         )
         b.text(
             row = rowOffset,

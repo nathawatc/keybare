@@ -51,17 +51,17 @@ class LayoutsTest {
         assertThat(Layouts.TH_BASE.rowCount, equalTo(5))
         assertThat(Layouts.TH_SHIFT.rowCount, equalTo(5))
 
-        // Row 0 Base: ๅ / - ภ ถ ุ ึ ค ต จ ข ช (explicitly U+002D '-', not U+005F '_')
+        // Row 0 Base: ๅ / _ ภ ถ ุ ึ ค ต จ ข ช (explicitly U+005F '_', not U+002D '-')
         assertThat(
             rowOutputs(Layouts.TH_BASE, 0),
             equalTo(
                 listOf(
-                    "\u0E45", "/", "-", "\u0E20", "\u0E16", "\u0E38",
+                    "\u0E45", "/", "_", "\u0E20", "\u0E16", "\u0E38",
                     "\u0E36", "\u0E04", "\u0E15", "\u0E08", "\u0E02", "\u0E0A",
                 )
             ),
         )
-        assertThat(rowOutputs(Layouts.TH_BASE, 0), not(hasItem("_")))
+        assertThat(rowOutputs(Layouts.TH_BASE, 0), not(hasItem("-")))
 
         // Row 1 Base: ๆ ไ ำ พ ะ ั ี ร น ย บ ล
         assertThat(
@@ -145,7 +145,7 @@ class LayoutsTest {
     fun thaiAsciiDigitSecondariesAndOptionalSignsAreReachable() {
         val digitPairs = listOf(
             "/" to "1",
-            "-" to "2",
+            "_" to "2",
             "\u0E20" to "3",
             "\u0E16" to "4",
             "\u0E04" to "5",
@@ -166,6 +166,17 @@ class LayoutsTest {
             }
             assertThat("Missing digit $digit on $primary", secs, hasItem(digit))
         }
+
+        val underscoreIdx =
+            (0 until Layouts.TH_BASE.keyCount).first { Layouts.TH_BASE.primaryOutput(it) == "_" }
+        assertThat(Layouts.TH_BASE.hintLabel(underscoreIdx), equalTo("2"))
+        assertThat(Layouts.TH_BASE.accessibilityDescription(underscoreIdx), equalTo("Underscore"))
+        assertThat(
+            (0 until Layouts.TH_BASE.secondaryCount(underscoreIdx)).map {
+                Layouts.TH_BASE.secondaryOutput(underscoreIdx, it)
+            },
+            equalTo(listOf("2", "\u0E52", "-")),
+        )
 
         val allThaiOutputs =
             collectAllOutputs(Layouts.TH_BASE) + collectAllOutputs(Layouts.TH_SHIFT)
@@ -380,7 +391,7 @@ class LayoutsTest {
         assertThat(Layouts.EN_BASE_NUM_PLAIN.hintLabel(plainNumQIdx), nullValue())
         assertThat(Layouts.EN_BASE_NUM_PLAIN.secondaryCount(plainNumQIdx), equalTo(0))
 
-        // TH number-row exposes Thai digits as BOTH hint and secondary on 1..0, plus '-' -> '_'.
+        // TH number-row exposes Thai digits as BOTH hint and secondary on 1..0, plus '_' -> '-'.
         val thaiDigits = listOf(
             "\u0E51",
             "\u0E52",
@@ -402,17 +413,21 @@ class LayoutsTest {
             (0 until Layouts.TH_BASE_NUM.keyCount).first { Layouts.TH_BASE_NUM.primaryOutput(it) == "/" }
         assertThat(Layouts.TH_BASE_NUM.hintLabel(slashIdx), nullValue())
         assertThat(Layouts.TH_BASE_NUM.secondaryCount(slashIdx), equalTo(0))
-        val hyphenIdx =
-            (0 until Layouts.TH_BASE_NUM.keyCount).first { Layouts.TH_BASE_NUM.primaryOutput(it) == "-" }
-        assertThat(Layouts.TH_BASE_NUM.hintLabel(hyphenIdx), equalTo("_"))
+        val underscoreIdx =
+            (0 until Layouts.TH_BASE_NUM.keyCount).first { Layouts.TH_BASE_NUM.primaryOutput(it) == "_" }
+        assertThat(Layouts.TH_BASE_NUM.hintLabel(underscoreIdx), equalTo("-"))
         assertThat(
-            (0 until Layouts.TH_BASE_NUM.secondaryCount(hyphenIdx)).map {
+            Layouts.TH_BASE_NUM.accessibilityDescription(underscoreIdx),
+            equalTo("Underscore")
+        )
+        assertThat(
+            (0 until Layouts.TH_BASE_NUM.secondaryCount(underscoreIdx)).map {
                 Layouts.TH_BASE_NUM.secondaryOutput(
-                    hyphenIdx,
+                    underscoreIdx,
                     it
                 )
             },
-            equalTo(listOf("_")),
+            equalTo(listOf("-")),
         )
 
         val state = KeyboardState()
