@@ -40,45 +40,36 @@ class LayoutGeometry private constructor(
     val interactiveRight: Int,
     val interactiveBottom: Int,
     val rowHeightPx: Int,
-    private val visualLeft: IntArray,
-    private val visualTop: IntArray,
-    private val visualRight: IntArray,
-    private val visualBottom: IntArray,
-    private val hitLeft: IntArray,
-    private val hitTop: IntArray,
-    private val hitRight: IntArray,
-    private val hitBottom: IntArray,
-    private val primaryLeft: IntArray,
-    private val primaryTop: IntArray,
-    private val primaryRight: IntArray,
-    private val primaryBottom: IntArray,
-    private val hintLeft: IntArray,
-    private val hintTop: IntArray,
-    private val hintRight: IntArray,
-    private val hintBottom: IntArray,
+    private val coords: IntArray,
 ) {
-    fun visualLeft(index: Int): Int = visualLeft[index]
-    fun visualTop(index: Int): Int = visualTop[index]
-    fun visualRight(index: Int): Int = visualRight[index]
-    fun visualBottom(index: Int): Int = visualBottom[index]
+    fun visualLeft(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_VISUAL_LEFT]
+    fun visualTop(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_VISUAL_TOP]
+    fun visualRight(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_VISUAL_RIGHT]
+    fun visualBottom(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_VISUAL_BOTTOM]
 
-    fun hitLeft(index: Int): Int = hitLeft[index]
-    fun hitTop(index: Int): Int = hitTop[index]
-    fun hitRight(index: Int): Int = hitRight[index]
-    fun hitBottom(index: Int): Int = hitBottom[index]
+    fun hitLeft(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_HIT_LEFT]
+    fun hitTop(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_HIT_TOP]
+    fun hitRight(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_HIT_RIGHT]
+    fun hitBottom(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_HIT_BOTTOM]
 
-    fun primaryLeft(index: Int): Int = primaryLeft[index]
-    fun primaryTop(index: Int): Int = primaryTop[index]
-    fun primaryRight(index: Int): Int = primaryRight[index]
-    fun primaryBottom(index: Int): Int = primaryBottom[index]
+    fun primaryLeft(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_PRIMARY_LEFT]
+    fun primaryTop(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_PRIMARY_TOP]
+    fun primaryRight(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_PRIMARY_RIGHT]
+    fun primaryBottom(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_PRIMARY_BOTTOM]
 
-    fun hintLeft(index: Int): Int = hintLeft[index]
-    fun hintTop(index: Int): Int = hintTop[index]
-    fun hintRight(index: Int): Int = hintRight[index]
-    fun hintBottom(index: Int): Int = hintBottom[index]
+    fun hintLeft(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_HINT_LEFT]
+    fun hintTop(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_HINT_TOP]
+    fun hintRight(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_HINT_RIGHT]
+    fun hintBottom(index: Int): Int = coords[(index shl STRIDE_SHIFT) + OFF_HINT_BOTTOM]
 
     fun copyVisualRect(index: Int, outRect: Rect) {
-        outRect.set(visualLeft[index], visualTop[index], visualRight[index], visualBottom[index])
+        val base = index shl STRIDE_SHIFT
+        outRect.set(
+            coords[base + OFF_VISUAL_LEFT],
+            coords[base + OFF_VISUAL_TOP],
+            coords[base + OFF_VISUAL_RIGHT],
+            coords[base + OFF_VISUAL_BOTTOM],
+        )
     }
 
     /**
@@ -91,12 +82,18 @@ class LayoutGeometry private constructor(
         if (x < interactiveLeft || x >= interactiveRight || y < interactiveTop || y >= interactiveBottom) {
             return -1
         }
+        val c = coords
         var bestIndex = -1
         var bestDistSq = Float.POSITIVE_INFINITY
+        var base = 0
         for (i in 0 until keyCount) {
-            if (x >= hitLeft[i] && x <= hitRight[i] && y >= hitTop[i] && y <= hitBottom[i]) {
-                val cx = (visualLeft[i] + visualRight[i]) * 0.5f
-                val cy = (visualTop[i] + visualBottom[i]) * 0.5f
+            if (x >= c[base + OFF_HIT_LEFT] &&
+                x <= c[base + OFF_HIT_RIGHT] &&
+                y >= c[base + OFF_HIT_TOP] &&
+                y <= c[base + OFF_HIT_BOTTOM]
+            ) {
+                val cx = (c[base + OFF_VISUAL_LEFT] + c[base + OFF_VISUAL_RIGHT]) * 0.5f
+                val cy = (c[base + OFF_VISUAL_TOP] + c[base + OFF_VISUAL_BOTTOM]) * 0.5f
                 val dx = x - cx
                 val dy = y - cy
                 val distSq = dx * dx + dy * dy
@@ -105,12 +102,32 @@ class LayoutGeometry private constructor(
                     bestDistSq = distSq
                 }
             }
+            base += STRIDE
         }
         return bestIndex
     }
 
     companion object {
         const val MIN_USABLE_KEY_PX = 4
+
+        private const val STRIDE_SHIFT = 4
+        private const val STRIDE = 1 shl STRIDE_SHIFT
+        private const val OFF_HIT_LEFT = 0
+        private const val OFF_HIT_TOP = 1
+        private const val OFF_HIT_RIGHT = 2
+        private const val OFF_HIT_BOTTOM = 3
+        private const val OFF_VISUAL_LEFT = 4
+        private const val OFF_VISUAL_TOP = 5
+        private const val OFF_VISUAL_RIGHT = 6
+        private const val OFF_VISUAL_BOTTOM = 7
+        private const val OFF_PRIMARY_LEFT = 8
+        private const val OFF_PRIMARY_TOP = 9
+        private const val OFF_PRIMARY_RIGHT = 10
+        private const val OFF_PRIMARY_BOTTOM = 11
+        private const val OFF_HINT_LEFT = 12
+        private const val OFF_HINT_TOP = 13
+        private const val OFF_HINT_RIGHT = 14
+        private const val OFF_HINT_BOTTOM = 15
 
         val EMPTY = LayoutGeometry(
             isUsable = false,
@@ -122,22 +139,7 @@ class LayoutGeometry private constructor(
             interactiveRight = 0,
             interactiveBottom = 0,
             rowHeightPx = 0,
-            visualLeft = IntArray(0),
-            visualTop = IntArray(0),
-            visualRight = IntArray(0),
-            visualBottom = IntArray(0),
-            hitLeft = IntArray(0),
-            hitTop = IntArray(0),
-            hitRight = IntArray(0),
-            hitBottom = IntArray(0),
-            primaryLeft = IntArray(0),
-            primaryTop = IntArray(0),
-            primaryRight = IntArray(0),
-            primaryBottom = IntArray(0),
-            hintLeft = IntArray(0),
-            hintTop = IntArray(0),
-            hintRight = IntArray(0),
-            hintBottom = IntArray(0),
+            coords = IntArray(0),
         )
 
         /** Computes deterministic geometry for [spec], [config], [ref], and measured view bounds. */
@@ -257,22 +259,7 @@ class LayoutGeometry private constructor(
                 curY += h + vGap
             }
 
-            val visualLeft = IntArray(keyCount)
-            val visualTop = IntArray(keyCount)
-            val visualRight = IntArray(keyCount)
-            val visualBottom = IntArray(keyCount)
-            val hitLeft = IntArray(keyCount)
-            val hitTop = IntArray(keyCount)
-            val hitRight = IntArray(keyCount)
-            val hitBottom = IntArray(keyCount)
-            val primaryLeft = IntArray(keyCount)
-            val primaryTop = IntArray(keyCount)
-            val primaryRight = IntArray(keyCount)
-            val primaryBottom = IntArray(keyCount)
-            val hintLeft = IntArray(keyCount)
-            val hintTop = IntArray(keyCount)
-            val hintRight = IntArray(keyCount)
-            val hintBottom = IntArray(keyCount)
+            val coords = IntArray(keyCount shl STRIDE_SHIFT)
 
             val halfHGap = (hGap + 1) / 2
             val halfVGap = (vGap + 1) / 2
@@ -287,7 +274,7 @@ class LayoutGeometry private constructor(
                 for (j in 0 until count) {
                     val w =
                         ((availRowWidth.toLong() * spec.widthUnits(keyIndex + j)) / totalUnits).toInt()
-                    visualRight[keyIndex + j] = w
+                    coords[((keyIndex + j) shl STRIDE_SHIFT) + OFF_VISUAL_RIGHT] = w
                     sumWidths += w
                 }
                 val remainder = availRowWidth - sumWidths
@@ -297,22 +284,25 @@ class LayoutGeometry private constructor(
                 val rBottom = rowBottom[r]
                 for (j in 0 until count) {
                     val idx = keyIndex + j
-                    val w = visualRight[idx] + if (j < remainder) 1 else 0
+                    val base = idx shl STRIDE_SHIFT
+                    val w = coords[base + OFF_VISUAL_RIGHT] + if (j < remainder) 1 else 0
                     val vLeft = curX
                     val vRight = curX + w
                     if (w < MIN_USABLE_KEY_PX || (rBottom - rTop) < MIN_USABLE_KEY_PX) {
                         return EMPTY
                     }
 
-                    visualLeft[idx] = vLeft
-                    visualTop[idx] = rTop
-                    visualRight[idx] = vRight
-                    visualBottom[idx] = rBottom
+                    coords[base + OFF_VISUAL_LEFT] = vLeft
+                    coords[base + OFF_VISUAL_TOP] = rTop
+                    coords[base + OFF_VISUAL_RIGHT] = vRight
+                    coords[base + OFF_VISUAL_BOTTOM] = rBottom
 
-                    hitLeft[idx] = (vLeft - halfHGap).coerceAtLeast(interactiveLeft)
-                    hitTop[idx] = (rTop - halfVGap).coerceAtLeast(topOffsetPx)
-                    hitRight[idx] = (vRight + halfHGap).coerceAtMost(interactiveRight)
-                    hitBottom[idx] = (rBottom + halfVGap).coerceAtMost(interactiveBottom)
+                    coords[base + OFF_HIT_LEFT] = (vLeft - halfHGap).coerceAtLeast(interactiveLeft)
+                    coords[base + OFF_HIT_TOP] = (rTop - halfVGap).coerceAtLeast(topOffsetPx)
+                    coords[base + OFF_HIT_RIGHT] =
+                        (vRight + halfHGap).coerceAtMost(interactiveRight)
+                    coords[base + OFF_HIT_BOTTOM] =
+                        (rBottom + halfVGap).coerceAtMost(interactiveBottom)
 
                     val vH = rBottom - rTop
                     val padX = (w / 12).coerceIn(1, 10).coerceAtMost((w - 2) / 2)
@@ -323,20 +313,24 @@ class LayoutGeometry private constructor(
                     val iBottom = rBottom - padY
 
                     // Center primary glyph symmetrically for all keys regardless of corner hints.
-                    primaryLeft[idx] = iLeft
-                    primaryTop[idx] = iTop
-                    primaryRight[idx] = iRight
-                    primaryBottom[idx] = iBottom
+                    coords[base + OFF_PRIMARY_LEFT] = iLeft
+                    coords[base + OFF_PRIMARY_TOP] = iTop
+                    coords[base + OFF_PRIMARY_RIGHT] = iRight
+                    coords[base + OFF_PRIMARY_BOTTOM] = iBottom
 
                     if (spec.hintLabel(idx) != null && vH >= 8 && w >= 8) {
                         val cornerPadX = (w / 14).coerceIn(2, 8).coerceAtMost((w - 2) / 2)
                         val cornerPadY = (vH / 16).coerceIn(1, 6).coerceAtMost((vH - 2) / 2)
                         val hintH = (vH * 22 / 100).coerceAtLeast(1)
                         val hintW = (w * 36 / 100).coerceAtLeast(1)
-                        hintRight[idx] = vRight - cornerPadX
-                        hintLeft[idx] = (hintRight[idx] - hintW).coerceAtLeast(vLeft + cornerPadX)
-                        hintTop[idx] = rTop + cornerPadY
-                        hintBottom[idx] = (hintTop[idx] + hintH).coerceAtMost(rBottom - cornerPadY)
+                        val hRight = vRight - cornerPadX
+                        val hTop = rTop + cornerPadY
+                        coords[base + OFF_HINT_RIGHT] = hRight
+                        coords[base + OFF_HINT_LEFT] =
+                            (hRight - hintW).coerceAtLeast(vLeft + cornerPadX)
+                        coords[base + OFF_HINT_TOP] = hTop
+                        coords[base + OFF_HINT_BOTTOM] =
+                            (hTop + hintH).coerceAtMost(rBottom - cornerPadY)
                     }
 
                     curX = vRight + hGap
@@ -354,22 +348,7 @@ class LayoutGeometry private constructor(
                 interactiveRight = interactiveRight,
                 interactiveBottom = interactiveBottom,
                 rowHeightPx = baseRowH,
-                visualLeft = visualLeft,
-                visualTop = visualTop,
-                visualRight = visualRight,
-                visualBottom = visualBottom,
-                hitLeft = hitLeft,
-                hitTop = hitTop,
-                hitRight = hitRight,
-                hitBottom = hitBottom,
-                primaryLeft = primaryLeft,
-                primaryTop = primaryTop,
-                primaryRight = primaryRight,
-                primaryBottom = primaryBottom,
-                hintLeft = hintLeft,
-                hintTop = hintTop,
-                hintRight = hintRight,
-                hintBottom = hintBottom,
+                coords = coords,
             )
         }
     }
