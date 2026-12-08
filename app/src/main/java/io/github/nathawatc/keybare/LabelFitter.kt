@@ -106,7 +106,7 @@ class FittedLabels private constructor(
         )
 
         /** Maps an [EnterAction] to primary and compact fallback labels. */
-        fun enterKeyLabels(action: EnterAction): Pair<String, String> = when (action) {
+        private fun enterKeyLabels(action: EnterAction): Pair<String, String> = when (action) {
             EnterAction.DONE, EnterAction.CUSTOM_ACTION -> "Done" to "OK"
             EnterAction.GO -> "Go" to "Go"
             EnterAction.SEARCH -> "Search" to "Go"
@@ -171,7 +171,7 @@ class FittedLabels private constructor(
                     }
                 }
 
-                if (rawPrimary != null && rawPrimary.isNotEmpty() && pW > 0f && pBottom > pTop) {
+                if (!rawPrimary.isNullOrEmpty() && pW > 0f && pBottom > pTop) {
                     val isFunctionalOrWide = spec.isFunctional(i) ||
                             kind == LayoutSpec.KEY_SPACE ||
                             (rawPrimary.length > 1 && !(rawPrimary.length == 2 && rawPrimary[0] == ' '))

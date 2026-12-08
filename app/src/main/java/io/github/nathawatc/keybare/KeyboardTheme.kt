@@ -53,7 +53,7 @@ data class KeyboardColorResources(
 
 /** Lightweight semantic mapping from keyboard roles to Android dynamic system color resources. */
 object KeyboardTheme {
-    val LIGHT_RESOURCES = KeyboardColorResources(
+    private val LIGHT_RESOURCES = KeyboardColorResources(
         background = android.R.color.system_surface_container_light,
         keyFill = android.R.color.system_surface_container_lowest_light,
         keyPressedFill = android.R.color.system_surface_container_highest_light,
@@ -76,7 +76,7 @@ object KeyboardTheme {
         previewText = android.R.color.system_on_surface_light,
     )
 
-    val DARK_RESOURCES = KeyboardColorResources(
+    private val DARK_RESOURCES = KeyboardColorResources(
         background = android.R.color.system_surface_container_low_dark,
         keyFill = android.R.color.system_surface_container_high_dark,
         keyPressedFill = android.R.color.system_surface_bright_dark,

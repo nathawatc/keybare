@@ -36,6 +36,8 @@ class LayoutSpec internal constructor(
         require(accessibilityDescriptions.size == keyCount)
 
         val rowCounts = IntArray(rowCount)
+        // K2 CanBeVal false positive: lastRow is reassigned inside the loop below.
+        @Suppress("CanBeVal")
         var lastRow = 0
         for (i in 0 until keyCount) {
             val r = rows[i].toInt()
@@ -70,8 +72,6 @@ class LayoutSpec internal constructor(
     fun row(index: Int): Int = rows[index].toInt()
 
     fun widthUnits(index: Int): Int = widthUnits[index].toInt()
-
-    fun flags(index: Int): Byte = flags[index]
 
     fun isRepeatable(index: Int): Boolean = (flags[index].toInt() and FLAG_REPEATABLE.toInt()) != 0
 

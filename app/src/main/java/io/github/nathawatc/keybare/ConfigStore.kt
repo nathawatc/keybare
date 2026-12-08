@@ -62,8 +62,14 @@ class ConfigStore internal constructor(
             .apply()
     }
 
-    fun loadActiveLanguage(fallback: SubtypeId): SubtypeId =
-        SubtypeId.fromStoredName(readString(KEY_ACTIVE_LANGUAGE)) ?: fallback
+    fun loadActiveLanguage(fallback: SubtypeId): SubtypeId {
+        val stored = try {
+            prefs.getString(KEY_ACTIVE_LANGUAGE, null)
+        } catch (_: ClassCastException) {
+            null
+        }
+        return SubtypeId.fromStoredName(stored) ?: fallback
+    }
 
     fun saveActiveLanguage(language: SubtypeId) {
         prefs.edit()
@@ -75,12 +81,6 @@ class ConfigStore internal constructor(
         prefs.getInt(key, default)
     } catch (_: ClassCastException) {
         default
-    }
-
-    private fun readString(key: String): String? = try {
-        prefs.getString(key, null)
-    } catch (_: ClassCastException) {
-        null
     }
 
     private fun readBoolean(key: String, default: Boolean): Boolean = try {

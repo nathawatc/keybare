@@ -155,8 +155,8 @@ object Layouts {
     private fun buildEnglishLayout(
         id: String,
         shifted: Boolean,
-        withNumberRow: Boolean = false,
-        withSpecialChars: Boolean = true,
+        withNumberRow: Boolean,
+        withSpecialChars: Boolean,
     ): LayoutSpec {
         val rowOffset = if (withNumberRow) 1 else 0
         val b = LayoutBuilder(id, rowCount = 4 + rowOffset)
@@ -708,7 +708,6 @@ object Layouts {
         val b = LayoutBuilder("NUM_PHONE", rowCount = 4)
         appendNumericPadHeaderRows(
             b,
-            fourthColRow1Output = ".",
             fourthColRow1Hint = null,
             fourthColRow1Secondaries = null
         )
@@ -768,7 +767,6 @@ object Layouts {
         val b = LayoutBuilder("NUM_DATE", rowCount = 4)
         appendNumericPadHeaderRows(
             b,
-            fourthColRow1Output = ".",
             fourthColRow1Hint = null,
             fourthColRow1Secondaries = null
         )
@@ -783,7 +781,6 @@ object Layouts {
         val b = LayoutBuilder("NUM_TIME", rowCount = 4)
         appendNumericPadHeaderRows(
             b,
-            fourthColRow1Output = ".",
             fourthColRow1Hint = "AM",
             fourthColRow1Secondaries = arrayOf("AM", "PM"),
         )
@@ -798,7 +795,6 @@ object Layouts {
         val b = LayoutBuilder("NUM_DATETIME", rowCount = 4)
         appendNumericPadHeaderRows(
             b,
-            fourthColRow1Output = ".",
             fourthColRow1Hint = "AM",
             fourthColRow1Secondaries = arrayOf("AM", "PM"),
         )
@@ -830,7 +826,6 @@ object Layouts {
 
     private fun appendNumericPadHeaderRows(
         b: LayoutBuilder,
-        fourthColRow1Output: String,
         fourthColRow1Hint: String?,
         fourthColRow1Secondaries: Array<String>?,
     ) {
@@ -844,11 +839,11 @@ object Layouts {
         b.text(row = 1, output = "6", width = 100, a11y = "Digit 6")
         b.text(
             row = 1,
-            output = fourthColRow1Output,
+            output = ".",
             hint = fourthColRow1Hint,
             secondaries = fourthColRow1Secondaries,
             width = 100,
-            a11y = symbolDescription(fourthColRow1Output),
+            a11y = "Period",
         )
 
         b.text(row = 2, output = "7", width = 100, a11y = "Digit 7")
@@ -928,7 +923,7 @@ object Layouts {
             a11y: String,
         ) {
             var keyFlags = FLAG_NONE.toInt()
-            if (secondaries != null && secondaries.isNotEmpty()) {
+            if (!secondaries.isNullOrEmpty()) {
                 keyFlags = keyFlags or FLAG_HAS_SECONDARIES.toInt()
             }
             add(

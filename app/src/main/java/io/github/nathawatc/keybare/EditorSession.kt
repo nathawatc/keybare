@@ -150,14 +150,12 @@ class IcuGraphemeStepper : GraphemeStepper {
 class EditorSession(
     private val graphemeStepper: GraphemeStepper = IcuGraphemeStepper(),
 ) {
-    var lifecycle: SessionLifecycle = SessionLifecycle.CREATED
-        private set
+    private var lifecycle: SessionLifecycle = SessionLifecycle.CREATED
 
     var generation: Int = 0
         private set
 
-    var fieldSpec: EditorFieldSpec = EditorFieldSpec.DEFAULT
-        private set
+    private var fieldSpec: EditorFieldSpec = EditorFieldSpec.DEFAULT
 
     var reportedSelectionStart: Int = UNKNOWN_OFFSET
         private set
@@ -365,7 +363,7 @@ class EditorSession(
                     }
                 }
                 val candidate = graphemeStepper.preceding(localCursor)
-                if (candidate < 0 || candidate >= localCursor) {
+                if (candidate !in 0 until localCursor) {
                     return cancelDragWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
                 }
                 if (snapshot.offset > 0 && candidate == 0) {
@@ -512,7 +510,7 @@ class EditorSession(
                     }
                 }
                 val candidate = graphemeStepper.preceding(snapStart)
-                if (candidate < 0 || candidate >= snapStart) {
+                if (candidate !in 0 until snapStart) {
                     return cancelDeleteSwipeWith(EditorOutcome.SURROUNDING_UNAVAILABLE)
                 }
                 if (snapshot.offset > 0 && candidate == 0) {

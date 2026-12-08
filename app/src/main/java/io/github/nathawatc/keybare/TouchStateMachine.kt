@@ -35,7 +35,7 @@ interface TouchCallbacks {
     fun onDeleteSwipeStep(direction: Int): Boolean
     fun onDeleteSwipeEnd(commit: Boolean)
     fun openSecondaryPanel(keyIndex: Int): Int
-    fun findSecondaryIndex(keyIndex: Int, x: Float, y: Float): Int
+    fun findSecondaryIndex(x: Float): Int
     fun onVisualStateChanged(oldKey: Int, newKey: Int, panelChanged: Boolean)
 }
 
@@ -68,11 +68,9 @@ class TouchStateMachine(
     var activePointerId: Int = -1
         private set
 
-    var spaceSwipeEnabled: Boolean = true
-        private set
+    private var spaceSwipeEnabled: Boolean = true
 
-    var deleteSwipeEnabled: Boolean = true
-        private set
+    private var deleteSwipeEnabled: Boolean = true
 
     private var downX: Float = 0f
     private var downY: Float = 0f
@@ -90,7 +88,6 @@ class TouchStateMachine(
 
     fun onDown(
         pointerId: Int,
-        @Suppress("UNUSED_PARAMETER") pointerCount: Int,
         x: Float,
         y: Float,
         spec: LayoutSpec,
@@ -161,7 +158,6 @@ class TouchStateMachine(
 
     fun onMove(
         pointerId: Int,
-        @Suppress("UNUSED_PARAMETER") pointerCount: Int,
         x: Float,
         y: Float,
         spec: LayoutSpec,
@@ -174,7 +170,7 @@ class TouchStateMachine(
         when (mode) {
             TouchMode.PRESSED -> handleMoveWhilePressed(x, y, spec, geometry)
             TouchMode.LONG_PRESS_PANEL -> {
-                val sec = callbacks.findSecondaryIndex(activeKeyIndex, x, y)
+                val sec = callbacks.findSecondaryIndex(x)
                 if (sec != selectedSecondaryIndex) {
                     selectedSecondaryIndex = sec
                     callbacks.onVisualStateChanged(activeKeyIndex, activeKeyIndex, true)

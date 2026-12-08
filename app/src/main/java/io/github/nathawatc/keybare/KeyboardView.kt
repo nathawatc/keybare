@@ -93,7 +93,6 @@ class KeyboardView(context: Context) : View(context) {
     private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.LEFT }
     private val measurer = PaintTextMeasurer(Paint(Paint.ANTI_ALIAS_FLAG))
 
-    private val reusableRect = Rect()
     private val reusableRectF = RectF()
     private val panelRect = Rect()
     private val prevPanelRect = Rect()
@@ -193,8 +192,7 @@ class KeyboardView(context: Context) : View(context) {
             override fun openSecondaryPanel(keyIndex: Int): Int =
                 prepareSecondaryPanel(keyIndex)
 
-            override fun findSecondaryIndex(keyIndex: Int, x: Float, y: Float): Int =
-                resolveSecondaryIndexAt(x)
+            override fun findSecondaryIndex(x: Float): Int = resolveSecondaryIndexAt(x)
 
             override fun onVisualStateChanged(oldKey: Int, newKey: Int, panelChanged: Boolean) {
                 val prevPreviewKey = previewKeyIndex
@@ -502,7 +500,6 @@ class KeyboardView(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN -> {
                 touchMachine.onDown(
                     pointerId = event.getPointerId(0),
-                    pointerCount = event.pointerCount,
                     x = event.x,
                     y = event.y,
                     spec = spec,
@@ -523,7 +520,6 @@ class KeyboardView(context: Context) : View(context) {
                     // Re-read layout/epoch after rollover commit (e.g., Shift or Language switch).
                     touchMachine.onDown(
                         pointerId = pid,
-                        pointerCount = event.pointerCount,
                         x = px,
                         y = py,
                         spec = activeSpec,
@@ -540,7 +536,6 @@ class KeyboardView(context: Context) : View(context) {
                 if (idx >= 0) {
                     touchMachine.onMove(
                         pointerId = activeId,
-                        pointerCount = event.pointerCount,
                         x = event.getX(idx),
                         y = event.getY(idx),
                         spec = spec,

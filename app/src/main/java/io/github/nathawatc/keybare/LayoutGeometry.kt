@@ -81,10 +81,6 @@ class LayoutGeometry private constructor(
         outRect.set(visualLeft[index], visualTop[index], visualRight[index], visualBottom[index])
     }
 
-    fun copyHitRect(index: Int, outRect: Rect) {
-        outRect.set(hitLeft[index], hitTop[index], hitRight[index], hitBottom[index])
-    }
-
     /**
      * Resolves a touch coordinate to the key index whose hit rectangle contains `(x, y)`.
      * Overlapping hit regions in gaps select the key with the closest visual center,
@@ -243,7 +239,6 @@ class LayoutGeometry private constructor(
             }
 
             val interactiveLeft = insetLeft + sidePad
-            val interactiveTop = topOffsetPx
             val interactiveRight = viewWidthPx - insetRight - sidePad
             val interactiveBottom = viewHeightPx - insetBottom - bottomPad
             val interactiveWidth = interactiveRight - interactiveLeft
@@ -315,7 +310,7 @@ class LayoutGeometry private constructor(
                     visualBottom[idx] = rBottom
 
                     hitLeft[idx] = (vLeft - halfHGap).coerceAtLeast(interactiveLeft)
-                    hitTop[idx] = (rTop - halfVGap).coerceAtLeast(interactiveTop)
+                    hitTop[idx] = (rTop - halfVGap).coerceAtLeast(topOffsetPx)
                     hitRight[idx] = (vRight + halfHGap).coerceAtMost(interactiveRight)
                     hitBottom[idx] = (rBottom + halfVGap).coerceAtMost(interactiveBottom)
 
@@ -355,7 +350,7 @@ class LayoutGeometry private constructor(
                 viewWidthPx = viewWidthPx,
                 viewHeightPx = viewHeightPx,
                 interactiveLeft = interactiveLeft,
-                interactiveTop = interactiveTop,
+                interactiveTop = topOffsetPx,
                 interactiveRight = interactiveRight,
                 interactiveBottom = interactiveBottom,
                 rowHeightPx = baseRowH,
