@@ -100,7 +100,9 @@ class KeyboardView(context: Context) : View(context) {
     private val previewRect = Rect()
     private val previewRectF = RectF()
     private val previewScratch = MeasuredLabel()
+    private val fittedLabelScratch = FittedLabelResult()
 
+    private var deferPreviewDismissOnRelease: Boolean = false
     private var previewKeyIndex: Int = -1
     private var previewLabel: String = ""
     private var previewTextSize: Float = 0f
@@ -201,7 +203,7 @@ class KeyboardView(context: Context) : View(context) {
                 }
                 if (touchMachine.mode == TouchMode.PRESSED && newKey >= 0 && panelKeyIndex < 0) {
                     showPreviewForKey(newKey)
-                } else {
+                } else if (!deferPreviewDismissOnRelease || panelKeyIndex >= 0 || newKey >= 0) {
                     clearPreviewState()
                 }
                 invalidateChangedRegions(
@@ -822,7 +824,6 @@ class KeyboardView(context: Context) : View(context) {
         panelX = FloatArray(count)
         panelBaselineY = FloatArray(count)
 
-        val scratch = MeasuredLabel()
         val nominalSize = minOf(
             (panelContentBottom - panelContentTop) * 0.60f,
             cellW * 0.72f,
@@ -831,7 +832,7 @@ class KeyboardView(context: Context) : View(context) {
         for (j in 0 until count) {
             val cLeft = panelContentLeft + j * cellW
             val cRight = cLeft + cellW
-            val fitted = FittedLabels.fitSingleLabel(
+            FittedLabels.fitSingleLabelInto(
                 text = panelLabels[j],
                 nominalSize = nominalSize,
                 rectLeft = cLeft,
@@ -841,11 +842,12 @@ class KeyboardView(context: Context) : View(context) {
                 rightAligned = false,
                 isBold = false,
                 measurer = measurer,
-                scratch = scratch,
+                scratch = previewScratch,
+                out = fittedLabelScratch,
             )
-            panelSizes[j] = fitted.textSize
-            panelX[j] = fitted.x
-            panelBaselineY[j] = fitted.baselineY
+            panelSizes[j] = fittedLabelScratch.textSize
+            panelX[j] = fittedLabelScratch.x
+            panelBaselineY[j] = fittedLabelScratch.baselineY
         }
 
         return 0
@@ -942,19 +944,31 @@ class KeyboardView(context: Context) : View(context) {
         if (state.page == KeyboardPage.ALPHABET) {
             if (languageIcon == null) languageIcon = loadIcon(R.drawable.ic_key_language)
             when (state.shiftState) {
-                ShiftState.LOCKED -> if (shiftLockedIcon == null) shiftLockedIcon = loadIcon(R.drawable.ic_key_shift_locked)
-                ShiftState.ONE_SHOT -> if (shiftActiveIcon == null) shiftActiveIcon = loadIcon(R.drawable.ic_key_shift_active)
-                ShiftState.OFF -> if (shiftIcon == null) shiftIcon = loadIcon(R.drawable.ic_key_shift)
+                ShiftState.LOCKED -> if (shiftLockedIcon == null) shiftLockedIcon =
+                    loadIcon(R.drawable.ic_key_shift_locked)
+
+                ShiftState.ONE_SHOT -> if (shiftActiveIcon == null) shiftActiveIcon =
+                    loadIcon(R.drawable.ic_key_shift_active)
+
+                ShiftState.OFF -> if (shiftIcon == null) shiftIcon =
+                    loadIcon(R.drawable.ic_key_shift)
             }
         }
         when (state.fieldSpec.enterAction) {
-            EnterAction.SEARCH -> if (searchIcon == null) searchIcon = loadIcon(R.drawable.ic_key_search)
-            EnterAction.DONE, EnterAction.CUSTOM_ACTION -> if (doneIcon == null) doneIcon = loadIcon(R.drawable.ic_key_done)
+            EnterAction.SEARCH -> if (searchIcon == null) searchIcon =
+                loadIcon(R.drawable.ic_key_search)
+
+            EnterAction.DONE, EnterAction.CUSTOM_ACTION -> if (doneIcon == null) doneIcon =
+                loadIcon(R.drawable.ic_key_done)
+
             EnterAction.GO -> if (goIcon == null) goIcon = loadIcon(R.drawable.ic_key_go)
             EnterAction.SEND -> if (sendIcon == null) sendIcon = loadIcon(R.drawable.ic_key_send)
             EnterAction.NEXT -> if (nextIcon == null) nextIcon = loadIcon(R.drawable.ic_key_next)
-            EnterAction.PREVIOUS -> if (previousIcon == null) previousIcon = loadIcon(R.drawable.ic_key_previous)
-            EnterAction.NEWLINE, EnterAction.LEGACY_KEY_EVENT -> if (returnIcon == null) returnIcon = loadIcon(R.drawable.ic_key_return)
+            EnterAction.PREVIOUS -> if (previousIcon == null) previousIcon =
+                loadIcon(R.drawable.ic_key_previous)
+
+            EnterAction.NEWLINE, EnterAction.LEGACY_KEY_EVENT -> if (returnIcon == null) returnIcon =
+                loadIcon(R.drawable.ic_key_return)
         }
     }
 
@@ -1012,19 +1026,26 @@ class KeyboardView(context: Context) : View(context) {
         }
         val epochBefore = state.layoutEpoch
         val genBefore = activeGeneration
-        touchMachine.onUp(
-            pointerId = pid,
-            isLastPointerUp = isLastPointerUp,
-            spec = spec,
-        )
+        deferPreviewDismissOnRelease = releasingPreviewKey >= 0
+        try {
+            touchMachine.onUp(
+                pointerId = pid,
+                isLastPointerUp = isLastPointerUp,
+                spec = spec,
+            )
+        } finally {
+            deferPreviewDismissOnRelease = false
+        }
         if (releasingPreviewKey >= 0 &&
             touchMachine.mode == TouchMode.IDLE &&
             state.layoutEpoch == epochBefore &&
             activeGeneration == genBefore &&
-            panelKeyIndex < 0
+            panelKeyIndex < 0 &&
+            previewKeyIndex == releasingPreviewKey
         ) {
-            showPreviewForKey(releasingPreviewKey)
             schedulePreviewDismiss()
+        } else if (releasingPreviewKey >= 0 && previewKeyIndex >= 0) {
+            clearPreviewState()
             invalidate()
         }
     }
@@ -1075,7 +1096,7 @@ class KeyboardView(context: Context) : View(context) {
             (minOf(previewTop + bubbleH, previewBottom) - previewPadPx).coerceAtLeast(cTop + 1)
         val nominalSize = minOf((cBottom - cTop) * 0.68f, (cRight - cLeft) * 0.78f) *
                 (config.fontScalePercent / 100f)
-        val fitted = FittedLabels.fitSingleLabel(
+        FittedLabels.fitSingleLabelInto(
             text = label,
             nominalSize = nominalSize,
             rectLeft = cLeft,
@@ -1086,12 +1107,13 @@ class KeyboardView(context: Context) : View(context) {
             isBold = false,
             measurer = measurer,
             scratch = previewScratch,
+            out = fittedLabelScratch,
         )
         previewKeyIndex = keyIndex
-        previewLabel = fitted.text
-        previewTextSize = fitted.textSize
-        previewTextX = fitted.x
-        previewBaselineY = fitted.baselineY
+        previewLabel = fittedLabelScratch.text
+        previewTextSize = fittedLabelScratch.textSize
+        previewTextX = fittedLabelScratch.x
+        previewBaselineY = fittedLabelScratch.baselineY
     }
 
     private fun schedulePreviewDismiss() {

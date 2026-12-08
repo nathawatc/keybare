@@ -52,6 +52,15 @@ class PaintTextMeasurer(
     }
 }
 
+/** Reusable scratch output for allocation-free single-label fitting. */
+internal class FittedLabelResult {
+    var text: String = ""
+    var textSize: Float = 0f
+    var x: Float = 0f
+    var baselineY: Float = 0f
+    var fitsBounds: Boolean = false
+}
+
 /** Single fitted label placement relative to the host view's coordinates. */
 data class FittedSingleLabel(
     val text: String,
@@ -105,15 +114,24 @@ class FittedLabels private constructor(
             hintBaselineY = FloatArray(0),
         )
 
-        /** Maps an [EnterAction] to primary and compact fallback labels. */
-        private fun enterKeyLabels(action: EnterAction): Pair<String, String> = when (action) {
-            EnterAction.DONE, EnterAction.CUSTOM_ACTION -> "Done" to "OK"
-            EnterAction.GO -> "Go" to "Go"
-            EnterAction.SEARCH -> "Search" to "Go"
-            EnterAction.SEND -> "Send" to "\u21B5"
-            EnterAction.NEXT -> "Next" to "\u2192"
-            EnterAction.PREVIOUS -> "Prev" to "\u2190"
-            EnterAction.NEWLINE, EnterAction.LEGACY_KEY_EVENT -> "\u21B5" to "\u21B5"
+        /** Maps an [EnterAction] to its primary label. */
+        private fun enterPrimaryLabel(action: EnterAction): String = when (action) {
+            EnterAction.DONE, EnterAction.CUSTOM_ACTION -> "Done"
+            EnterAction.GO -> "Go"
+            EnterAction.SEARCH -> "Search"
+            EnterAction.SEND -> "Send"
+            EnterAction.NEXT -> "Next"
+            EnterAction.PREVIOUS -> "Prev"
+            EnterAction.NEWLINE, EnterAction.LEGACY_KEY_EVENT -> "\u21B5"
+        }
+
+        /** Maps an [EnterAction] to its compact fallback label. */
+        private fun enterCompactLabel(action: EnterAction): String = when (action) {
+            EnterAction.DONE, EnterAction.CUSTOM_ACTION -> "OK"
+            EnterAction.GO, EnterAction.SEARCH -> "Go"
+            EnterAction.SEND, EnterAction.NEWLINE, EnterAction.LEGACY_KEY_EVENT -> "\u21B5"
+            EnterAction.NEXT -> "\u2192"
+            EnterAction.PREVIOUS -> "\u2190"
         }
 
         /** Fits all primary and hint labels for [spec] and [geometry] using [measurer]. */
@@ -140,6 +158,7 @@ class FittedLabels private constructor(
             val hintBaselineY = FloatArray(n)
 
             val scratch = MeasuredLabel()
+            val fittedOut = FittedLabelResult()
             val rowH = geometry.rowHeightPx.toFloat()
             val scaleFactor = config.fontScalePercent / 100f
 
@@ -155,9 +174,8 @@ class FittedLabels private constructor(
                 val compactPrimary: String?
                 when (kind) {
                     LayoutSpec.KEY_ENTER -> {
-                        val (lbl, cmp) = enterKeyLabels(enterAction)
-                        rawPrimary = lbl
-                        compactPrimary = cmp
+                        rawPrimary = enterPrimaryLabel(enterAction)
+                        compactPrimary = enterCompactLabel(enterAction)
                     }
 
                     LayoutSpec.KEY_SHIFT -> {
@@ -180,7 +198,7 @@ class FittedLabels private constructor(
                     val nominalScaled =
                         min(rowH * heightRatio, pW * PRIMARY_WIDTH_RATIO) * scaleFactor
 
-                    var fitted = fitSingleLabel(
+                    fitSingleLabelInto(
                         text = rawPrimary,
                         nominalSize = nominalScaled,
                         rectLeft = pLeft,
@@ -191,14 +209,18 @@ class FittedLabels private constructor(
                         isBold = false,
                         measurer = measurer,
                         scratch = scratch,
+                        out = fittedOut,
                     )
 
-                    if (!fitted.fitsBounds && compactPrimary != null && compactPrimary != rawPrimary) {
+                    if (!fittedOut.fitsBounds && compactPrimary != null && compactPrimary != rawPrimary) {
                         if (compactPrimary.isEmpty()) {
-                            fitted =
-                                FittedSingleLabel("", 0f, pLeft.toFloat(), pBottom.toFloat(), true)
+                            fittedOut.text = ""
+                            fittedOut.textSize = 0f
+                            fittedOut.x = pLeft.toFloat()
+                            fittedOut.baselineY = pBottom.toFloat()
+                            fittedOut.fitsBounds = true
                         } else {
-                            fitted = fitSingleLabel(
+                            fitSingleLabelInto(
                                 text = compactPrimary,
                                 nominalSize = nominalScaled,
                                 rectLeft = pLeft,
@@ -209,16 +231,17 @@ class FittedLabels private constructor(
                                 isBold = false,
                                 measurer = measurer,
                                 scratch = scratch,
+                                out = fittedOut,
                             )
                         }
                     }
 
-                    if (fitted.text.isNotEmpty()) {
-                        primaryLabels[i] = fitted.text
-                        primarySizes[i] = fitted.textSize
-                        primaryX[i] = fitted.x
-                        primaryBaselineY[i] = fitted.baselineY
-                        primaryFitsBounds[i] = fitted.fitsBounds
+                    if (fittedOut.text.isNotEmpty()) {
+                        primaryLabels[i] = fittedOut.text
+                        primarySizes[i] = fittedOut.textSize
+                        primaryX[i] = fittedOut.x
+                        primaryBaselineY[i] = fittedOut.baselineY
+                        primaryFitsBounds[i] = fittedOut.fitsBounds
                     } else {
                         primaryFitsBounds[i] = true
                     }
@@ -233,7 +256,7 @@ class FittedLabels private constructor(
                     val hintW = (hRight - hLeft).toFloat()
                     val nominalHint =
                         min(rowH * HINT_HEIGHT_RATIO, hintW * HINT_WIDTH_RATIO) * scaleFactor
-                    val fittedHint = fitSingleLabel(
+                    fitSingleLabelInto(
                         text = hint,
                         nominalSize = nominalHint,
                         rectLeft = hLeft,
@@ -244,12 +267,13 @@ class FittedLabels private constructor(
                         isBold = false,
                         measurer = measurer,
                         scratch = scratch,
+                        out = fittedOut,
                     )
-                    if (fittedHint.fitsBounds && fittedHint.textSize >= 1f) {
-                        hintLabels[i] = fittedHint.text
-                        hintSizes[i] = fittedHint.textSize
-                        hintX[i] = fittedHint.x
-                        hintBaselineY[i] = fittedHint.baselineY
+                    if (fittedOut.fitsBounds && fittedOut.textSize >= 1f) {
+                        hintLabels[i] = fittedOut.text
+                        hintSizes[i] = fittedOut.textSize
+                        hintX[i] = fittedOut.x
+                        hintBaselineY[i] = fittedOut.baselineY
                     }
                 }
             }
@@ -281,10 +305,51 @@ class FittedLabels private constructor(
             measurer: TextMetricsMeasurer,
             scratch: MeasuredLabel = MeasuredLabel(),
         ): FittedSingleLabel {
+            val out = FittedLabelResult()
+            fitSingleLabelInto(
+                text = text,
+                nominalSize = nominalSize,
+                rectLeft = rectLeft,
+                rectTop = rectTop,
+                rectRight = rectRight,
+                rectBottom = rectBottom,
+                rightAligned = rightAligned,
+                isBold = isBold,
+                measurer = measurer,
+                scratch = scratch,
+                out = out,
+            )
+            return FittedSingleLabel(
+                text = out.text,
+                textSize = out.textSize,
+                x = out.x,
+                baselineY = out.baselineY,
+                fitsBounds = out.fitsBounds,
+            )
+        }
+
+        internal fun fitSingleLabelInto(
+            text: String,
+            nominalSize: Float,
+            rectLeft: Int,
+            rectTop: Int,
+            rectRight: Int,
+            rectBottom: Int,
+            rightAligned: Boolean,
+            isBold: Boolean,
+            measurer: TextMetricsMeasurer,
+            scratch: MeasuredLabel,
+            out: FittedLabelResult,
+        ) {
             val rectW = (rectRight - rectLeft).toFloat()
             val rectH = (rectBottom - rectTop).toFloat()
             if (rectW <= 0f || rectH <= 0f) {
-                return FittedSingleLabel(text, 1f, rectLeft.toFloat(), rectBottom.toFloat(), false)
+                out.text = text
+                out.textSize = 1f
+                out.x = rectLeft.toFloat()
+                out.baselineY = rectBottom.toFloat()
+                out.fitsBounds = false
+                return
             }
 
             val startSize = nominalSize.coerceAtLeast(1f)
@@ -294,12 +359,17 @@ class FittedLabels private constructor(
             val hFit = if (scratch.inkHeight > 0f) rectH / scratch.inkHeight else 1f
             var finalSize = (startSize * min(1f, min(wFit, hFit))).coerceAtLeast(1f)
 
-            measurer.measure(text, finalSize, isBold, scratch)
+            if (finalSize != startSize) {
+                measurer.measure(text, finalSize, isBold, scratch)
+            }
             if (scratch.inkWidth > rectW + FIT_TOLERANCE_PX || scratch.inkHeight > rectH + FIT_TOLERANCE_PX) {
                 val rwFit = if (scratch.inkWidth > 0f) (rectW * 0.98f) / scratch.inkWidth else 1f
                 val rhFit = if (scratch.inkHeight > 0f) (rectH * 0.98f) / scratch.inkHeight else 1f
-                finalSize = (finalSize * min(1f, min(rwFit, rhFit))).coerceAtLeast(1f)
-                measurer.measure(text, finalSize, isBold, scratch)
+                val refinedSize = (finalSize * min(1f, min(rwFit, rhFit))).coerceAtLeast(1f)
+                if (refinedSize != finalSize) {
+                    finalSize = refinedSize
+                    measurer.measure(text, finalSize, isBold, scratch)
+                }
             }
 
             val fits = scratch.inkWidth <= rectW + FIT_TOLERANCE_PX &&
@@ -328,13 +398,11 @@ class FittedLabels private constructor(
                 rawBaseline
             }
 
-            return FittedSingleLabel(
-                text = text,
-                textSize = finalSize,
-                x = drawX,
-                baselineY = baselineY,
-                fitsBounds = fits,
-            )
+            out.text = text
+            out.textSize = finalSize
+            out.x = drawX
+            out.baselineY = baselineY
+            out.fitsBounds = fits
         }
     }
 }

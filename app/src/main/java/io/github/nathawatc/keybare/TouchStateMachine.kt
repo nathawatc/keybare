@@ -365,11 +365,16 @@ class TouchStateMachine(
     }
 
     private fun scheduleTimersForKey(key: Int, spec: LayoutSpec) {
-        val token = TimerToken(currentGeneration, currentLayoutEpoch, activePointerId, key)
         if (spec.isRepeatable(key)) {
-            callbacks.scheduleBackspaceRepeat(token, initialBackspaceDelayMs)
+            callbacks.scheduleBackspaceRepeat(
+                TimerToken(currentGeneration, currentLayoutEpoch, activePointerId, key),
+                initialBackspaceDelayMs,
+            )
         } else if (spec.hasSecondaries(key) && spec.secondaryCount(key) > 0) {
-            callbacks.scheduleLongPress(token, longPressTimeoutMs)
+            callbacks.scheduleLongPress(
+                TimerToken(currentGeneration, currentLayoutEpoch, activePointerId, key),
+                longPressTimeoutMs,
+            )
         }
     }
 
