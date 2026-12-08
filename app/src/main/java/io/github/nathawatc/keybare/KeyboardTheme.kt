@@ -108,9 +108,9 @@ object KeyboardTheme {
     fun resolvePalette(
         context: Context,
         isSystemNight: Boolean = isSystemNightMode(context.resources.configuration),
-    ): KeyboardPalette = resolvePalette(isSystemNight, context::getColor)
+    ): KeyboardPalette = resolvePalette(isSystemNight) { context.getColor(it) }
 
-    internal fun resolvePalette(
+    internal inline fun resolvePalette(
         isSystemNight: Boolean,
         colorResolver: (Int) -> Int,
     ): KeyboardPalette {

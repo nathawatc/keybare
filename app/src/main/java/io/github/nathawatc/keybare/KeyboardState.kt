@@ -13,8 +13,11 @@ enum class SubtypeId(val languageTag: String) {
         fun fromLanguageTag(tag: String?): SubtypeId =
             if (tag != null && tag.startsWith("th", ignoreCase = true)) TH_TH else EN_US
 
-        fun fromStoredName(name: String?): SubtypeId? =
-            entries.firstOrNull { it.name == name }
+        fun fromStoredName(name: String?): SubtypeId? = when (name) {
+            "EN_US" -> EN_US
+            "TH_TH" -> TH_TH
+            else -> null
+        }
     }
 }
 

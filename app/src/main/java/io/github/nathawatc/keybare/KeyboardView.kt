@@ -1055,14 +1055,24 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     private fun refreshPalette(configuration: Configuration) {
-        palette = KeyboardTheme.resolvePalette(
+        val next = KeyboardTheme.resolvePalette(
             context = context,
             isSystemNight = KeyboardTheme.isSystemNightMode(configuration),
         )
-        functionalIconFilter = BlendModeColorFilter(palette.keyFunctionalContent, BlendMode.SRC_IN)
-        actionIconFilter = BlendModeColorFilter(palette.keyActionContent, BlendMode.SRC_IN)
-        shiftActiveIconFilter =
-            BlendModeColorFilter(palette.keyShiftActiveContent, BlendMode.SRC_IN)
+        if (next == palette) {
+            return
+        }
+        if (next.keyFunctionalContent != palette.keyFunctionalContent) {
+            functionalIconFilter = BlendModeColorFilter(next.keyFunctionalContent, BlendMode.SRC_IN)
+        }
+        if (next.keyActionContent != palette.keyActionContent) {
+            actionIconFilter = BlendModeColorFilter(next.keyActionContent, BlendMode.SRC_IN)
+        }
+        if (next.keyShiftActiveContent != palette.keyShiftActiveContent) {
+            shiftActiveIconFilter =
+                BlendModeColorFilter(next.keyShiftActiveContent, BlendMode.SRC_IN)
+        }
+        palette = next
     }
 
     private fun dispatchPointerUp(event: MotionEvent, isLastPointerUp: Boolean, spec: LayoutSpec) {
