@@ -959,8 +959,10 @@ class KeyboardView(context: Context) : View(context) {
 
     private fun ensureActiveIconsLoaded() {
         if (deleteIcon == null) deleteIcon = loadIcon(R.drawable.ic_key_delete)
+        if (state.page != KeyboardPage.NUMERIC && languageIcon == null) {
+            languageIcon = loadIcon(R.drawable.ic_key_language)
+        }
         if (state.page == KeyboardPage.ALPHABET) {
-            if (languageIcon == null) languageIcon = loadIcon(R.drawable.ic_key_language)
             when (state.shiftState) {
                 ShiftState.LOCKED -> if (shiftLockedIcon == null) shiftLockedIcon =
                     loadIcon(R.drawable.ic_key_shift_locked)
