@@ -380,6 +380,7 @@ class EditorAndImeInstrumentedTest {
                     ),
                 )
                 assertThat(committed, equalTo(listOf("q", "w")))
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
 
                 // Reverse release order: down 'q' (id=0) -> pointer down 'w' (id=1) -> pointer up 'w' (id=1) -> up 'q' (id=0).
                 committed.clear()
@@ -449,6 +450,7 @@ class EditorAndImeInstrumentedTest {
                     ),
                 )
                 assertThat(committed, equalTo(listOf("q", "w")))
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
 
                 // Space drag past threshold suppresses space commit even when cursor step returns false.
                 committed.clear()
@@ -936,33 +938,38 @@ class EditorAndImeInstrumentedTest {
                 assertThat(view.height, equalTo(initialHeight))
                 assertThat(view.currentGeometry.interactiveTop, equalTo(initialInteractiveTop))
 
-                // Release stays visible transiently until timer fires.
+                // Moving to an adjacent key ('w') updates the preview immediately.
+                val wx = (geom.visualLeft(1) + geom.visualRight(1)) * 0.5f
+                val wy = (geom.visualTop(1) + geom.visualBottom(1)) * 0.5f
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t0,
+                        t0 + 10,
+                        MotionEvent.ACTION_MOVE,
+                        wx,
+                        wy,
+                        0
+                    )
+                )
+                assertThat(view.isKeyPreviewShowing(), equalTo(true))
+                assertThat(view.activePreviewKeyIndex, equalTo(1))
+
+                // Release dismisses preview immediately.
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
                         t0,
                         t0 + 20,
                         MotionEvent.ACTION_UP,
-                        qx,
-                        qy,
+                        wx,
+                        wy,
                         0
                     )
                 )
-                assertThat(committed, equalTo(listOf("q")))
-                assertThat(view.isKeyPreviewShowing(), equalTo(true))
-            }
-
-            SystemClock.sleep(110L)
-            instrumentation.waitForIdleSync()
-
-            scenario.onActivity {
-                assertThat(
-                    "Expected key preview to dismiss after delay",
-                    view.isKeyPreviewShowing(),
-                    equalTo(false),
-                )
+                assertThat(committed, equalTo(listOf("w")))
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
+                assertThat(view.activePreviewKeyIndex, equalTo(-1))
 
                 // 2. Functional keys & spacebar show no preview.
-                val geom = view.currentGeometry
                 val spec = view.currentLayoutSpec
                 val noPreviewKinds = listOf(
                     LayoutSpec.KEY_SPACE,
@@ -1004,8 +1011,6 @@ class EditorAndImeInstrumentedTest {
                 }
 
                 // 3. Long press on 'q' switches cleanly from preview to secondary panel.
-                val qx = (geom.visualLeft(0) + geom.visualRight(0)) * 0.5f
-                val qy = (geom.visualTop(0) + geom.visualBottom(0)) * 0.5f
                 val tl = SystemClock.uptimeMillis()
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
@@ -1121,6 +1126,7 @@ class EditorAndImeInstrumentedTest {
                     ),
                 )
                 assertThat(committed, equalTo(listOf("q", "w")))
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
 
                 // Rollover from 'q' to Space clears preview immediately.
                 val spaceIdx =

@@ -123,8 +123,9 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
     - **Secondary panel**: `14dp` rounded surface container with `1dp` border and concentric `10dp`
       accent selection highlight; long press pre-selects item `0` directly above the anchor key.
     - **Key-press preview**: Transient `10dp` rounded stem-and-bubble above preview-eligible keys
-      (`!noPreview`, mutually exclusive with the secondary panel), dismissing immediately on panel
-      open/cancel/lifecycle reset and `60ms` after single-key release on matching epoch/generation.
+      (`!noPreview`, mutually exclusive with the secondary panel), strictly synchronized with active
+      touch state (showing on press, updating on active-key change, and dismissing immediately on
+      release, panel open, cancel, or lifecycle reset).
 - **Two-finger rollover**: `ACTION_POINTER_DOWN` commits a `PRESSED` key in press order before
   tracking the new pointer and cancels open panels, space drags, or delete swipes without
   committing.

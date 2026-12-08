@@ -112,7 +112,6 @@ class KeyboardView(context: Context) : View(context) {
     private val previewScratch = MeasuredLabel()
     private val fittedLabelScratch = FittedLabelResult()
 
-    private var deferPreviewDismissOnRelease: Boolean = false
     private var previewKeyIndex: Int = -1
     private var previewLabel: String = ""
     private var previewTextSize: Float = 0f
@@ -145,12 +144,6 @@ class KeyboardView(context: Context) : View(context) {
         val token = pendingRepeatToken ?: return@Runnable
         pendingRepeatToken = null
         touchMachine.onBackspaceRepeatTick(token)
-    }
-    private val previewDismissRunnable: Runnable = Runnable {
-        if (previewKeyIndex >= 0) {
-            clearPreviewState()
-            invalidate()
-        }
     }
 
     private val touchMachine: TouchStateMachine = TouchStateMachine(
@@ -213,7 +206,7 @@ class KeyboardView(context: Context) : View(context) {
                 }
                 if (touchMachine.mode == TouchMode.PRESSED && newKey >= 0 && panelKeyIndex < 0) {
                     showPreviewForKey(newKey)
-                } else if (!deferPreviewDismissOnRelease || panelKeyIndex >= 0 || newKey >= 0) {
+                } else {
                     clearPreviewState()
                 }
                 invalidateChangedRegions(
@@ -563,14 +556,18 @@ class KeyboardView(context: Context) : View(context) {
                 }
             }
 
-            MotionEvent.ACTION_POINTER_UP -> dispatchPointerUp(
-                event,
+            MotionEvent.ACTION_POINTER_UP -> touchMachine.onUp(
+                pointerId = event.getPointerId(event.actionIndex),
                 isLastPointerUp = false,
-                spec = spec
+                spec = spec,
             )
 
             MotionEvent.ACTION_UP -> {
-                dispatchPointerUp(event, isLastPointerUp = event.pointerCount <= 1, spec = spec)
+                touchMachine.onUp(
+                    pointerId = event.getPointerId(event.actionIndex),
+                    isLastPointerUp = event.pointerCount <= 1,
+                    spec = spec,
+                )
                 performClick()
             }
 
@@ -1097,46 +1094,7 @@ class KeyboardView(context: Context) : View(context) {
         palette = next
     }
 
-    private fun dispatchPointerUp(event: MotionEvent, isLastPointerUp: Boolean, spec: LayoutSpec) {
-        val idx = event.actionIndex
-        val pid = event.getPointerId(idx)
-        val releasingPreviewKey = if (
-            touchMachine.mode == TouchMode.PRESSED &&
-            pid == touchMachine.activePointerId &&
-            previewKeyIndex == touchMachine.activeKeyIndex
-        ) {
-            previewKeyIndex
-        } else {
-            -1
-        }
-        val epochBefore = state.layoutEpoch
-        val genBefore = activeGeneration
-        deferPreviewDismissOnRelease = releasingPreviewKey >= 0
-        try {
-            touchMachine.onUp(
-                pointerId = pid,
-                isLastPointerUp = isLastPointerUp,
-                spec = spec,
-            )
-        } finally {
-            deferPreviewDismissOnRelease = false
-        }
-        if (releasingPreviewKey >= 0 &&
-            touchMachine.mode == TouchMode.IDLE &&
-            state.layoutEpoch == epochBefore &&
-            activeGeneration == genBefore &&
-            panelKeyIndex < 0 &&
-            previewKeyIndex == releasingPreviewKey
-        ) {
-            schedulePreviewDismiss()
-        } else if (releasingPreviewKey >= 0 && previewKeyIndex >= 0) {
-            clearPreviewState()
-            invalidate()
-        }
-    }
-
     private fun showPreviewForKey(keyIndex: Int) {
-        mainHandler.removeCallbacks(previewDismissRunnable)
         val spec = activeSpec
         if (!geometry.isUsable ||
             panelKeyIndex >= 0 ||
@@ -1208,19 +1166,9 @@ class KeyboardView(context: Context) : View(context) {
         previewBaselineY = fittedLabelScratch.baselineY
     }
 
-    private fun schedulePreviewDismiss() {
-        mainHandler.removeCallbacks(previewDismissRunnable)
-        mainHandler.postDelayed(previewDismissRunnable, PREVIEW_DISMISS_DELAY_MS)
-    }
-
     private fun clearPreviewState() {
-        mainHandler.removeCallbacks(previewDismissRunnable)
         previewKeyIndex = -1
         previewLabel = ""
         previewRect.setEmpty()
-    }
-
-    companion object {
-        private const val PREVIEW_DISMISS_DELAY_MS = 60L
     }
 }
