@@ -19,9 +19,6 @@ class ImeTestHostFixture(activity: Activity) {
     val singleLineEdit: EditText
     val multilineEdit: EditText
     val passwordEdit: EditText
-    val decimalSignedEdit: EditText
-    val phoneEdit: EditText
-    val datetimeEdit: EditText
     val failingEditorView: FailingEditorView
     val keyboardSlot: FrameLayout
 
@@ -43,29 +40,12 @@ class ImeTestHostFixture(activity: Activity) {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             imeOptions = EditorInfo.IME_ACTION_DONE
         }
-        decimalSignedEdit = EditText(activity).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or
-                    InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                    InputType.TYPE_NUMBER_FLAG_SIGNED
-            imeOptions = EditorInfo.IME_ACTION_DONE
-        }
-        phoneEdit = EditText(activity).apply {
-            inputType = InputType.TYPE_CLASS_PHONE
-            imeOptions = EditorInfo.IME_ACTION_DONE
-        }
-        datetimeEdit = EditText(activity).apply {
-            inputType = InputType.TYPE_CLASS_DATETIME
-            imeOptions = EditorInfo.IME_ACTION_NEXT
-        }
         failingEditorView = FailingEditorView(activity)
         keyboardSlot = FrameLayout(activity)
 
         root.addView(singleLineEdit)
         root.addView(multilineEdit)
         root.addView(passwordEdit)
-        root.addView(decimalSignedEdit)
-        root.addView(phoneEdit)
-        root.addView(datetimeEdit)
         root.addView(
             failingEditorView,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 48)

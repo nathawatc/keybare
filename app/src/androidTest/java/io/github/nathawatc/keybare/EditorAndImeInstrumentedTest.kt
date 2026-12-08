@@ -866,7 +866,6 @@ class EditorAndImeInstrumentedTest {
                 initialInteractiveTop = view.currentGeometry.interactiveTop
 
                 val geom = view.currentGeometry
-                val spec = view.currentLayoutSpec
 
                 // 1. Pressing 'q' (row 0) shows preview inside bounds above 'q' without resizing view.
                 val qx = (geom.visualLeft(0) + geom.visualRight(0)) * 0.5f

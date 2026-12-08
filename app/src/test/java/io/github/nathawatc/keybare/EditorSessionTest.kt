@@ -324,14 +324,20 @@ class EditorSessionTest {
     private class RecordingJvmStepper : GraphemeStepper {
         private var iterator = JvmBreakIterator.getCharacterInstance(Locale.US)
         var clearedCount = 0
-        var hasActiveText = false
-        var clearedAfterEveryUse = true
+        private var hasActiveText = false
+        private var overwrittenWithoutClear = false
+
+        val clearedAfterEveryUse: Boolean
+            get() = !hasActiveText && !overwrittenWithoutClear
 
         override fun setLocale(locale: Locale) {
             iterator = JvmBreakIterator.getCharacterInstance(locale)
         }
 
         override fun setText(text: String) {
+            if (hasActiveText) {
+                overwrittenWithoutClear = true
+            }
             hasActiveText = true
             iterator.setText(text)
         }
@@ -346,7 +352,6 @@ class EditorSessionTest {
                 clearedCount++
                 hasActiveText = false
             }
-            clearedAfterEveryUse = !hasActiveText
         }
     }
 

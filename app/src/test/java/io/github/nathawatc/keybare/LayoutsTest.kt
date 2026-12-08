@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -183,10 +184,12 @@ class LayoutsTest {
 
     @Test
     fun allPrintableAsciiReachableAndForceAsciiEmitsAsciiOnly() {
-        val asciiOutputs = collectAllOutputs(Layouts.EN_BASE) +
-                collectAllOutputs(Layouts.EN_SHIFT) +
-                collectAllOutputs(Layouts.SYM_BASE) +
-                collectAllOutputs(Layouts.SYM_SHIFT_ASCII)
+        val asciiOutputs = buildSet {
+            addAll(collectAllOutputs(Layouts.EN_BASE))
+            addAll(collectAllOutputs(Layouts.EN_SHIFT))
+            addAll(collectAllOutputs(Layouts.SYM_BASE))
+            addAll(collectAllOutputs(Layouts.SYM_SHIFT_ASCII))
+        }
 
         for (code in 0x20..0x7E) {
             val ch = code.toChar().toString()
@@ -256,23 +259,23 @@ class LayoutsTest {
     fun resolveMatchesStateAcrossPagesAndForceAscii() {
         val state = KeyboardState()
         state.onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
-        assertEquals(Layouts.EN_BASE, Layouts.resolve(state))
+        assertSame(Layouts.EN_BASE, Layouts.resolve(state))
 
         state.onShiftTapped(100L)
-        assertEquals(Layouts.EN_SHIFT, Layouts.resolve(state))
+        assertSame(Layouts.EN_SHIFT, Layouts.resolve(state))
 
         state.onToggleSymbols()
-        assertEquals(Layouts.SYM_BASE, Layouts.resolve(state))
+        assertSame(Layouts.SYM_BASE, Layouts.resolve(state))
 
         state.onShiftTapped(200L)
-        assertEquals(Layouts.SYM_SHIFT, Layouts.resolve(state))
+        assertSame(Layouts.SYM_SHIFT, Layouts.resolve(state))
 
         state.onSubtypeChanged(SubtypeId.TH_TH)
         state.onToggleSymbols()
-        assertEquals(Layouts.TH_BASE, Layouts.resolve(state))
+        assertSame(Layouts.TH_BASE, Layouts.resolve(state))
 
         state.onShiftTapped(300L)
-        assertEquals(Layouts.TH_SHIFT, Layouts.resolve(state))
+        assertSame(Layouts.TH_SHIFT, Layouts.resolve(state))
 
         // IME_FLAG_FORCE_ASCII keeps stored TH_TH subtype but resolves English + ASCII symbols.
         val forceAsciiSpec = EditorFieldSpec.fromRaw(
@@ -283,11 +286,11 @@ class LayoutsTest {
             0,
         )
         state.onStartInput(forceAsciiSpec, SubtypeId.TH_TH)
-        assertEquals(Layouts.EN_BASE, Layouts.resolve(state))
+        assertSame(Layouts.EN_BASE, Layouts.resolve(state))
         state.onToggleSymbols()
-        assertEquals(Layouts.SYM_BASE, Layouts.resolve(state))
+        assertSame(Layouts.SYM_BASE, Layouts.resolve(state))
         state.onShiftTapped(400L)
-        assertEquals(Layouts.SYM_SHIFT_ASCII, Layouts.resolve(state))
+        assertSame(Layouts.SYM_SHIFT_ASCII, Layouts.resolve(state))
         assertNotEquals(Layouts.SYM_SHIFT, Layouts.resolve(state))
     }
 
@@ -383,30 +386,30 @@ class LayoutsTest {
 
         val state = KeyboardState()
         state.onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
-        assertEquals(
+        assertSame(
             Layouts.EN_BASE_NUM,
             Layouts.resolve(state, showNumberRow = true, showSpecialChars = true)
         )
-        assertEquals(
+        assertSame(
             Layouts.EN_BASE_NUM_PLAIN,
             Layouts.resolve(state, showNumberRow = true, showSpecialChars = false)
         )
-        assertEquals(
+        assertSame(
             Layouts.EN_BASE_PLAIN,
             Layouts.resolve(state, showNumberRow = false, showSpecialChars = false)
         )
         state.onShiftTapped(100L)
-        assertEquals(
+        assertSame(
             Layouts.EN_SHIFT_NUM,
             Layouts.resolve(state, showNumberRow = true, showSpecialChars = true)
         )
         state.onToggleLanguage()
-        assertEquals(
+        assertSame(
             Layouts.TH_BASE_NUM,
             Layouts.resolve(state, showNumberRow = true, showSpecialChars = false)
         )
         state.onShiftTapped(200L)
-        assertEquals(
+        assertSame(
             Layouts.TH_SHIFT_NUM,
             Layouts.resolve(state, showNumberRow = true, showSpecialChars = false)
         )
@@ -420,7 +423,7 @@ class LayoutsTest {
             0,
         )
         state.onStartInput(forceAsciiSpec, SubtypeId.TH_TH)
-        assertEquals(
+        assertSame(
             Layouts.EN_BASE_NUM,
             Layouts.resolve(state, showNumberRow = true, showSpecialChars = true)
         )
