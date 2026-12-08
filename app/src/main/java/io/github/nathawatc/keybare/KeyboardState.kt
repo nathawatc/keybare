@@ -1,9 +1,9 @@
 package io.github.nathawatc.keybare
 
 /** Supported keyboard languages (exposed as a single universal system subtype). */
-enum class SubtypeId(val languageTag: String) {
-    EN_US("en-US"),
-    TH_TH("th-TH"),
+enum class SubtypeId {
+    EN_US,
+    TH_TH,
     ;
 
     /** Returns the alternate keyboard language. */

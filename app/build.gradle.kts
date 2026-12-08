@@ -31,6 +31,8 @@ android {
             optimization {
                 enable = true
             }
+            // AGP 9 marks vcsInfo @Incubating with no stable alternative to omit VCS metadata.
+            @Suppress("UnstableApiUsage")
             vcsInfo {
                 include = false
             }
