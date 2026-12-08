@@ -19,5 +19,8 @@ local.properties
 /LatinIME/
 /simple-keyboard/
 
-# Local IDE environment files
-/.idea/
+# Local IDE environment files (track shared inspection profile)
+/.idea/*
+!/.idea/inspectionProfiles/
+/.idea/inspectionProfiles/*
+!/.idea/inspectionProfiles/Project_Default.xml
