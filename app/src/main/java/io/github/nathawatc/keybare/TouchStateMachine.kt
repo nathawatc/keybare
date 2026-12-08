@@ -47,11 +47,11 @@ interface TouchCallbacks {
  */
 class TouchStateMachine(
     private val callbacks: TouchCallbacks,
-    private val moveHysteresisPx: Float = DEFAULT_HYSTERESIS_PX,
-    private val spaceDragThresholdPx: Float = DEFAULT_SPACE_THRESHOLD_PX,
-    private val spaceStepPx: Float = DEFAULT_SPACE_STEP_PX,
-    private val deleteDragThresholdPx: Float = DEFAULT_SPACE_THRESHOLD_PX,
-    private val deleteStepPx: Float = DEFAULT_SPACE_STEP_PX,
+    private var moveHysteresisPx: Float = DEFAULT_HYSTERESIS_PX,
+    private var spaceDragThresholdPx: Float = DEFAULT_SPACE_THRESHOLD_PX,
+    private var spaceStepPx: Float = DEFAULT_SPACE_STEP_PX,
+    private var deleteDragThresholdPx: Float = DEFAULT_SPACE_THRESHOLD_PX,
+    private var deleteStepPx: Float = DEFAULT_SPACE_STEP_PX,
     private val longPressTimeoutMs: Long = DEFAULT_LONG_PRESS_MS,
     private val initialBackspaceDelayMs: Long = DEFAULT_BACKSPACE_INITIAL_DELAY_MS,
     private val repeatIntervalMs: Long = DEFAULT_BACKSPACE_REPEAT_INTERVAL_MS,
@@ -84,6 +84,20 @@ class TouchStateMachine(
     fun setGestureConfig(spaceSwipe: Boolean, deleteSwipe: Boolean) {
         spaceSwipeEnabled = spaceSwipe
         deleteSwipeEnabled = deleteSwipe
+    }
+
+    fun setDensityThresholds(
+        moveHysteresisPx: Float,
+        spaceDragThresholdPx: Float,
+        spaceStepPx: Float,
+        deleteDragThresholdPx: Float,
+        deleteStepPx: Float,
+    ) {
+        this.moveHysteresisPx = moveHysteresisPx
+        this.spaceDragThresholdPx = spaceDragThresholdPx
+        this.spaceStepPx = spaceStepPx
+        this.deleteDragThresholdPx = deleteDragThresholdPx
+        this.deleteStepPx = deleteStepPx
     }
 
     fun onDown(

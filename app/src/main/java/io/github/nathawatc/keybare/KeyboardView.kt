@@ -85,15 +85,15 @@ class KeyboardView(context: Context) : View(context) {
     private var nextIcon: Drawable? = null
     private var previousIcon: Drawable? = null
 
-    private val density = resources.displayMetrics.density.coerceAtLeast(1f)
-    private val keyCornerRadiusPx = 6f * density
-    private val functionalKeyCornerRadiusPx = 25f * density
-    private val panelCornerRadiusPx = 14f * density
-    private val panelSelectedCornerRadiusPx = 10f * density
-    private val panelGapPx = (6f * density).toInt().coerceAtLeast(2)
-    private val panelPadPx = (4f * density).toInt().coerceAtLeast(2)
-    private val previewCornerRadiusPx = 10f * density
-    private val previewPadPx = (4f * density).toInt().coerceAtLeast(2)
+    private var density = resources.displayMetrics.density.coerceAtLeast(1f)
+    private var keyCornerRadiusPx = 6f * density
+    private var functionalKeyCornerRadiusPx = 25f * density
+    private var panelCornerRadiusPx = 14f * density
+    private var panelSelectedCornerRadiusPx = 10f * density
+    private var panelGapPx = (6f * density).toInt().coerceAtLeast(2)
+    private var panelPadPx = (4f * density).toInt().coerceAtLeast(2)
+    private var previewCornerRadiusPx = 10f * density
+    private var previewPadPx = (4f * density).toInt().coerceAtLeast(2)
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -267,10 +267,11 @@ class KeyboardView(context: Context) : View(context) {
         referenceMetrics = newReferenceMetrics
         syncStateCopy(keyboardState)
 
+        val densityChanged = refreshDensityMetrics()
         refreshPalette(resources.configuration)
         touchMachine.setGestureConfig(config.spaceSwipeEnabled, config.deleteSwipeEnabled)
         resetInteraction()
-        if (configChanged) {
+        if (configChanged || densityChanged) {
             requestLayout()
         }
         rebuildGeometryAndLabels()
@@ -495,7 +496,14 @@ class KeyboardView(context: Context) : View(context) {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        val densityChanged = refreshDensityMetrics()
         refreshPalette(newConfig)
+        if (densityChanged) {
+            resetInteraction()
+            requestLayout()
+            rebuildGeometryAndLabels()
+            accessibilityProvider?.notifyLayoutChanged()
+        }
         invalidate()
     }
 
@@ -770,8 +778,6 @@ class KeyboardView(context: Context) : View(context) {
         if (!geometry.isUsable || keyIndex !in 0 until spec.keyCount) return -1
         val count = spec.secondaryCount(keyIndex)
         if (count <= 0) return -1
-
-        prevPanelRect.set(panelRect)
 
         val interactiveW = (geometry.interactiveRight - geometry.interactiveLeft).coerceAtLeast(1)
         val keyW = geometry.visualRight(keyIndex) - geometry.visualLeft(keyIndex)
@@ -1054,6 +1060,29 @@ class KeyboardView(context: Context) : View(context) {
     private fun syncStateCopy(source: KeyboardState) {
         // Mirror state into view-owned state holder cleanly through public state transitions or direct field copy.
         state.syncFrom(source)
+    }
+
+    private fun refreshDensityMetrics(): Boolean {
+        val nextDensity = resources.displayMetrics.density.coerceAtLeast(1f)
+        if (nextDensity == density) return false
+        density = nextDensity
+        keyCornerRadiusPx = 6f * density
+        functionalKeyCornerRadiusPx = 25f * density
+        panelCornerRadiusPx = 14f * density
+        panelSelectedCornerRadiusPx = 10f * density
+        panelGapPx = (6f * density).toInt().coerceAtLeast(2)
+        panelPadPx = (4f * density).toInt().coerceAtLeast(2)
+        previewCornerRadiusPx = 10f * density
+        previewPadPx = (4f * density).toInt().coerceAtLeast(2)
+        borderPaint.strokeWidth = 1f * density
+        touchMachine.setDensityThresholds(
+            moveHysteresisPx = 12f * density,
+            spaceDragThresholdPx = 18f * density,
+            spaceStepPx = 16f * density,
+            deleteDragThresholdPx = 18f * density,
+            deleteStepPx = 16f * density,
+        )
+        return true
     }
 
     private fun refreshPalette(configuration: Configuration) {
