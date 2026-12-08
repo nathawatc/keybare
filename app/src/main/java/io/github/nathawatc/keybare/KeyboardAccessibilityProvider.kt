@@ -196,22 +196,25 @@ class KeyboardAccessibilityProvider(
 
         node.contentDescription = describePrimaryKey(spec, keyIndex)
 
-        val kind = spec.kind(keyIndex)
-        when {
-            kind == LayoutSpec.KEY_SHIFT && view.currentPage == KeyboardPage.ALPHABET -> {
-                val active = view.currentShiftState != ShiftState.OFF
-                node.isCheckable = true
-                applyCheckedState(node, active)
-                node.isSelected = view.currentShiftState == ShiftState.LOCKED
+        when (spec.kind(keyIndex)) {
+            LayoutSpec.KEY_SHIFT -> when (view.currentPage) {
+                KeyboardPage.ALPHABET -> {
+                    val active = view.currentShiftState != ShiftState.OFF
+                    node.isCheckable = true
+                    applyCheckedState(node, active)
+                    node.isSelected = view.currentShiftState == ShiftState.LOCKED
+                }
+
+                KeyboardPage.SYMBOLS -> {
+                    node.isCheckable = true
+                    applyCheckedState(node, view.currentSymbolsShifted)
+                    node.isSelected = view.currentSymbolsShifted
+                }
+
+                KeyboardPage.NUMERIC -> Unit
             }
 
-            kind == LayoutSpec.KEY_SHIFT && view.currentPage == KeyboardPage.SYMBOLS -> {
-                node.isCheckable = true
-                applyCheckedState(node, view.currentSymbolsShifted)
-                node.isSelected = view.currentSymbolsShifted
-            }
-
-            kind == LayoutSpec.KEY_LANGUAGE -> {
+            LayoutSpec.KEY_LANGUAGE -> {
                 node.isSelected = view.currentEffectiveSubtype == SubtypeId.TH_TH
             }
         }
