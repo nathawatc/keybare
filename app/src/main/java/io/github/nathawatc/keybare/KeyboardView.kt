@@ -61,18 +61,18 @@ class KeyboardView(context: Context) : View(context) {
     private var shiftActiveIconFilter =
         BlendModeColorFilter(palette.keyShiftActiveContent, BlendMode.SRC_IN)
 
-    private val shiftIcon: Drawable? = loadIcon(R.drawable.ic_key_shift)
-    private val shiftActiveIcon: Drawable? = loadIcon(R.drawable.ic_key_shift_active)
-    private val shiftLockedIcon: Drawable? = loadIcon(R.drawable.ic_key_shift_locked)
-    private val deleteIcon: Drawable? = loadIcon(R.drawable.ic_key_delete)
-    private val languageIcon: Drawable? = loadIcon(R.drawable.ic_key_language)
-    private val returnIcon: Drawable? = loadIcon(R.drawable.ic_key_return)
-    private val searchIcon: Drawable? = loadIcon(R.drawable.ic_key_search)
-    private val doneIcon: Drawable? = loadIcon(R.drawable.ic_key_done)
-    private val goIcon: Drawable? = loadIcon(R.drawable.ic_key_go)
-    private val sendIcon: Drawable? = loadIcon(R.drawable.ic_key_send)
-    private val nextIcon: Drawable? = loadIcon(R.drawable.ic_key_next)
-    private val previousIcon: Drawable? = loadIcon(R.drawable.ic_key_previous)
+    private var shiftIcon: Drawable? = null
+    private var shiftActiveIcon: Drawable? = null
+    private var shiftLockedIcon: Drawable? = null
+    private var deleteIcon: Drawable? = null
+    private var languageIcon: Drawable? = null
+    private var returnIcon: Drawable? = null
+    private var searchIcon: Drawable? = null
+    private var doneIcon: Drawable? = null
+    private var goIcon: Drawable? = null
+    private var sendIcon: Drawable? = null
+    private var nextIcon: Drawable? = null
+    private var previousIcon: Drawable? = null
 
     private val density = resources.displayMetrics.density.coerceAtLeast(1f)
     private val keyCornerRadiusPx = 6f * density
@@ -937,8 +937,30 @@ class KeyboardView(context: Context) : View(context) {
         else -> null
     }
 
+    private fun ensureActiveIconsLoaded() {
+        if (deleteIcon == null) deleteIcon = loadIcon(R.drawable.ic_key_delete)
+        if (state.page == KeyboardPage.ALPHABET) {
+            if (languageIcon == null) languageIcon = loadIcon(R.drawable.ic_key_language)
+            when (state.shiftState) {
+                ShiftState.LOCKED -> if (shiftLockedIcon == null) shiftLockedIcon = loadIcon(R.drawable.ic_key_shift_locked)
+                ShiftState.ONE_SHOT -> if (shiftActiveIcon == null) shiftActiveIcon = loadIcon(R.drawable.ic_key_shift_active)
+                ShiftState.OFF -> if (shiftIcon == null) shiftIcon = loadIcon(R.drawable.ic_key_shift)
+            }
+        }
+        when (state.fieldSpec.enterAction) {
+            EnterAction.SEARCH -> if (searchIcon == null) searchIcon = loadIcon(R.drawable.ic_key_search)
+            EnterAction.DONE, EnterAction.CUSTOM_ACTION -> if (doneIcon == null) doneIcon = loadIcon(R.drawable.ic_key_done)
+            EnterAction.GO -> if (goIcon == null) goIcon = loadIcon(R.drawable.ic_key_go)
+            EnterAction.SEND -> if (sendIcon == null) sendIcon = loadIcon(R.drawable.ic_key_send)
+            EnterAction.NEXT -> if (nextIcon == null) nextIcon = loadIcon(R.drawable.ic_key_next)
+            EnterAction.PREVIOUS -> if (previousIcon == null) previousIcon = loadIcon(R.drawable.ic_key_previous)
+            EnterAction.NEWLINE, EnterAction.LEGACY_KEY_EVENT -> if (returnIcon == null) returnIcon = loadIcon(R.drawable.ic_key_return)
+        }
+    }
+
     private fun rebuildGeometryAndLabels() {
         activeSpec = Layouts.resolve(state, config.showNumberRow, config.showSpecialChars)
+        ensureActiveIconsLoaded()
         geometry = LayoutGeometry.compute(
             spec = activeSpec,
             config = config,

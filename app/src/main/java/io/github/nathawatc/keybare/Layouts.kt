@@ -18,73 +18,191 @@ import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_TEXT
 object Layouts {
     private const val COMBINING_DISPLAY_BASE = " "
 
-    val EN_BASE: LayoutSpec = buildEnglishLayout(
-        id = "EN_BASE",
-        shifted = false,
-        withNumberRow = false,
-        withSpecialChars = true
-    )
-    val EN_SHIFT: LayoutSpec = buildEnglishLayout(
-        id = "EN_SHIFT",
-        shifted = true,
-        withNumberRow = false,
-        withSpecialChars = true
-    )
-    val EN_BASE_NUM: LayoutSpec = buildEnglishLayout(
-        id = "EN_BASE_NUM",
-        shifted = false,
-        withNumberRow = true,
-        withSpecialChars = true
-    )
-    val EN_SHIFT_NUM: LayoutSpec = buildEnglishLayout(
-        id = "EN_SHIFT_NUM",
-        shifted = true,
-        withNumberRow = true,
-        withSpecialChars = true
-    )
-    val EN_BASE_PLAIN: LayoutSpec = buildEnglishLayout(
-        id = "EN_BASE_PLAIN",
-        shifted = false,
-        withNumberRow = false,
-        withSpecialChars = false
-    )
-    val EN_SHIFT_PLAIN: LayoutSpec = buildEnglishLayout(
-        id = "EN_SHIFT_PLAIN",
-        shifted = true,
-        withNumberRow = false,
-        withSpecialChars = false
-    )
-    val EN_BASE_NUM_PLAIN: LayoutSpec = buildEnglishLayout(
-        id = "EN_BASE_NUM_PLAIN",
-        shifted = false,
-        withNumberRow = true,
-        withSpecialChars = false
-    )
-    val EN_SHIFT_NUM_PLAIN: LayoutSpec = buildEnglishLayout(
-        id = "EN_SHIFT_NUM_PLAIN",
-        shifted = true,
-        withNumberRow = true,
-        withSpecialChars = false
-    )
+    @Volatile
+    private var enBase: LayoutSpec? = null
 
-    val TH_BASE: LayoutSpec = buildThaiBaseLayout()
-    val TH_SHIFT: LayoutSpec = buildThaiShiftLayout()
-    val TH_BASE_NUM: LayoutSpec = buildThaiBaseLayout(withNumberRow = true)
-    val TH_SHIFT_NUM: LayoutSpec = buildThaiShiftLayout(withNumberRow = true)
+    @Volatile
+    private var enShift: LayoutSpec? = null
 
-    val SYM_BASE: LayoutSpec = buildSymbolsBaseLayout()
-    val SYM_SHIFT: LayoutSpec = buildSymbolsShiftLayout(forceAscii = false)
-    val SYM_SHIFT_ASCII: LayoutSpec = buildSymbolsShiftLayout(forceAscii = true)
+    @Volatile
+    private var enBaseNum: LayoutSpec? = null
 
-    val NUM_PLAIN: LayoutSpec = buildNumericPlain()
-    val NUM_DECIMAL: LayoutSpec = buildNumericDecimal()
-    val NUM_SIGNED: LayoutSpec = buildNumericSigned()
-    val NUM_DECIMAL_SIGNED: LayoutSpec = buildNumericDecimalSigned()
-    val NUM_PHONE: LayoutSpec = buildNumericPhone()
-    val NUM_PHONE_SYMBOLS: LayoutSpec = buildNumericPhoneSymbols()
-    val NUM_DATE: LayoutSpec = buildNumericDate()
-    val NUM_TIME: LayoutSpec = buildNumericTime()
-    val NUM_DATETIME: LayoutSpec = buildNumericDatetime()
+    @Volatile
+    private var enShiftNum: LayoutSpec? = null
+
+    @Volatile
+    private var enBasePlain: LayoutSpec? = null
+
+    @Volatile
+    private var enShiftPlain: LayoutSpec? = null
+
+    @Volatile
+    private var enBaseNumPlain: LayoutSpec? = null
+
+    @Volatile
+    private var enShiftNumPlain: LayoutSpec? = null
+
+    @Volatile
+    private var thBase: LayoutSpec? = null
+
+    @Volatile
+    private var thShift: LayoutSpec? = null
+
+    @Volatile
+    private var thBaseNum: LayoutSpec? = null
+
+    @Volatile
+    private var thShiftNum: LayoutSpec? = null
+
+    @Volatile
+    private var symBase: LayoutSpec? = null
+
+    @Volatile
+    private var symShift: LayoutSpec? = null
+
+    @Volatile
+    private var symShiftAscii: LayoutSpec? = null
+
+    @Volatile
+    private var numPlain: LayoutSpec? = null
+
+    @Volatile
+    private var numDecimal: LayoutSpec? = null
+
+    @Volatile
+    private var numSigned: LayoutSpec? = null
+
+    @Volatile
+    private var numDecimalSigned: LayoutSpec? = null
+
+    @Volatile
+    private var numPhone: LayoutSpec? = null
+
+    @Volatile
+    private var numPhoneSymbols: LayoutSpec? = null
+
+    @Volatile
+    private var numDate: LayoutSpec? = null
+
+    @Volatile
+    private var numTime: LayoutSpec? = null
+
+    @Volatile
+    private var numDatetime: LayoutSpec? = null
+
+    val EN_BASE: LayoutSpec
+        get() = enBase ?: buildEnglishLayout(
+            id = "EN_BASE",
+            shifted = false,
+            withNumberRow = false,
+            withSpecialChars = true,
+        ).also { enBase = it }
+
+    val EN_SHIFT: LayoutSpec
+        get() = enShift ?: buildEnglishLayout(
+            id = "EN_SHIFT",
+            shifted = true,
+            withNumberRow = false,
+            withSpecialChars = true,
+        ).also { enShift = it }
+
+    val EN_BASE_NUM: LayoutSpec
+        get() = enBaseNum ?: buildEnglishLayout(
+            id = "EN_BASE_NUM",
+            shifted = false,
+            withNumberRow = true,
+            withSpecialChars = true,
+        ).also { enBaseNum = it }
+
+    val EN_SHIFT_NUM: LayoutSpec
+        get() = enShiftNum ?: buildEnglishLayout(
+            id = "EN_SHIFT_NUM",
+            shifted = true,
+            withNumberRow = true,
+            withSpecialChars = true,
+        ).also { enShiftNum = it }
+
+    val EN_BASE_PLAIN: LayoutSpec
+        get() = enBasePlain ?: buildEnglishLayout(
+            id = "EN_BASE_PLAIN",
+            shifted = false,
+            withNumberRow = false,
+            withSpecialChars = false,
+        ).also { enBasePlain = it }
+
+    val EN_SHIFT_PLAIN: LayoutSpec
+        get() = enShiftPlain ?: buildEnglishLayout(
+            id = "EN_SHIFT_PLAIN",
+            shifted = true,
+            withNumberRow = false,
+            withSpecialChars = false,
+        ).also { enShiftPlain = it }
+
+    val EN_BASE_NUM_PLAIN: LayoutSpec
+        get() = enBaseNumPlain ?: buildEnglishLayout(
+            id = "EN_BASE_NUM_PLAIN",
+            shifted = false,
+            withNumberRow = true,
+            withSpecialChars = false,
+        ).also { enBaseNumPlain = it }
+
+    val EN_SHIFT_NUM_PLAIN: LayoutSpec
+        get() = enShiftNumPlain ?: buildEnglishLayout(
+            id = "EN_SHIFT_NUM_PLAIN",
+            shifted = true,
+            withNumberRow = true,
+            withSpecialChars = false,
+        ).also { enShiftNumPlain = it }
+
+    val TH_BASE: LayoutSpec
+        get() = thBase ?: buildThaiBaseLayout().also { thBase = it }
+
+    val TH_SHIFT: LayoutSpec
+        get() = thShift ?: buildThaiShiftLayout().also { thShift = it }
+
+    val TH_BASE_NUM: LayoutSpec
+        get() = thBaseNum ?: buildThaiBaseLayout(withNumberRow = true).also { thBaseNum = it }
+
+    val TH_SHIFT_NUM: LayoutSpec
+        get() = thShiftNum ?: buildThaiShiftLayout(withNumberRow = true).also { thShiftNum = it }
+
+    val SYM_BASE: LayoutSpec
+        get() = symBase ?: buildSymbolsBaseLayout().also { symBase = it }
+
+    val SYM_SHIFT: LayoutSpec
+        get() = symShift ?: buildSymbolsShiftLayout(forceAscii = false).also { symShift = it }
+
+    val SYM_SHIFT_ASCII: LayoutSpec
+        get() = symShiftAscii ?: buildSymbolsShiftLayout(forceAscii = true).also {
+            symShiftAscii = it
+        }
+
+    val NUM_PLAIN: LayoutSpec
+        get() = numPlain ?: buildNumericPlain().also { numPlain = it }
+
+    val NUM_DECIMAL: LayoutSpec
+        get() = numDecimal ?: buildNumericDecimal().also { numDecimal = it }
+
+    val NUM_SIGNED: LayoutSpec
+        get() = numSigned ?: buildNumericSigned().also { numSigned = it }
+
+    val NUM_DECIMAL_SIGNED: LayoutSpec
+        get() = numDecimalSigned ?: buildNumericDecimalSigned().also { numDecimalSigned = it }
+
+    val NUM_PHONE: LayoutSpec
+        get() = numPhone ?: buildNumericPhone().also { numPhone = it }
+
+    val NUM_PHONE_SYMBOLS: LayoutSpec
+        get() = numPhoneSymbols ?: buildNumericPhoneSymbols().also { numPhoneSymbols = it }
+
+    val NUM_DATE: LayoutSpec
+        get() = numDate ?: buildNumericDate().also { numDate = it }
+
+    val NUM_TIME: LayoutSpec
+        get() = numTime ?: buildNumericTime().also { numTime = it }
+
+    val NUM_DATETIME: LayoutSpec
+        get() = numDatetime ?: buildNumericDatetime().also { numDatetime = it }
 
     /** Resolves the immutable layout corresponding to [state] and user preferences. */
     fun resolve(
@@ -899,17 +1017,18 @@ object Layouts {
         private val id: String,
         private val rowCount: Int,
     ) {
-        private val primaryOutputs = ArrayList<String?>(48)
-        private val displayLabels = ArrayList<String?>(48)
-        private val compactLabels = ArrayList<String?>(48)
-        private val hintLabels = ArrayList<String?>(48)
-        private val secondaryOutputs = ArrayList<Array<String>?>(48)
-        private val secondaryLabels = ArrayList<Array<String>?>(48)
-        private val kinds = ArrayList<Byte>(48)
-        private val rows = ArrayList<Byte>(48)
-        private val widths = ArrayList<Short>(48)
-        private val flags = ArrayList<Byte>(48)
-        private val a11y = ArrayList<String>(48)
+        private var size = 0
+        private var primaryOutputs = arrayOfNulls<String>(INITIAL_CAPACITY)
+        private var displayLabels = arrayOfNulls<String>(INITIAL_CAPACITY)
+        private var compactLabels = arrayOfNulls<String>(INITIAL_CAPACITY)
+        private var hintLabels = arrayOfNulls<String>(INITIAL_CAPACITY)
+        private var secondaryOutputs = arrayOfNulls<Array<String>>(INITIAL_CAPACITY)
+        private var secondaryLabels = arrayOfNulls<Array<String>>(INITIAL_CAPACITY)
+        private var kinds = ByteArray(INITIAL_CAPACITY)
+        private var rows = ByteArray(INITIAL_CAPACITY)
+        private var widths = ShortArray(INITIAL_CAPACITY)
+        private var flags = ByteArray(INITIAL_CAPACITY)
+        private var a11y = arrayOfNulls<String>(INITIAL_CAPACITY)
 
         fun text(
             row: Int,
@@ -1035,33 +1154,57 @@ object Layouts {
             flags: Byte,
             a11y: String,
         ) {
-            rows.add(row.toByte())
-            kinds.add(kind)
-            primaryOutputs.add(primaryOutput)
-            displayLabels.add(displayLabel)
-            compactLabels.add(compactLabel)
-            hintLabels.add(hintLabel)
-            secondaryOutputs.add(secondaries)
-            secondaryLabels.add(secondaryLbls)
-            widths.add(width.toShort())
-            this.flags.add(flags)
-            this.a11y.add(a11y)
+            val idx = size
+            if (idx == kinds.size) {
+                val newCap = kinds.size * 2
+                primaryOutputs = primaryOutputs.copyOf(newCap)
+                displayLabels = displayLabels.copyOf(newCap)
+                compactLabels = compactLabels.copyOf(newCap)
+                hintLabels = hintLabels.copyOf(newCap)
+                secondaryOutputs = secondaryOutputs.copyOf(newCap)
+                secondaryLabels = secondaryLabels.copyOf(newCap)
+                kinds = kinds.copyOf(newCap)
+                rows = rows.copyOf(newCap)
+                widths = widths.copyOf(newCap)
+                this.flags = this.flags.copyOf(newCap)
+                this.a11y = this.a11y.copyOf(newCap)
+            }
+            rows[idx] = row.toByte()
+            kinds[idx] = kind
+            primaryOutputs[idx] = primaryOutput
+            displayLabels[idx] = displayLabel
+            compactLabels[idx] = compactLabel
+            hintLabels[idx] = hintLabel
+            secondaryOutputs[idx] = secondaries
+            secondaryLabels[idx] = secondaryLbls
+            widths[idx] = width.toShort()
+            this.flags[idx] = flags
+            this.a11y[idx] = a11y
+            size = idx + 1
         }
 
-        fun build(): LayoutSpec = LayoutSpec(
-            id = id,
-            rowCount = rowCount,
-            primaryOutputs = primaryOutputs.toTypedArray(),
-            displayLabels = displayLabels.toTypedArray(),
-            compactLabels = compactLabels.toTypedArray(),
-            hintLabels = hintLabels.toTypedArray(),
-            secondaryOutputs = secondaryOutputs.toTypedArray(),
-            secondaryLabels = secondaryLabels.toTypedArray(),
-            kinds = kinds.toByteArray(),
-            rows = rows.toByteArray(),
-            widthUnits = widths.toShortArray(),
-            flags = flags.toByteArray(),
-            accessibilityDescriptions = a11y.toTypedArray(),
-        )
+        fun build(): LayoutSpec {
+            val n = size
+            val a11yExact = Array(n) { a11y[it]!! }
+            return LayoutSpec(
+                id = id,
+                rowCount = rowCount,
+                primaryOutputs = primaryOutputs.copyOf(n),
+                displayLabels = displayLabels.copyOf(n),
+                compactLabels = compactLabels.copyOf(n),
+                hintLabels = hintLabels.copyOf(n),
+                secondaryOutputs = secondaryOutputs.copyOf(n),
+                secondaryLabels = secondaryLabels.copyOf(n),
+                kinds = kinds.copyOf(n),
+                rows = rows.copyOf(n),
+                widthUnits = widths.copyOf(n),
+                flags = flags.copyOf(n),
+                accessibilityDescriptions = a11yExact,
+            )
+        }
+
+        private companion object {
+            const val INITIAL_CAPACITY = 64
+        }
     }
 }

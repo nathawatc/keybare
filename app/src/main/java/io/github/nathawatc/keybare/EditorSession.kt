@@ -121,24 +121,31 @@ interface GraphemeStepper {
     fun clear()
 }
 
-/** Reusable platform ICU character [IcuBreakIterator] whose text is cleared after each step. */
+/** Reusable platform ICU character [IcuBreakIterator] initialized lazily and cleared after each step. */
 class IcuGraphemeStepper : GraphemeStepper {
-    private var iterator: IcuBreakIterator = IcuBreakIterator.getCharacterInstance(Locale.US)
+    private var currentLocale: Locale = Locale.US
+    private var iterator: IcuBreakIterator? = null
 
     override fun setLocale(locale: Locale) {
-        iterator = IcuBreakIterator.getCharacterInstance(locale)
+        if (locale != currentLocale) {
+            currentLocale = locale
+            iterator = null
+        }
     }
+
+    private fun requireIterator(): IcuBreakIterator =
+        iterator ?: IcuBreakIterator.getCharacterInstance(currentLocale).also { iterator = it }
 
     override fun setText(text: String) {
-        iterator.setText(text)
+        requireIterator().setText(text)
     }
 
-    override fun preceding(offset: Int): Int = iterator.preceding(offset)
+    override fun preceding(offset: Int): Int = requireIterator().preceding(offset)
 
-    override fun following(offset: Int): Int = iterator.following(offset)
+    override fun following(offset: Int): Int = requireIterator().following(offset)
 
     override fun clear() {
-        iterator.setText("")
+        iterator?.setText("")
     }
 }
 

@@ -76,7 +76,7 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
         val connection = currentInputConnection?.let { PlatformEditorConnection(it) }
         editorSession.onStartInputView(
             connection,
-            Locale.forLanguageTag(keyboardState.effectiveAlphabetSubtype.languageTag),
+            localeForSubtype(keyboardState.effectiveAlphabetSubtype),
             spec,
         )
 
@@ -214,7 +214,7 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
         }
         val newLanguage = keyboardState.subtype
         configStore.saveActiveLanguage(newLanguage)
-        editorSession.updateLocale(Locale.forLanguageTag(newLanguage.languageTag))
+        editorSession.updateLocale(localeForSubtype(newLanguage))
         keyboardView?.applyStateChange(keyboardState, editorSession.generation)
     }
 
@@ -243,6 +243,11 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
         return configStore.loadActiveLanguage(SubtypeId.fromLanguageTag(systemTag))
     }
 
+    private fun localeForSubtype(subtype: SubtypeId): Locale = when (subtype) {
+        SubtypeId.EN_US -> Locale.US
+        SubtypeId.TH_TH -> THAI_LOCALE
+    }
+
     private fun computeReferenceMetrics(): ReferenceMetrics {
         val wm = getSystemService(WindowManager::class.java)
         val maxMetrics = wm.maximumWindowMetrics
@@ -258,5 +263,9 @@ class KeyboardImeService : InputMethodService(), KeyboardActionListener {
             referenceScreenHeightPx = usableH,
             isLandscape = isLandscape,
         )
+    }
+
+    private companion object {
+        val THAI_LOCALE: Locale = Locale.forLanguageTag("th-TH")
     }
 }
