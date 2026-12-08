@@ -20,6 +20,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // AGP 9 marks localeFilters @Incubating; it replaces deprecated resourceConfigurations.
+    @Suppress("UnstableApiUsage")
     androidResources {
         localeFilters += listOf("en", "th")
     }
@@ -57,5 +59,5 @@ kotlin {
 dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.test.runner)
+    androidTestRuntimeOnly(libs.androidx.test.runner)
 }
