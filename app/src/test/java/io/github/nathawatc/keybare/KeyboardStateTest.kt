@@ -9,6 +9,50 @@ import org.junit.Test
 
 class KeyboardStateTest {
     @Test
+    fun startInputAlwaysInitializesShiftOffRegardlessOfCapsHintsOrLanguage() {
+        val state = KeyboardState()
+        val capSpecs = listOf(
+            EditorFieldSpec.fromRaw(
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
+                imeOptions = EditorInfo.IME_ACTION_NONE,
+                actionId = 0,
+                hasActionLabel = false,
+            ),
+            EditorFieldSpec.fromRaw(
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS,
+                imeOptions = EditorInfo.IME_ACTION_NONE,
+                actionId = 0,
+                hasActionLabel = false,
+            ),
+            EditorFieldSpec.fromRaw(
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS,
+                imeOptions = EditorInfo.IME_ACTION_NONE,
+                actionId = 0,
+                hasActionLabel = false,
+            ),
+        )
+
+        for (subtype in SubtypeId.entries) {
+            for (spec in capSpecs) {
+                state.onStartInput(spec, subtype)
+                assertThat(state.shiftState, equalTo(ShiftState.OFF))
+
+                // Restarting from manual ONE_SHOT or LOCKED also resets shift to OFF.
+                state.onShiftTapped(1_000L)
+                assertThat(state.shiftState, equalTo(ShiftState.ONE_SHOT))
+                state.onStartInput(spec, subtype)
+                assertThat(state.shiftState, equalTo(ShiftState.OFF))
+
+                state.onShiftTapped(1_000L)
+                state.onShiftTapped(1_150L)
+                assertThat(state.shiftState, equalTo(ShiftState.LOCKED))
+                state.onStartInput(spec, subtype)
+                assertThat(state.shiftState, equalTo(ShiftState.OFF))
+            }
+        }
+    }
+
+    @Test
     fun oneShotShiftIsConsumedAfterCharacterCommit() {
         val state = KeyboardState()
         state.onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
@@ -90,7 +134,6 @@ class KeyboardStateTest {
             imeOptions = EditorInfo.IME_FLAG_FORCE_ASCII,
             actionId = 0,
             hasActionLabel = false,
-            initialCapsMode = 0,
         )
         state.onStartInput(forceAsciiSpec, SubtypeId.TH_TH)
         assertThat(state.subtype, equalTo(SubtypeId.TH_TH))
@@ -106,7 +149,6 @@ class KeyboardStateTest {
             imeOptions = EditorInfo.IME_ACTION_DONE,
             actionId = 0,
             hasActionLabel = false,
-            initialCapsMode = 0,
         )
         state.onStartInput(phoneSpec, SubtypeId.TH_TH)
         assertThat(state.page, equalTo(KeyboardPage.NUMERIC))
@@ -184,7 +226,6 @@ class KeyboardStateTest {
             imeOptions = EditorInfo.IME_FLAG_FORCE_ASCII,
             actionId = 0,
             hasActionLabel = false,
-            initialCapsMode = 0,
         )
         state.onStartInput(forceAsciiSpec, SubtypeId.TH_TH)
         val forceEpoch = state.layoutEpoch
@@ -197,7 +238,6 @@ class KeyboardStateTest {
             imeOptions = EditorInfo.IME_ACTION_DONE,
             actionId = 0,
             hasActionLabel = false,
-            initialCapsMode = 0,
         )
         state.onStartInput(numberSpec, SubtypeId.EN_US)
         val numEpoch = state.layoutEpoch

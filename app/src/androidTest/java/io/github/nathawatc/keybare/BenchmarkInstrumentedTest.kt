@@ -115,7 +115,6 @@ class BenchmarkInstrumentedTest {
                     EditorInfo.IME_ACTION_DONE,
                     0,
                     false,
-                    0,
                 )
                 session.onStartInput(pwSpec)
                 session.onStartInputView(countingConnection, Locale.US, pwSpec)

@@ -10,18 +10,16 @@ class EditorFieldSpecTest {
     @Test
     fun textClassAndPasswordVariations() {
         val plain = EditorFieldSpec.fromRaw(
-            inputType = InputType.TYPE_CLASS_TEXT,
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
             imeOptions = EditorInfo.IME_ACTION_NONE,
             actionId = 0,
             hasActionLabel = false,
-            initialCapsMode = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
         )
         assertThat(plain.layoutFamily, equalTo(LayoutFamily.ALPHABET))
         assertThat(plain.enterAction, equalTo(EnterAction.NEWLINE))
         assertThat(plain.isSensitive, equalTo(false))
         assertThat(plain.isLegacyTypeNull, equalTo(false))
         assertThat(plain.forceAscii, equalTo(false))
-        assertThat(plain.initialShift, equalTo(true))
 
         val passwordVariations = listOf(
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
@@ -34,11 +32,9 @@ class EditorFieldSpecTest {
                 imeOptions = EditorInfo.IME_ACTION_DONE,
                 actionId = 0,
                 hasActionLabel = false,
-                initialCapsMode = InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS,
             )
             assertThat(spec.layoutFamily, equalTo(LayoutFamily.ALPHABET))
             assertThat(spec.isSensitive, equalTo(true))
-            assertThat(spec.initialShift, equalTo(false))
             assertThat(spec.enterAction, equalTo(EnterAction.DONE))
         }
     }
@@ -50,7 +46,6 @@ class EditorFieldSpecTest {
             imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_ENTER_ACTION,
             actionId = 0,
             hasActionLabel = false,
-            initialCapsMode = 0,
         )
         assertThat(multilineNoEnter.enterAction, equalTo(EnterAction.NEWLINE))
 
@@ -59,7 +54,6 @@ class EditorFieldSpecTest {
             imeOptions = EditorInfo.IME_ACTION_SEND,
             actionId = 0,
             hasActionLabel = false,
-            initialCapsMode = 0,
         )
         assertThat(multilineWithAction.enterAction, equalTo(EnterAction.SEND))
 
@@ -68,7 +62,6 @@ class EditorFieldSpecTest {
             imeOptions = EditorInfo.IME_ACTION_NEXT or EditorInfo.IME_FLAG_FORCE_ASCII,
             actionId = 0,
             hasActionLabel = false,
-            initialCapsMode = 0,
         )
         assertThat(forceAsciiEmail.forceAscii, equalTo(true))
         assertThat(forceAsciiEmail.enterAction, equalTo(EnterAction.NEXT))
@@ -81,7 +74,6 @@ class EditorFieldSpecTest {
             EditorInfo.IME_ACTION_DONE,
             0,
             false,
-            0
         )
         assertThat(plainNum.layoutFamily, equalTo(LayoutFamily.NUMERIC))
         assertThat(plainNum.numericVariant, equalTo(NumericVariant.PLAIN))
@@ -93,7 +85,6 @@ class EditorFieldSpecTest {
             EditorInfo.IME_ACTION_DONE,
             0,
             false,
-            0,
         )
         assertThat(decimalNum.numericVariant, equalTo(NumericVariant.DECIMAL))
 
@@ -102,7 +93,6 @@ class EditorFieldSpecTest {
             EditorInfo.IME_ACTION_DONE,
             0,
             false,
-            0,
         )
         assertThat(signedNum.numericVariant, equalTo(NumericVariant.SIGNED))
 
@@ -111,7 +101,6 @@ class EditorFieldSpecTest {
             EditorInfo.IME_ACTION_DONE,
             0,
             false,
-            0,
         )
         assertThat(decSignedNum.numericVariant, equalTo(NumericVariant.DECIMAL_SIGNED))
 
@@ -120,7 +109,6 @@ class EditorFieldSpecTest {
             EditorInfo.IME_ACTION_DONE,
             0,
             false,
-            0,
         )
         assertThat(numPassword.numericVariant, equalTo(NumericVariant.PLAIN))
         assertThat(numPassword.isSensitive, equalTo(true))
@@ -130,7 +118,6 @@ class EditorFieldSpecTest {
             EditorInfo.IME_ACTION_DONE,
             0,
             false,
-            0
         )
         assertThat(phone.layoutFamily, equalTo(LayoutFamily.NUMERIC))
         assertThat(phone.numericVariant, equalTo(NumericVariant.PHONE))
@@ -140,7 +127,6 @@ class EditorFieldSpecTest {
             EditorInfo.IME_ACTION_NEXT,
             0,
             false,
-            0,
         )
         assertThat(date.numericVariant, equalTo(NumericVariant.DATE))
 
@@ -149,7 +135,6 @@ class EditorFieldSpecTest {
             EditorInfo.IME_ACTION_NEXT,
             0,
             false,
-            0,
         )
         assertThat(time.numericVariant, equalTo(NumericVariant.TIME))
 
@@ -158,7 +143,6 @@ class EditorFieldSpecTest {
             EditorInfo.IME_ACTION_NEXT,
             0,
             false,
-            0,
         )
         assertThat(datetime.numericVariant, equalTo(NumericVariant.DATETIME))
     }
@@ -170,18 +154,15 @@ class EditorFieldSpecTest {
             imeOptions = EditorInfo.IME_ACTION_SEARCH,
             actionId = 42,
             hasActionLabel = true,
-            initialCapsMode = InputType.TYPE_TEXT_FLAG_CAP_WORDS,
         )
         assertThat(typeNull.isLegacyTypeNull, equalTo(true))
         assertThat(typeNull.enterAction, equalTo(EnterAction.LEGACY_KEY_EVENT))
-        assertThat(typeNull.initialShift, equalTo(false))
 
         val custom = EditorFieldSpec.fromRaw(
             inputType = InputType.TYPE_CLASS_TEXT,
             imeOptions = EditorInfo.IME_ACTION_DONE,
             actionId = 99,
             hasActionLabel = true,
-            initialCapsMode = 0,
         )
         assertThat(custom.enterAction, equalTo(EnterAction.CUSTOM_ACTION))
         assertThat(custom.actionId, equalTo(99))
@@ -191,7 +172,6 @@ class EditorFieldSpecTest {
             imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_ENTER_ACTION,
             actionId = 99,
             hasActionLabel = true,
-            initialCapsMode = 0,
         )
         assertThat(customSuppressed.enterAction, equalTo(EnterAction.NEWLINE))
         assertThat(customSuppressed.actionId, equalTo(0))
@@ -207,7 +187,7 @@ class EditorFieldSpecTest {
             EditorInfo.IME_ACTION_PREVIOUS to EnterAction.PREVIOUS,
         )
         for ((imeAction, expected) in expectedActions) {
-            val spec = EditorFieldSpec.fromRaw(InputType.TYPE_CLASS_TEXT, imeAction, 0, false, 0)
+            val spec = EditorFieldSpec.fromRaw(InputType.TYPE_CLASS_TEXT, imeAction, 0, false)
             assertThat(spec.enterAction, equalTo(expected))
         }
     }

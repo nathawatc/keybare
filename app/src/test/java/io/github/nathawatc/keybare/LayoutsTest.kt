@@ -324,7 +324,6 @@ class LayoutsTest {
             EditorInfo.IME_FLAG_FORCE_ASCII,
             0,
             false,
-            0,
         )
         state.onStartInput(forceAsciiSpec, SubtypeId.TH_TH)
         assertThat(Layouts.resolve(state), sameInstance(Layouts.EN_BASE))
@@ -466,7 +465,6 @@ class LayoutsTest {
             EditorInfo.IME_FLAG_FORCE_ASCII,
             0,
             false,
-            0,
         )
         state.onStartInput(forceAsciiSpec, SubtypeId.TH_TH)
         assertThat(

@@ -70,8 +70,7 @@ class KeyboardState {
         subtype = currentSubtype
         page =
             if (spec.layoutFamily == LayoutFamily.NUMERIC) KeyboardPage.NUMERIC else KeyboardPage.ALPHABET
-        shiftState =
-            if (page == KeyboardPage.ALPHABET && spec.initialShift) ShiftState.ONE_SHOT else ShiftState.OFF
+        shiftState = ShiftState.OFF
         symbolsShifted = false
         phoneSymbols = false
         lastShiftTapTimeMs = Long.MIN_VALUE

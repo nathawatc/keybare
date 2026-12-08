@@ -16,7 +16,8 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
   with a monotonic `generation` counter and sanitized `EditorInfo` classification. Keeps no
   persistent text cache or background thread.
 - **`KeyboardState`**: Tracks active language (`EN_US` / `TH_TH`), `KeyboardPage` (`ALPHABET`,
-  `SYMBOLS`, `NUMERIC`), shift state (`OFF`, `ONE_SHOT`, `LOCKED`), `symbolsShifted`, phone symbols
+  `SYMBOLS`, `NUMERIC`), shift state (`OFF`, `ONE_SHOT`, `LOCKED`; always initializes to `OFF` on
+  session start/restart with no automatic shift), `symbolsShifted`, phone symbols
   toggle, and monotonic `layoutEpoch`. Exposes one locale-agnostic ASCII-capable system subtype
   (`English / Thai`, `res/xml/method.xml`) and switches EN/TH internally so single-locale devices
   always have both layouts.

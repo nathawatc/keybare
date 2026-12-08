@@ -93,7 +93,6 @@ class EditorSessionTest {
             EditorInfo.IME_ACTION_DONE,
             0,
             false,
-            0,
         )
         val pwFake = FakeEditorConnection("secret", cursor = 6)
         val session = EditorSession(RecordingJvmStepper())
@@ -104,7 +103,7 @@ class EditorSessionTest {
         assertThat(pwFake.deleteKeyPairCalls, equalTo(1))
 
         // TYPE_NULL editor: zero surrounding reads, delegates delete key pair.
-        val nullSpec = EditorFieldSpec.fromRaw(InputType.TYPE_NULL, 0, 0, false, 0)
+        val nullSpec = EditorFieldSpec.fromRaw(InputType.TYPE_NULL, 0, 0, false)
         val nullFake = FakeEditorConnection("text", cursor = 4)
         session.onStartInput(nullSpec)
         session.onStartInputView(nullFake, Locale.US)
@@ -205,7 +204,6 @@ class EditorSessionTest {
             EditorInfo.IME_ACTION_DONE,
             0,
             false,
-            0,
         )
         val pwFake = FakeEditorConnection("secret", cursor = 6)
         session.onStartInput(pwSpec)
@@ -259,7 +257,6 @@ class EditorSessionTest {
             EditorInfo.IME_ACTION_DONE,
             0,
             false,
-            0,
         )
         val pwFake = FakeEditorConnection("secret", cursor = 6)
         session.onStartInput(pwSpec)
@@ -286,7 +283,6 @@ class EditorSessionTest {
             EditorInfo.IME_ACTION_DONE,
             actionId = 77,
             hasActionLabel = true,
-            initialCapsMode = 0,
         )
         session.onStartInput(customSpec)
         session.onStartInputView(fake, Locale.US)
@@ -307,7 +303,7 @@ class EditorSessionTest {
         assertThat(fake.commits, equalTo(listOf("\n" to 1)))
 
         // TYPE_NULL uses enter key event pair.
-        val nullSpec = EditorFieldSpec.fromRaw(InputType.TYPE_NULL, 0, 0, false, 0)
+        val nullSpec = EditorFieldSpec.fromRaw(InputType.TYPE_NULL, 0, 0, false)
         session.onStartInput(nullSpec)
         session.onStartInputView(fake, Locale.US)
         assertThat(session.performEnter(session.generation), equalTo(EditorOutcome.ACCEPTED))

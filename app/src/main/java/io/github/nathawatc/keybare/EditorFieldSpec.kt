@@ -43,7 +43,6 @@ data class EditorFieldSpec(
     val isSensitive: Boolean,
     val isLegacyTypeNull: Boolean,
     val forceAscii: Boolean,
-    val initialShift: Boolean,
 ) {
     companion object {
         val DEFAULT = EditorFieldSpec(
@@ -54,7 +53,6 @@ data class EditorFieldSpec(
             isSensitive = false,
             isLegacyTypeNull = false,
             forceAscii = false,
-            initialShift = false,
         )
 
         /** Classifies [info] without retaining or inspecting sensitive editor text. */
@@ -65,7 +63,6 @@ data class EditorFieldSpec(
                     imeOptions = 0,
                     actionId = 0,
                     hasActionLabel = false,
-                    initialCapsMode = 0,
                 )
             }
             return fromRaw(
@@ -73,7 +70,6 @@ data class EditorFieldSpec(
                 imeOptions = info.imeOptions,
                 actionId = info.actionId,
                 hasActionLabel = !info.actionLabel.isNullOrEmpty(),
-                initialCapsMode = info.initialCapsMode,
             )
         }
 
@@ -83,7 +79,6 @@ data class EditorFieldSpec(
             imeOptions: Int,
             actionId: Int,
             hasActionLabel: Boolean,
-            initialCapsMode: Int,
         ): EditorFieldSpec {
             val forceAsciiFlag = (imeOptions and EditorInfo.IME_FLAG_FORCE_ASCII) != 0
 
@@ -96,7 +91,6 @@ data class EditorFieldSpec(
                     isSensitive = false,
                     isLegacyTypeNull = true,
                     forceAscii = forceAsciiFlag,
-                    initialShift = false,
                 )
             }
 
@@ -123,7 +117,6 @@ data class EditorFieldSpec(
                         isSensitive = variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD,
                         isLegacyTypeNull = false,
                         forceAscii = true,
-                        initialShift = false,
                     )
                 }
 
@@ -135,7 +128,6 @@ data class EditorFieldSpec(
                     isSensitive = false,
                     isLegacyTypeNull = false,
                     forceAscii = true,
-                    initialShift = false,
                 )
 
                 InputType.TYPE_CLASS_DATETIME -> {
@@ -152,7 +144,6 @@ data class EditorFieldSpec(
                         isSensitive = false,
                         isLegacyTypeNull = false,
                         forceAscii = true,
-                        initialShift = false,
                     )
                 }
 
@@ -170,7 +161,6 @@ data class EditorFieldSpec(
                         isSensitive = isSensitive,
                         isLegacyTypeNull = false,
                         forceAscii = forceAsciiFlag,
-                        initialShift = !isSensitive && initialCapsMode != 0,
                     )
                 }
             }
