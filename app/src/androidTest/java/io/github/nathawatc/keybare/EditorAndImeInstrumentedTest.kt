@@ -1528,4 +1528,129 @@ class EditorAndImeInstrumentedTest {
             }
         }
     }
+
+    @Test
+    fun keyboardImeServiceInsetsConfigReloadAndLanguagePersistence() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            lateinit var host: ImeTestHostFixture
+            scenario.onActivity { activity ->
+                host = ImeTestHostFixture(activity)
+            }
+            instrumentation.waitForIdleSync()
+
+            scenario.onActivity { activity ->
+                val store = ConfigStore(activity)
+                val savedConfig = store.load()
+                val savedLang = store.loadActiveLanguage(SubtypeId.EN_US)
+
+                val info = EditorInfo()
+                val editIc = host.singleLineEdit.onCreateInputConnection(info)
+                info.inputType =
+                    android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+
+                val service = object : KeyboardImeService() {
+                    fun attachForTest(base: Context) {
+                        attachBaseContext(base)
+                    }
+
+                    override fun getCurrentInputConnection() = editIc
+                }
+
+                try {
+                    store.save(Config(showNumberRow = false))
+                    store.saveActiveLanguage(SubtypeId.EN_US)
+
+                    service.attachForTest(activity)
+                    service.onCreate()
+                    val view = service.onCreateInputView() as KeyboardView
+                    host.keyboardSlot.addView(view)
+
+                    // Update ConfigStore before onStartInputView to verify reload.
+                    store.save(Config(showNumberRow = true))
+                    service.onStartInput(info, restarting = false)
+                    service.onStartInputView(info, restarting = false)
+
+                    val h = computeDesiredKeyboardHeightPx(
+                        ReferenceMetrics(1080, 2400, isLandscape = false),
+                        Config(showNumberRow = true),
+                        2400,
+                    ) + (120 * view.resources.displayMetrics.density).toInt()
+                    view.measure(
+                        MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST),
+                    )
+                    view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+
+                    // Config reload & URI contextual punctuation applied.
+                    assertThat(view.currentLayoutSpec, equalTo(Layouts.EN_BASE_NUM))
+                    assertThat(view.currentContextualPunctuation, equalTo("/"))
+
+                    // onComputeInsets without panel: touchableRegion covers keyboard body only.
+                    val winLoc = IntArray(2)
+                    view.getLocationInWindow(winLoc)
+                    val interactive = Rect()
+                    view.copyInteractiveBounds(interactive)
+                    val expectedTop = winLoc[1] + interactive.top
+
+                    val baseInsets = android.inputmethodservice.InputMethodService.Insets()
+                    service.onComputeInsets(baseInsets)
+                    assertThat(baseInsets.contentTopInsets, equalTo(expectedTop))
+                    assertThat(baseInsets.visibleTopInsets, equalTo(expectedTop))
+                    assertThat(
+                        baseInsets.touchableInsets,
+                        equalTo(android.inputmethodservice.InputMethodService.Insets.TOUCHABLE_INSETS_REGION),
+                    )
+                    assertThat(
+                        baseInsets.touchableRegion.bounds,
+                        equalTo(
+                            Rect(
+                                winLoc[0],
+                                expectedTop,
+                                winLoc[0] + view.width,
+                                winLoc[1] + view.height
+                            )
+                        ),
+                    )
+
+                    // Open a secondary panel on a key with secondaries and verify touchableRegion unions it
+                    // without shifting contentTopInsets/visibleTopInsets.
+                    val anchorIdx = (0 until view.currentLayoutSpec.keyCount).first {
+                        view.currentLayoutSpec.secondaryCount(it) > 0
+                    }
+                    assertThat(view.openSecondaryPanelForAccessibility(anchorIdx), equalTo(true))
+                    val panelRect = Rect()
+                    assertThat(view.copySecondaryPanelRect(panelRect), equalTo(true))
+                    val panelInsets = android.inputmethodservice.InputMethodService.Insets()
+                    service.onComputeInsets(panelInsets)
+                    assertThat(panelInsets.contentTopInsets, equalTo(expectedTop))
+                    assertThat(panelInsets.visibleTopInsets, equalTo(expectedTop))
+                    assertThat(
+                        panelInsets.touchableRegion.contains(
+                            winLoc[0] + panelRect.centerX(),
+                            winLoc[1] + panelRect.centerY(),
+                        ),
+                        equalTo(true),
+                    )
+                    view.closeSecondaryPanelForAccessibility()
+
+                    // Language toggle persists to ConfigStore and updates the bound layout.
+                    service.onToggleLanguage()
+                    assertThat(store.loadActiveLanguage(SubtypeId.EN_US), equalTo(SubtypeId.TH_TH))
+                    assertThat(view.currentLayoutSpec, equalTo(Layouts.TH_BASE_NUM))
+
+                    // Committing text routes through EditorSession into the real EditText.
+                    service.onCommitText("/", LayoutSpec.KEY_TEXT)
+                    assertThat(host.singleLineEdit.text.toString(), equalTo("/"))
+
+                    service.onFinishInputView(true)
+                    service.onFinishInput()
+                    service.onDestroy()
+                } finally {
+                    store.save(savedConfig)
+                    store.saveActiveLanguage(savedLang)
+                }
+            }
+        }
+    }
 }

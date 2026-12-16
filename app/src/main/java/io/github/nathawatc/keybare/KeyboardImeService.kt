@@ -14,7 +14,7 @@ import java.util.Locale
  * Input method service coordinating lifecycle callbacks, [EditorSession], [KeyboardState],
  * [ConfigStore], and [KeyboardView] on the main thread.
  */
-class KeyboardImeService : InputMethodService(), KeyboardActionListener {
+open class KeyboardImeService : InputMethodService(), KeyboardActionListener {
     private lateinit var configStore: ConfigStore
     private val editorSession = EditorSession()
     private val keyboardState = KeyboardState()
