@@ -1360,11 +1360,171 @@ class EditorAndImeInstrumentedTest {
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(ts, ts, MotionEvent.ACTION_DOWN, sx, sy, 0)
                 )
-                assertThat(view.activePreviewLabel, equalTo(","))
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(ts, ts + 20, MotionEvent.ACTION_UP, sx, sy, 0)
                 )
                 assertThat(commits.removeAt(commits.lastIndex), equalTo(","))
+            }
+        }
+    }
+
+    @Test
+    fun nonAlphabetLayoutsDisableKeyPreviewsWhilePreservingLongPressSecondaries() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            lateinit var view: KeyboardView
+            val commits = ArrayList<String>()
+            val state = KeyboardState()
+            val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
+            val config = Config()
+
+            scenario.onActivity { activity ->
+                val hostFixture = ImeTestHostFixture(activity)
+                view = KeyboardView(activity)
+                view.actionListener = object : KeyboardActionListener {
+                    override fun onCommitText(text: String, keyKind: Byte) {
+                        commits.add(text)
+                    }
+
+                    override fun onDelete(): Boolean = true
+                    override fun onEnter() = Unit
+                    override fun onShiftTap() = Unit
+                    override fun onToggleSymbols() = Unit
+                    override fun onToggleLanguage() = Unit
+                    override fun onTogglePhoneSymbols() = Unit
+                    override fun onSpaceCursorStep(direction: Int): Boolean = false
+                    override fun onSpaceCursorDragEnd() = Unit
+                    override fun onDeleteSwipeStep(direction: Int): Boolean = false
+                    override fun onDeleteSwipeEnd(commit: Boolean) = Unit
+                }
+                hostFixture.keyboardSlot.addView(view)
+                val h = computeDesiredKeyboardHeightPx(ref, config, 2400) +
+                        (120 * view.resources.displayMetrics.density).toInt()
+
+                fun bindAndLayout(gen: Int) {
+                    view.bindState(state, config, ref, generation = gen)
+                    view.measure(
+                        MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST),
+                    )
+                    view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+                }
+
+                // 1. Symbols base & shifted disable key-press previews while still committing.
+                state.onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+                state.onToggleSymbols()
+                bindAndLayout(1)
+                val symBaseGeom = view.currentGeometry
+                val s0x = (symBaseGeom.visualLeft(0) + symBaseGeom.visualRight(0)) * 0.5f
+                val s0y = (symBaseGeom.visualTop(0) + symBaseGeom.visualBottom(0)) * 0.5f
+                val t0 = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t0,
+                        t0,
+                        MotionEvent.ACTION_DOWN,
+                        s0x,
+                        s0y,
+                        0
+                    )
+                )
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t0,
+                        t0 + 20,
+                        MotionEvent.ACTION_UP,
+                        s0x,
+                        s0y,
+                        0
+                    )
+                )
+                assertThat(commits.removeAt(commits.lastIndex), equalTo("1"))
+
+                state.onShiftTapped(t0 + 30)
+                bindAndLayout(2)
+                val symShiftGeom = view.currentGeometry
+                val ssx = (symShiftGeom.visualLeft(0) + symShiftGeom.visualRight(0)) * 0.5f
+                val ssy = (symShiftGeom.visualTop(0) + symShiftGeom.visualBottom(0)) * 0.5f
+                val t1 = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t1,
+                        t1,
+                        MotionEvent.ACTION_DOWN,
+                        ssx,
+                        ssy,
+                        0
+                    )
+                )
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t1,
+                        t1 + 20,
+                        MotionEvent.ACTION_UP,
+                        ssx,
+                        ssy,
+                        0
+                    )
+                )
+                assertThat(commits.removeAt(commits.lastIndex), equalTo("~"))
+
+                // 2. Numeric phone disables key-press previews, yet preserves long-press secondary '+' on '0'.
+                val phoneSpec = EditorFieldSpec.fromRaw(
+                    inputType = android.text.InputType.TYPE_CLASS_PHONE,
+                    imeOptions = EditorInfo.IME_ACTION_DONE,
+                    actionId = 0,
+                    hasActionLabel = false,
+                )
+                state.onStartInput(phoneSpec, SubtypeId.EN_US)
+                bindAndLayout(3)
+                val phoneLayout = view.currentLayoutSpec
+                val zeroIdx =
+                    (0 until phoneLayout.keyCount).single { phoneLayout.primaryOutput(it) == "0" }
+                val phoneGeom = view.currentGeometry
+                val zx = (phoneGeom.visualLeft(zeroIdx) + phoneGeom.visualRight(zeroIdx)) * 0.5f
+                val zy = (phoneGeom.visualTop(zeroIdx) + phoneGeom.visualBottom(zeroIdx)) * 0.5f
+                val t2 = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t2,
+                        t2,
+                        MotionEvent.ACTION_DOWN,
+                        zx,
+                        zy,
+                        0
+                    )
+                )
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
+            }
+
+            SystemClock.sleep(430L)
+            instrumentation.waitForIdleSync()
+
+            scenario.onActivity {
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
+                assertThat(view.isSecondaryPanelShowing(), equalTo(true))
+                val phoneLayout = view.currentLayoutSpec
+                val zeroIdx =
+                    (0 until phoneLayout.keyCount).single { phoneLayout.primaryOutput(it) == "0" }
+                val phoneGeom = view.currentGeometry
+                val zx = (phoneGeom.visualLeft(zeroIdx) + phoneGeom.visualRight(zeroIdx)) * 0.5f
+                val zy = (phoneGeom.visualTop(zeroIdx) + phoneGeom.visualBottom(zeroIdx)) * 0.5f
+                val t3 = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t3,
+                        t3 + 10,
+                        MotionEvent.ACTION_UP,
+                        zx,
+                        zy,
+                        0
+                    )
+                )
+                assertThat(view.isSecondaryPanelShowing(), equalTo(false))
+                assertThat(commits.removeAt(commits.lastIndex), equalTo("+"))
             }
         }
     }

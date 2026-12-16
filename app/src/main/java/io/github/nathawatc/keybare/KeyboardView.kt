@@ -639,7 +639,7 @@ class KeyboardView(context: Context) : View(context) {
                 geometry.visualBottom(i).toFloat(),
             )
             val cornerRadius =
-                if (isActionKey || isFunctionalKey) functionalKeyCornerRadiusPx else keyCornerRadiusPx
+                if (isAlphabet && (isActionKey || isFunctionalKey)) functionalKeyCornerRadiusPx else keyCornerRadiusPx
             canvas.drawRoundRect(reusableRectF, cornerRadius, cornerRadius, fillPaint)
 
             val icon = resolveKeyIcon(kind)
@@ -1107,7 +1107,8 @@ class KeyboardView(context: Context) : View(context) {
 
     private fun showPreviewForKey(keyIndex: Int) {
         val spec = activeSpec
-        if (!geometry.isUsable ||
+        if (state.page != KeyboardPage.ALPHABET ||
+            !geometry.isUsable ||
             panelKeyIndex >= 0 ||
             keyIndex !in 0 until spec.keyCount ||
             spec.noPreview(keyIndex)
