@@ -71,15 +71,6 @@ internal class FittedLabelResult {
     var fitsBounds: Boolean = false
 }
 
-/** Single fitted label placement relative to the host view's coordinates. */
-data class FittedSingleLabel(
-    val text: String,
-    val textSize: Float,
-    val x: Float,
-    val baselineY: Float,
-    val fitsBounds: Boolean,
-)
-
 /** Precomputed per-key draw parameters computed only on layout/config/size changes. */
 class FittedLabels private constructor(
     val keyCount: Int,
@@ -300,40 +291,6 @@ class FittedLabels private constructor(
                 hintSizes = hintSizes,
                 hintX = hintX,
                 hintBaselineY = hintBaselineY,
-            )
-        }
-
-        /** Fits a single label (used for both key labels and secondary panel cells). */
-        fun fitSingleLabel(
-            text: String,
-            nominalSize: Float,
-            rectLeft: Int,
-            rectTop: Int,
-            rectRight: Int,
-            rectBottom: Int,
-            rightAligned: Boolean,
-            measurer: TextMetricsMeasurer,
-            scratch: MeasuredLabel = MeasuredLabel(),
-        ): FittedSingleLabel {
-            val out = FittedLabelResult()
-            fitSingleLabelInto(
-                text = text,
-                nominalSize = nominalSize,
-                rectLeft = rectLeft,
-                rectTop = rectTop,
-                rectRight = rectRight,
-                rectBottom = rectBottom,
-                rightAligned = rightAligned,
-                measurer = measurer,
-                scratch = scratch,
-                out = out,
-            )
-            return FittedSingleLabel(
-                text = out.text,
-                textSize = out.textSize,
-                x = out.x,
-                baselineY = out.baselineY,
-                fitsBounds = out.fitsBounds,
             )
         }
 

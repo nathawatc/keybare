@@ -75,7 +75,8 @@ class LabelFitterTest {
             (0 until Layouts.EN_BASE.keyCount).first { Layouts.EN_BASE.kind(it) == LayoutSpec.KEY_ENTER }
 
         // Force extreme narrow rect via direct single-label fit check.
-        val wideSearch = FittedLabels.fitSingleLabel(
+        val wideSearch = FittedLabelResult()
+        FittedLabels.fitSingleLabelInto(
             text = "Search",
             nominalSize = 40f,
             rectLeft = 0,
@@ -84,6 +85,8 @@ class LabelFitterTest {
             rectBottom = 10,
             rightAligned = false,
             measurer = fakeMeasurer,
+            scratch = MeasuredLabel(),
+            out = wideSearch,
         )
         assertTrue(wideSearch.textSize >= 1f)
 
