@@ -1643,6 +1643,28 @@ class EditorAndImeInstrumentedTest {
                     service.onCommitText("/", LayoutSpec.KEY_TEXT)
                     assertThat(host.singleLineEdit.text.toString(), equalTo("/"))
 
+                    // Icon-backed Shift lock and Enter action changes reuse FittedLabels without re-measuring.
+                    service.onToggleLanguage() // back to EN_US
+                    service.onShiftTap() // OFF -> ONE_SHOT (EN_SHIFT_NUM)
+                    val oneShotLabels = view.currentFittedLabels
+                    service.onShiftTap() // ONE_SHOT -> LOCKED (same EN_SHIFT_NUM, icon-backed)
+                    assertThat(view.currentFittedLabels === oneShotLabels, equalTo(true))
+
+                    val nextInfo = EditorInfo().apply {
+                        inputType = android.text.InputType.TYPE_CLASS_TEXT
+                        imeOptions = EditorInfo.IME_ACTION_NEXT
+                    }
+                    service.onStartInput(nextInfo, restarting = false)
+                    service.onStartInputView(nextInfo, restarting = false)
+                    val nextLabels = view.currentFittedLabels
+                    val doneInfo = EditorInfo().apply {
+                        inputType = android.text.InputType.TYPE_CLASS_TEXT
+                        imeOptions = EditorInfo.IME_ACTION_DONE
+                    }
+                    service.onStartInput(doneInfo, restarting = false)
+                    service.onStartInputView(doneInfo, restarting = false)
+                    assertThat(view.currentFittedLabels === nextLabels, equalTo(true))
+
                     service.onFinishInputView(true)
                     service.onFinishInput()
                     service.onDestroy()

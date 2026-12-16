@@ -1031,11 +1031,15 @@ class KeyboardView(context: Context) : View(context) {
         val isShiftLocked =
             state.page == KeyboardPage.ALPHABET && state.shiftState == ShiftState.LOCKED
         val contextualPunctuation = state.fieldSpec.contextualPunctuation
+        val enterFallbackChanged =
+            enterAction != lastFittedEnterAction && resolveKeyIcon(LayoutSpec.KEY_ENTER) == null
+        val shiftFallbackChanged =
+            isShiftLocked != lastFittedShiftLocked && resolveKeyIcon(LayoutSpec.KEY_SHIFT) == null
         if (spec !== lastFittedSpec ||
             geometry !== lastFittedGeometry ||
             config.fontScalePercent != lastFittedFontScale ||
-            enterAction != lastFittedEnterAction ||
-            isShiftLocked != lastFittedShiftLocked ||
+            enterFallbackChanged ||
+            shiftFallbackChanged ||
             contextualPunctuation != lastFittedContextualPunctuation
         ) {
             fittedLabels = FittedLabels.compute(
