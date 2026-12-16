@@ -96,6 +96,11 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
     - **Force ASCII (`IME_FLAG_FORCE_ASCII`)**: Resolve alphabet to English and shifted symbols to
       `SYM_SHIFT_ASCII`, preserving complete printable ASCII (`0x20`–`0x7E`) reachability while
       preventing any non-ASCII output.
+- **Contextual punctuation**: Flag only the bottom-row comma slot in alphabet layouts
+  (`FLAG_CONTEXTUAL_PUNCTUATION`, zero layout duplication) and classify `EditorInfo.inputType` via
+  `TYPE_MASK_CLASS` (`TYPE_CLASS_TEXT`) + `TYPE_MASK_VARIATION`: URI → `/`, Email / Web Email → `@`,
+  all others → `,`. Propagate to fitted labels, committed output, key-press preview, and
+  accessibility descriptions while keeping non-alphabet layouts and Thai Shift's row-1 `,` fixed.
 - **Thai combining marks**: Keep committed `primaryOutput`/`secondaryOutput` as bare single
   combining code points; render standalone marks with a display-only leading space (`" " + mark`)
   centered horizontally on rendered ink bounds in `LabelFitter` so combining marks stay legible
@@ -111,9 +116,12 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
 - **Single Canvas & Rounded styling (`allocation-free` `onDraw()`)**: Reuse `Paint`, `Rect`/`RectF`,
   `MeasuredLabel`, and cached 24dp pure-white `VectorDrawable`s tinted with cached
   `BlendModeColorFilter`s. Normal/space keys use `6dp` corners; functional and action (`KEY_ENTER`)
-  keys use `25dp` corners. Enter uses dynamic accent fill (`keyActionFill`) + accent content
-  (`keyActionContent`); active/locked Alphabet Shift keeps `keyFunctionalFill` with an accent icon
-  (`keyShiftActiveContent`), while Symbols-page Shift retains text.
+  keys use `25dp` pill corners in `ALPHABET` layouts and `6dp` corners in non-alphabet
+  (`SYMBOLS`/`NUMERIC`) layouts to preserve a uniform grid while retaining functional/action fill
+  colors. Enter uses dynamic accent fill (`keyActionFill`) + accent content (`keyActionContent`);
+  active/locked Alphabet Shift keeps `keyFunctionalFill` with an accent icon
+  (`keyShiftActiveContent`), while Symbols-page Shift retains text. Reuse `FittedLabels` across
+  `enterAction` and `isShiftLocked` changes whenever the corresponding icon drawable is loaded.
 - **Dynamic system colors**: `KeyboardTheme` maps all 20 roles directly to native
   `android.R.color.system_*` tokens (API 31/34+) with zero hardcoded palettes. Refresh `palette` and
   icon filters outside `onDraw()` in init, `bindState`, and `onConfigurationChanged`.
@@ -122,10 +130,12 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
   the interactive `panelRect`):
     - **Secondary panel**: `14dp` rounded surface container with `1dp` border and concentric `10dp`
       accent selection highlight; long press pre-selects item `0` directly above the anchor key.
-    - **Key-press preview**: Transient `10dp` rounded stem-and-bubble above preview-eligible keys
-      (`!noPreview`, mutually exclusive with the secondary panel), strictly synchronized with active
-      touch state (showing on press, updating on active-key change, and dismissing immediately on
-      release, panel open, cancel, or lifecycle reset).
+      Preserved on all layouts with secondaries (including numeric layouts).
+    - **Key-press preview**: Transient `10dp` rounded stem-and-bubble (width capped at `1:1.5` of
+      height) enabled only in `ALPHABET` layouts for preview-eligible keys (`!noPreview`, mutually
+      exclusive with the secondary panel) and disabled in all non-alphabet layouts, strictly
+      synchronized with active touch state (showing on press, updating on active-key change, and
+      dismissing immediately on release, panel open, cancel, or lifecycle reset).
 - **Two-finger rollover**: `ACTION_POINTER_DOWN` commits a `PRESSED` key in press order before
   tracking the new pointer and cancels open panels, space drags, or delete swipes without
   committing.
@@ -139,8 +149,8 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
 - **Required checks after code or resource edits (all must pass with 0 failures and 0 skipped
   tests)**:
     1. `./gradlew testDebugUnitTest assembleDebug assembleRelease lintDebug` -> all JVM unit suites
-       pass; `app/build/reports/lint-results-debug.sarif` reports 0 errors/warnings (only the
-       expected `None` `DataExtractionRules` note for `allowBackup="false"`).
+       pass; `app/build/reports/lint-results-debug.sarif` reports 0 errors/warnings (informational
+       `None`-level notes only).
 
     2. Dump release permissions -> zero `uses-permission`:
 
@@ -151,7 +161,8 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
 
     3. `./gradlew connectedDebugAndroidTest` on an API 34+ emulator/device
        (`AccessibilityInstrumentedTest`, `BenchmarkInstrumentedTest`,
-       `EditorAndImeInstrumentedTest`, `RenderedBoundsInstrumentedTest`). To inspect Light/Dark
+       `EditorAndImeInstrumentedTest`, `KeyboardPopupAndPreviewInstrumentedTest`,
+       `KeyboardViewInstrumentedTest`, `RenderedBoundsInstrumentedTest`). To inspect Light/Dark
        rendered PNGs, install debug/test APKs and run:
 
        ```bash
