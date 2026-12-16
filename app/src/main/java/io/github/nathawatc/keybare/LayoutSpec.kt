@@ -82,6 +82,9 @@ class LayoutSpec internal constructor(
 
     fun noPreview(index: Int): Boolean = (flags[index].toInt() and FLAG_NO_PREVIEW.toInt()) != 0
 
+    fun isContextualPunctuation(index: Int): Boolean =
+        (flags[index].toInt() and FLAG_CONTEXTUAL_PUNCTUATION.toInt()) != 0
+
     fun secondaryCount(index: Int): Int = secondaryOutputs[index]?.size ?: 0
 
     fun secondaryOutput(index: Int, secondaryIndex: Int): String =
@@ -109,5 +112,6 @@ class LayoutSpec internal constructor(
         const val FLAG_HAS_SECONDARIES: Byte = 2
         const val FLAG_NO_PREVIEW: Byte = 4
         const val FLAG_FUNCTIONAL: Byte = 8
+        const val FLAG_CONTEXTUAL_PUNCTUATION: Byte = 16
     }
 }

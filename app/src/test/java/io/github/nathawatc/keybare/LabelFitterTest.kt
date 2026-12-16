@@ -124,4 +124,49 @@ class LabelFitterTest {
             assertThat(qHint, nullValue())
         }
     }
+
+    @Test
+    fun contextualPunctuationUpdatesAlphabetLabelWithoutAffectingSymbolsOrThaiGridComma() {
+        val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
+        val config = Config()
+        val h = computeDesiredKeyboardHeightPx(ref, config, 2400)
+
+        for (punct in listOf(",", "/", "@")) {
+            for (spec in listOf(Layouts.EN_BASE, Layouts.TH_BASE, Layouts.TH_SHIFT)) {
+                val geom = LayoutGeometry.compute(spec, config, ref, 1080, h)
+                val fitted = FittedLabels.compute(
+                    spec = spec,
+                    geometry = geom,
+                    config = config,
+                    enterAction = EnterAction.NEWLINE,
+                    isShiftLocked = false,
+                    measurer = fakeMeasurer,
+                    contextualPunctuation = punct,
+                )
+                val ctxIdx = (0 until spec.keyCount).single { spec.isContextualPunctuation(it) }
+                assertThat(fitted.primaryLabels[ctxIdx], equalTo(punct))
+                if (spec === Layouts.TH_SHIFT) {
+                    val gridCommaIdx = (0 until spec.keyCount).single {
+                        !spec.isContextualPunctuation(it) && spec.primaryOutput(it) == ","
+                    }
+                    assertThat(fitted.primaryLabels[gridCommaIdx], equalTo(","))
+                }
+            }
+
+            // Symbols layout comma is never rewritten by contextualPunctuation.
+            val symGeom = LayoutGeometry.compute(Layouts.SYM_BASE, config, ref, 1080, h)
+            val symFitted = FittedLabels.compute(
+                spec = Layouts.SYM_BASE,
+                geometry = symGeom,
+                config = config,
+                enterAction = EnterAction.NEWLINE,
+                isShiftLocked = false,
+                measurer = fakeMeasurer,
+                contextualPunctuation = punct,
+            )
+            val symCommaIdx =
+                (0 until Layouts.SYM_BASE.keyCount).single { Layouts.SYM_BASE.primaryOutput(it) == "," }
+            assertThat(symFitted.primaryLabels[symCommaIdx], equalTo(","))
+        }
+    }
 }

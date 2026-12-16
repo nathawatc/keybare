@@ -65,6 +65,7 @@ class KeyboardView(context: Context) : View(context) {
     private var lastFittedFontScale: Int = -1
     private var lastFittedEnterAction: EnterAction? = null
     private var lastFittedShiftLocked: Boolean = false
+    private var lastFittedContextualPunctuation: String? = null
     private var palette: KeyboardPalette = KeyboardTheme.resolvePalette(context)
     private var functionalIconFilter =
         BlendModeColorFilter(palette.keyFunctionalContent, BlendMode.SRC_IN)
@@ -236,6 +237,7 @@ class KeyboardView(context: Context) : View(context) {
     internal val currentLayoutEpoch: Int get() = state.layoutEpoch
     internal val currentGeneration: Int get() = activeGeneration
     internal val currentEnterAction: EnterAction get() = state.fieldSpec.enterAction
+    internal val currentContextualPunctuation: String get() = state.fieldSpec.contextualPunctuation
     internal val currentShiftState: ShiftState get() = state.shiftState
     internal val currentPage: KeyboardPage get() = state.page
     internal val currentEffectiveSubtype: SubtypeId get() = state.effectiveAlphabetSubtype
@@ -245,6 +247,7 @@ class KeyboardView(context: Context) : View(context) {
     internal val openPanelItemCount: Int get() = panelItemCount
     internal val openPanelSelectedIndex: Int get() = touchMachine.selectedSecondaryIndex
     internal val activePreviewKeyIndex: Int get() = previewKeyIndex
+    internal val activePreviewLabel: String get() = previewLabel
 
     /** Updates keyboard state, configuration, display metrics, and editor generation cleanly. */
     fun bindState(
@@ -896,7 +899,11 @@ class KeyboardView(context: Context) : View(context) {
         val listener = actionListener ?: return
         when (spec.kind(keyIndex)) {
             LayoutSpec.KEY_TEXT, LayoutSpec.KEY_SPACE -> {
-                val out = spec.primaryOutput(keyIndex) ?: return
+                val out = if (spec.isContextualPunctuation(keyIndex)) {
+                    state.fieldSpec.contextualPunctuation
+                } else {
+                    spec.primaryOutput(keyIndex) ?: return
+                }
                 listener.onCommitText(out, spec.kind(keyIndex))
             }
 
@@ -1023,11 +1030,13 @@ class KeyboardView(context: Context) : View(context) {
         val enterAction = state.fieldSpec.enterAction
         val isShiftLocked =
             state.page == KeyboardPage.ALPHABET && state.shiftState == ShiftState.LOCKED
+        val contextualPunctuation = state.fieldSpec.contextualPunctuation
         if (spec !== lastFittedSpec ||
             geometry !== lastFittedGeometry ||
             config.fontScalePercent != lastFittedFontScale ||
             enterAction != lastFittedEnterAction ||
-            isShiftLocked != lastFittedShiftLocked
+            isShiftLocked != lastFittedShiftLocked ||
+            contextualPunctuation != lastFittedContextualPunctuation
         ) {
             fittedLabels = FittedLabels.compute(
                 spec = spec,
@@ -1036,12 +1045,14 @@ class KeyboardView(context: Context) : View(context) {
                 enterAction = enterAction,
                 isShiftLocked = isShiftLocked,
                 measurer = measurer,
+                contextualPunctuation = contextualPunctuation,
             )
             lastFittedSpec = spec
             lastFittedGeometry = geometry
             lastFittedFontScale = config.fontScalePercent
             lastFittedEnterAction = enterAction
             lastFittedShiftLocked = isShiftLocked
+            lastFittedContextualPunctuation = contextualPunctuation
         }
     }
 
@@ -1104,7 +1115,11 @@ class KeyboardView(context: Context) : View(context) {
             clearPreviewState()
             return
         }
-        val label = spec.displayLabel(keyIndex)
+        val label = if (spec.isContextualPunctuation(keyIndex)) {
+            state.fieldSpec.contextualPunctuation
+        } else {
+            spec.displayLabel(keyIndex)
+        }
         if (label.isNullOrEmpty()) {
             clearPreviewState()
             return

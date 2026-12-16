@@ -566,6 +566,61 @@ class LayoutsTest {
         }
     }
 
+    @Test
+    fun contextualPunctuationFlagTargetsOnlyBottomRowInAlphabetLayouts() {
+        val alphabetLayouts = setOf(
+            Layouts.EN_BASE,
+            Layouts.EN_SHIFT,
+            Layouts.EN_BASE_NUM,
+            Layouts.EN_SHIFT_NUM,
+            Layouts.EN_BASE_PLAIN,
+            Layouts.EN_SHIFT_PLAIN,
+            Layouts.EN_BASE_NUM_PLAIN,
+            Layouts.EN_SHIFT_NUM_PLAIN,
+            Layouts.TH_BASE,
+            Layouts.TH_SHIFT,
+            Layouts.TH_BASE_NUM,
+            Layouts.TH_SHIFT_NUM,
+        )
+        val nonAlphabetLayouts = listOf(
+            Layouts.SYM_BASE,
+            Layouts.SYM_SHIFT,
+            Layouts.SYM_SHIFT_ASCII,
+            Layouts.NUM_PLAIN,
+            Layouts.NUM_DECIMAL,
+            Layouts.NUM_SIGNED,
+            Layouts.NUM_DECIMAL_SIGNED,
+            Layouts.NUM_PHONE,
+            Layouts.NUM_PHONE_SYMBOLS,
+            Layouts.NUM_DATE,
+            Layouts.NUM_TIME,
+            Layouts.NUM_DATETIME,
+        )
+
+        for (spec in alphabetLayouts) {
+            val contextualKeys = (0 until spec.keyCount).filter { spec.isContextualPunctuation(it) }
+            assertThat(
+                "Expected exactly 1 contextual punctuation key in ${spec.id}",
+                contextualKeys.size,
+                equalTo(1),
+            )
+            val idx = contextualKeys.single()
+            assertThat(spec.kind(idx), equalTo(LayoutSpec.KEY_TEXT))
+            assertThat(spec.primaryOutput(idx), equalTo(","))
+            assertThat(spec.row(idx), equalTo(spec.rowCount - 1))
+            assertThat(spec.kind(idx + 1), equalTo(LayoutSpec.KEY_SPACE))
+        }
+
+        for (spec in nonAlphabetLayouts) {
+            val contextualKeys = (0 until spec.keyCount).filter { spec.isContextualPunctuation(it) }
+            assertThat(
+                "Expected 0 contextual punctuation keys in non-alphabet ${spec.id}",
+                contextualKeys.size,
+                equalTo(0),
+            )
+        }
+    }
+
     private fun rowOutputs(spec: LayoutSpec, row: Int): List<String?> =
         (0 until spec.keyCount)
             .filter { spec.row(it) == row }

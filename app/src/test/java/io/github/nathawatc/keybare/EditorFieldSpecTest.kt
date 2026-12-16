@@ -191,4 +191,57 @@ class EditorFieldSpecTest {
             assertThat(spec.enterAction, equalTo(expected))
         }
     }
+
+    @Test
+    fun contextualPunctuationClassifiesUriEmailAndFallbackUsingClassAndVariationMasks() {
+        val uriTypes = listOf(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or
+                    InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE,
+        )
+        for (inputType in uriTypes) {
+            val spec = EditorFieldSpec.fromRaw(inputType, EditorInfo.IME_ACTION_GO, 0, false)
+            assertThat(spec.contextualPunctuation, equalTo("/"))
+        }
+
+        val emailTypes = listOf(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or
+                    InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS or
+                    InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+        )
+        for (inputType in emailTypes) {
+            val spec = EditorFieldSpec.fromRaw(inputType, EditorInfo.IME_ACTION_NEXT, 0, false)
+            assertThat(spec.contextualPunctuation, equalTo("@"))
+        }
+
+        // Other text variations and non-text classes (including colliding variation bits) fall back to ",".
+        val fallbackTypes = listOf(
+            InputType.TYPE_NULL,
+            InputType.TYPE_CLASS_TEXT,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_NORMAL,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_SUBJECT,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PERSON_NAME,
+            // Variation bit 0x10 matches TYPE_TEXT_VARIATION_URI, but class is NUMBER.
+            InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD,
+            // Variation bit 0x20 matches TYPE_TEXT_VARIATION_EMAIL_ADDRESS, but class is DATETIME.
+            InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME,
+            InputType.TYPE_CLASS_PHONE or InputType.TYPE_TEXT_VARIATION_URI,
+            InputType.TYPE_TEXT_VARIATION_URI,
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+        )
+        for (inputType in fallbackTypes) {
+            val spec = EditorFieldSpec.fromRaw(inputType, EditorInfo.IME_ACTION_DONE, 0, false)
+            assertThat(
+                "Expected ',' for inputType=0x${inputType.toString(16)}",
+                spec.contextualPunctuation,
+                equalTo(","),
+            )
+        }
+    }
 }

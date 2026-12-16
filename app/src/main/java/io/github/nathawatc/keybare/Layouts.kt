@@ -1,5 +1,6 @@
 package io.github.nathawatc.keybare
 
+import io.github.nathawatc.keybare.LayoutSpec.Companion.FLAG_CONTEXTUAL_PUNCTUATION
 import io.github.nathawatc.keybare.LayoutSpec.Companion.FLAG_FUNCTIONAL
 import io.github.nathawatc.keybare.LayoutSpec.Companion.FLAG_HAS_SECONDARIES
 import io.github.nathawatc.keybare.LayoutSpec.Companion.FLAG_NONE
@@ -364,6 +365,7 @@ object Layouts {
             secondaries = arrayOf(";", ":"),
             width = 90,
             a11y = "Comma",
+            contextualPunctuation = true,
         )
         b.space(row = 3 + rowOffset, label = "English", width = 410)
         b.text(
@@ -647,7 +649,13 @@ object Layouts {
             width = 140,
             a11y = "Switch language"
         )
-        b.text(row = row, output = ",", width = 100, a11y = "Comma")
+        b.text(
+            row = row,
+            output = ",",
+            width = 100,
+            a11y = "Comma",
+            contextualPunctuation = true,
+        )
         b.space(row = row, label = "\u0E44\u0E17\u0E22", width = 500)
         b.text(
             row = row,
@@ -1040,10 +1048,14 @@ object Layouts {
             secondaryLabels: Array<String>? = null,
             width: Int,
             a11y: String,
+            contextualPunctuation: Boolean = false,
         ) {
             var keyFlags = FLAG_NONE.toInt()
             if (!secondaries.isNullOrEmpty()) {
                 keyFlags = keyFlags or FLAG_HAS_SECONDARIES.toInt()
+            }
+            if (contextualPunctuation) {
+                keyFlags = keyFlags or FLAG_CONTEXTUAL_PUNCTUATION.toInt()
             }
             add(
                 row = row,

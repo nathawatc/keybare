@@ -480,8 +480,14 @@ class KeyboardAccessibilityProvider(
                 "Switch language, $lang"
             }
 
-            LayoutSpec.KEY_TEXT -> describeTextOutput(spec.primaryOutput(keyIndex))
-                ?: spec.accessibilityDescription(keyIndex)
+            LayoutSpec.KEY_TEXT -> {
+                val output = if (spec.isContextualPunctuation(keyIndex)) {
+                    view.currentContextualPunctuation
+                } else {
+                    spec.primaryOutput(keyIndex)
+                }
+                describeTextOutput(output) ?: spec.accessibilityDescription(keyIndex)
+            }
 
             else -> spec.accessibilityDescription(keyIndex)
         }

@@ -1251,4 +1251,121 @@ class EditorAndImeInstrumentedTest {
             }
         }
     }
+
+    @Test
+    fun contextualPunctuationUpdatesLabelPreviewCommitAndAccessibilityAcrossLanguages() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val hostFixture = ImeTestHostFixture(activity)
+                val commits = ArrayList<String>()
+                val state = KeyboardState()
+                val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
+                val config = Config()
+
+                val view = KeyboardView(activity)
+                view.actionListener = object : KeyboardActionListener {
+                    override fun onCommitText(text: String, keyKind: Byte) {
+                        commits.add(text)
+                    }
+
+                    override fun onDelete(): Boolean = true
+                    override fun onEnter() = Unit
+                    override fun onShiftTap() = Unit
+                    override fun onToggleSymbols() = Unit
+                    override fun onToggleLanguage() = Unit
+                    override fun onTogglePhoneSymbols() = Unit
+                    override fun onSpaceCursorStep(direction: Int): Boolean = false
+                    override fun onSpaceCursorDragEnd() = Unit
+                    override fun onDeleteSwipeStep(direction: Int): Boolean = false
+                    override fun onDeleteSwipeEnd(commit: Boolean) = Unit
+                }
+
+                hostFixture.keyboardSlot.addView(view)
+                val h = computeDesiredKeyboardHeightPx(ref, config, 2400) +
+                        (120 * view.resources.displayMetrics.density).toInt()
+
+                val cases = listOf(
+                    (android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI) to "/",
+                    (android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS) to "@",
+                    (android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS) to "@",
+                    (android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_NORMAL) to ",",
+                )
+                val provider = view.accessibilityNodeProvider as KeyboardAccessibilityProvider
+                var gen = 1
+
+                for (subtype in listOf(SubtypeId.EN_US, SubtypeId.TH_TH)) {
+                    for ((inputType, expected) in cases) {
+                        val info = EditorInfo().apply { this.inputType = inputType }
+                        val fieldSpec = EditorFieldSpec.fromEditorInfo(info)
+                        state.onStartInput(fieldSpec, subtype)
+                        view.bindState(state, config, ref, generation = gen++)
+                        view.measure(
+                            MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY),
+                            MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST),
+                        )
+                        view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+
+                        val layout = view.currentLayoutSpec
+                        val ctxIdx =
+                            (0 until layout.keyCount).single { layout.isContextualPunctuation(it) }
+                        assertThat(
+                            view.currentFittedLabels.primaryLabels[ctxIdx],
+                            equalTo(expected)
+                        )
+
+                        val nodeId = KeyboardAccessibilityProvider.encodePrimaryId(
+                            view.currentLayoutEpoch,
+                            ctxIdx,
+                        )
+                        assertThat(
+                            provider.createAccessibilityNodeInfo(nodeId)!!.contentDescription.toString(),
+                            equalTo(expected),
+                        )
+
+                        val geom = view.currentGeometry
+                        val cx = (geom.visualLeft(ctxIdx) + geom.visualRight(ctxIdx)) * 0.5f
+                        val cy = (geom.visualTop(ctxIdx) + geom.visualBottom(ctxIdx)) * 0.5f
+                        val t = SystemClock.uptimeMillis()
+                        view.dispatchTouchEvent(
+                            MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, cx, cy, 0)
+                        )
+                        assertThat(view.isKeyPreviewShowing(), equalTo(true))
+                        assertThat(view.activePreviewLabel, equalTo(expected))
+                        view.dispatchTouchEvent(
+                            MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, cx, cy, 0)
+                        )
+                        assertThat(commits.removeAt(commits.lastIndex), equalTo(expected))
+                    }
+                }
+
+                // Symbols page comma remains "," even when editor is a URI field.
+                val uriSpec = EditorFieldSpec.fromRaw(
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                            android.text.InputType.TYPE_TEXT_VARIATION_URI,
+                    imeOptions = EditorInfo.IME_ACTION_GO,
+                    actionId = 0,
+                    hasActionLabel = false,
+                )
+                state.onStartInput(uriSpec, SubtypeId.EN_US)
+                state.onToggleSymbols()
+                view.bindState(state, config, ref, generation = gen)
+                val symLayout = view.currentLayoutSpec
+                val symCommaIdx =
+                    (0 until symLayout.keyCount).single { symLayout.primaryOutput(it) == "," }
+                assertThat(view.currentFittedLabels.primaryLabels[symCommaIdx], equalTo(","))
+                val symGeom = view.currentGeometry
+                val sx = (symGeom.visualLeft(symCommaIdx) + symGeom.visualRight(symCommaIdx)) * 0.5f
+                val sy = (symGeom.visualTop(symCommaIdx) + symGeom.visualBottom(symCommaIdx)) * 0.5f
+                val ts = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(ts, ts, MotionEvent.ACTION_DOWN, sx, sy, 0)
+                )
+                assertThat(view.activePreviewLabel, equalTo(","))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(ts, ts + 20, MotionEvent.ACTION_UP, sx, sy, 0)
+                )
+                assertThat(commits.removeAt(commits.lastIndex), equalTo(","))
+            }
+        }
+    }
 }

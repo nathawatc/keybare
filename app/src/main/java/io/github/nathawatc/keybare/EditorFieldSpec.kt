@@ -43,6 +43,7 @@ data class EditorFieldSpec(
     val isSensitive: Boolean,
     val isLegacyTypeNull: Boolean,
     val forceAscii: Boolean,
+    val contextualPunctuation: String = ",",
 ) {
     companion object {
         val DEFAULT = EditorFieldSpec(
@@ -53,6 +54,7 @@ data class EditorFieldSpec(
             isSensitive = false,
             isLegacyTypeNull = false,
             forceAscii = false,
+            contextualPunctuation = ",",
         )
 
         /** Classifies [info] without retaining or inspecting sensitive editor text. */
@@ -148,11 +150,23 @@ data class EditorFieldSpec(
                 }
 
                 else -> {
-                    val isSensitive = inputClass == InputType.TYPE_CLASS_TEXT && (
+                    val isTextClass = inputClass == InputType.TYPE_CLASS_TEXT
+                    val isSensitive = isTextClass && (
                             variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
                                     variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
                                     variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
                             )
+                    val contextualPunctuation = if (isTextClass) {
+                        when (variation) {
+                            InputType.TYPE_TEXT_VARIATION_URI -> "/"
+                            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+                            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> "@"
+
+                            else -> ","
+                        }
+                    } else {
+                        ","
+                    }
                     EditorFieldSpec(
                         layoutFamily = LayoutFamily.ALPHABET,
                         numericVariant = NumericVariant.PLAIN,
@@ -161,6 +175,7 @@ data class EditorFieldSpec(
                         isSensitive = isSensitive,
                         isLegacyTypeNull = false,
                         forceAscii = forceAsciiFlag,
+                        contextualPunctuation = contextualPunctuation,
                     )
                 }
             }

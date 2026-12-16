@@ -152,6 +152,7 @@ class FittedLabels private constructor(
             enterAction: EnterAction,
             isShiftLocked: Boolean,
             measurer: TextMetricsMeasurer,
+            contextualPunctuation: String = ",",
         ): FittedLabels {
             if (!geometry.isUsable) return EMPTY
 
@@ -193,7 +194,10 @@ class FittedLabels private constructor(
                         compactPrimary = rawPrimary
                     }
 
-                    else -> {
+                    else -> if (spec.isContextualPunctuation(i)) {
+                        rawPrimary = contextualPunctuation
+                        compactPrimary = contextualPunctuation
+                    } else {
                         rawPrimary = spec.displayLabel(i)
                         compactPrimary = spec.compactLabel(i)
                     }
