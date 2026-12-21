@@ -259,7 +259,10 @@ class KeyboardAccessibilityProvider(
         node.isAccessibilityFocused = (accessibilityFocusedId == virtualViewId)
         applyBounds(node, localRect)
 
-        node.contentDescription = describeTextOutput(spec.secondaryOutput(parentKey, secIndex))
+        node.contentDescription = when (spec.secondaryKind(parentKey, secIndex)) {
+            LayoutSpec.KEY_PASTE -> spec.secondaryLabel(parentKey, secIndex)
+            else -> describeTextOutput(spec.secondaryOutput(parentKey, secIndex))
+        }
         node.addAction(AccessibilityAction.ACTION_CLICK)
         node.addAction(AccessibilityAction.ACTION_DISMISS)
         addFocusAction(node, virtualViewId)

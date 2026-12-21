@@ -24,6 +24,7 @@ interface KeyboardActionListener {
     fun onShiftTap()
     fun onToggleSymbols()
     fun onToggleLanguage()
+    fun onPaste()
     fun onTogglePhoneSymbols()
     fun onSpaceCursorStep(direction: Int): Boolean
     fun onSpaceCursorDragEnd()
@@ -72,12 +73,16 @@ class KeyboardView(context: Context) : View(context) {
     private var actionIconFilter = BlendModeColorFilter(palette.keyActionContent, BlendMode.SRC_IN)
     private var shiftActiveIconFilter =
         BlendModeColorFilter(palette.keyShiftActiveContent, BlendMode.SRC_IN)
+    private var panelIconFilter = BlendModeColorFilter(palette.panelText, BlendMode.SRC_IN)
+    private var panelSelectedIconFilter =
+        BlendModeColorFilter(palette.panelSelectedText, BlendMode.SRC_IN)
 
     private var shiftIcon: Drawable? = null
     private var shiftActiveIcon: Drawable? = null
     private var shiftLockedIcon: Drawable? = null
     private var deleteIcon: Drawable? = null
     private var languageIcon: Drawable? = null
+    private var pasteIcon: Drawable? = null
     private var returnIcon: Drawable? = null
     private var searchIcon: Drawable? = null
     private var doneIcon: Drawable? = null
@@ -126,6 +131,7 @@ class KeyboardView(context: Context) : View(context) {
     private var panelContentTop: Int = 0
     private var panelContentBottom: Int = 0
     private var panelLabels: Array<String> = emptyArray()
+    private var panelKinds: ByteArray = ByteArray(0)
     private var panelSizes: FloatArray = FloatArray(0)
     private var panelX: FloatArray = FloatArray(0)
     private var panelBaselineY: FloatArray = FloatArray(0)
@@ -742,6 +748,8 @@ class KeyboardView(context: Context) : View(context) {
         canvas.drawRoundRect(panelRectF, panelCornerRadiusPx, panelCornerRadiusPx, borderPaint)
 
         val selected = touchMachine.selectedSecondaryIndex
+        val fontScale = config.fontScalePercent / 100f
+        val panelIconMax = geometry.rowHeightPx * 0.42f
         for (j in 0 until panelItemCount) {
             val secIdx = panelCellToSecondary[j]
             val cellLeft = panelContentLeft + j * panelCellWidth
@@ -761,13 +769,31 @@ class KeyboardView(context: Context) : View(context) {
                     fillPaint
                 )
             }
-            textPaint.textSize = panelSizes[j]
-            textPaint.color =
-                if (secIdx == selected) palette.panelSelectedText else palette.panelText
-            canvas.save()
-            canvas.clipRect(cellLeft, panelContentTop, cellRight, panelContentBottom)
-            canvas.drawText(panelLabels[j], panelX[j], panelBaselineY[j], textPaint)
-            canvas.restore()
+            val icon = resolveSecondaryIcon(panelKinds[j])
+            if (icon != null) {
+                val availW = cellRight - cellLeft
+                val availH = panelContentBottom - panelContentTop
+                val targetSize = minOf(
+                    availW,
+                    availH,
+                    (minOf(panelIconMax, availW * 0.60f) * fontScale).toInt(),
+                ).coerceAtLeast(1)
+                val cx = (cellLeft + cellRight) / 2
+                val cy = (panelContentTop + panelContentBottom) / 2
+                val half = targetSize / 2
+                icon.colorFilter =
+                    if (secIdx == selected) panelSelectedIconFilter else panelIconFilter
+                icon.setBounds(cx - half, cy - half, cx - half + targetSize, cy - half + targetSize)
+                icon.draw(canvas)
+            } else {
+                textPaint.textSize = panelSizes[j]
+                textPaint.color =
+                    if (secIdx == selected) palette.panelSelectedText else palette.panelText
+                canvas.save()
+                canvas.clipRect(cellLeft, panelContentTop, cellRight, panelContentBottom)
+                canvas.drawText(panelLabels[j], panelX[j], panelBaselineY[j], textPaint)
+                canvas.restore()
+            }
         }
     }
 
@@ -843,6 +869,7 @@ class KeyboardView(context: Context) : View(context) {
         panelSecondaryToCell = secToCell
 
         panelLabels = Array(count) { cell -> spec.secondaryLabel(keyIndex, cellToSec[cell]) }
+        panelKinds = ByteArray(count) { cell -> spec.secondaryKind(keyIndex, cellToSec[cell]) }
         panelSizes = FloatArray(count)
         panelX = FloatArray(count)
         panelBaselineY = FloatArray(count)
@@ -921,8 +948,13 @@ class KeyboardView(context: Context) : View(context) {
         val spec = activeSpec
         if (keyIndex !in 0 until spec.keyCount) return
         if (secondaryIndex !in 0 until spec.secondaryCount(keyIndex)) return
-        val out = spec.secondaryOutput(keyIndex, secondaryIndex)
-        actionListener?.onCommitText(out, LayoutSpec.KEY_TEXT)
+        when (spec.secondaryKind(keyIndex, secondaryIndex)) {
+            LayoutSpec.KEY_PASTE -> actionListener?.onPaste()
+            else -> {
+                val out = spec.secondaryOutput(keyIndex, secondaryIndex)
+                actionListener?.onCommitText(out, LayoutSpec.KEY_TEXT)
+            }
+        }
     }
 
     private fun computePopupHeadroomPx(desiredKeyboardHeight: Int): Int {
@@ -932,6 +964,9 @@ class KeyboardView(context: Context) : View(context) {
 
     private fun loadIcon(resId: Int): Drawable? =
         context.getDrawable(resId)?.mutate()
+
+    private fun resolveSecondaryIcon(kind: Byte): Drawable? =
+        if (kind == LayoutSpec.KEY_PASTE) pasteIcon else null
 
     private fun resolveKeyIcon(kind: Byte): Drawable? = when (kind) {
         LayoutSpec.KEY_SHIFT -> if (state.page == KeyboardPage.ALPHABET) {
@@ -961,8 +996,9 @@ class KeyboardView(context: Context) : View(context) {
 
     private fun ensureActiveIconsLoaded() {
         if (deleteIcon == null) deleteIcon = loadIcon(R.drawable.ic_key_delete)
-        if (state.page != KeyboardPage.NUMERIC && languageIcon == null) {
-            languageIcon = loadIcon(R.drawable.ic_key_language)
+        if (state.page != KeyboardPage.NUMERIC) {
+            if (languageIcon == null) languageIcon = loadIcon(R.drawable.ic_key_language)
+            if (pasteIcon == null) pasteIcon = loadIcon(R.drawable.ic_key_paste)
         }
         if (state.page == KeyboardPage.ALPHABET) {
             when (state.shiftState) {
@@ -1106,6 +1142,12 @@ class KeyboardView(context: Context) : View(context) {
         if (next.keyShiftActiveContent != palette.keyShiftActiveContent) {
             shiftActiveIconFilter =
                 BlendModeColorFilter(next.keyShiftActiveContent, BlendMode.SRC_IN)
+        }
+        if (next.panelText != palette.panelText) {
+            panelIconFilter = BlendModeColorFilter(next.panelText, BlendMode.SRC_IN)
+        }
+        if (next.panelSelectedText != palette.panelSelectedText) {
+            panelSelectedIconFilter = BlendModeColorFilter(next.panelSelectedText, BlendMode.SRC_IN)
         }
         palette = next
     }

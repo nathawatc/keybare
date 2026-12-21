@@ -461,4 +461,30 @@ class EditorAndImeInstrumentedTest {
             }
         }
     }
+
+    @Test
+    fun performPasteDelegatesContextMenuPasteToPlatformInputConnection() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val host = ImeTestHostFixture(activity)
+                val info = EditorInfo()
+                val realIc = host.singleLineEdit.onCreateInputConnection(info)
+                assertThat(realIc != null, equalTo(true))
+                val contextMenuIds = ArrayList<Int>()
+                val wrappedIc = object : InputConnectionWrapper(realIc!!, false) {
+                    override fun performContextMenuAction(id: Int): Boolean {
+                        contextMenuIds.add(id)
+                        return true
+                    }
+                }
+                val session = EditorSession()
+                val spec = EditorFieldSpec.fromEditorInfo(info)
+                session.onStartInput(spec)
+                session.onStartInputView(PlatformEditorConnection(wrappedIc), Locale.US, spec)
+
+                assertThat(session.performPaste(), equalTo(EditorOutcome.ACCEPTED))
+                assertThat(contextMenuIds, equalTo(listOf(android.R.id.paste)))
+            }
+        }
+    }
 }

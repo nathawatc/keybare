@@ -66,6 +66,10 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
   `performEditorAction(actionId)`; explicit action (`DONE`/`GO`/`SEARCH`/`SEND`/`NEXT`/
   `PREVIOUS`) -> `performEditorAction`; `NONE`/`UNSPECIFIED` -> `"\n"`; `TYPE_NULL` -> Enter
   key-event pair.
+- **Paste**: Long-pressing `KEY_LANGUAGE` exposes `KEY_PASTE` in the secondary panel (clipboard
+  icon, `"Paste"` accessibility label) and invokes
+  `InputConnection.performContextMenuAction(android.R.id.paste)` under the standard session and
+  generation guards, with zero direct clipboard access or permissions.
 - **Privacy**: Keep entered text, selection text, password flags, and surrounding snapshots out of
   logs, preferences, files, caches, and exception messages. Discard `operation-local` snapshots
   immediately after the call.
@@ -106,8 +110,10 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
   centered horizontally on rendered ink bounds in `LabelFitter` so combining marks stay legible
   without dotted-circle (`◌`) placeholders.
 - **Symmetry, hints & geometry**: Center primary key labels symmetrically inside padded visual
-  bounds regardless of top-right corner hints. Every key with `secondaryCount > 0` must expose
-  `hintLabel == secondaryLabel(0)`. Derive reference screen bounds non-circularly from
+  bounds regardless of top-right corner hints. Every key with text secondaries
+  (`secondaryCount > 0 && secondaryKind(0) == KEY_TEXT`) must expose
+  `hintLabel == secondaryLabel(0)`; action secondaries (`KEY_LANGUAGE` -> `KEY_PASTE`) omit corner
+  text hints. Derive reference screen bounds non-circularly from
   `WindowManager.maximumWindowMetrics` minus system bars and display cutouts; expand hit rects only
   into declared inter-key gaps.
 

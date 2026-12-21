@@ -10,6 +10,7 @@ import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_DELETE
 import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_ENTER
 import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_LANGUAGE
 import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_NUMERIC_TOGGLE
+import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_PASTE
 import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_SHIFT
 import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_SPACE
 import io.github.nathawatc.keybare.LayoutSpec.Companion.KEY_SYMBOLS
@@ -350,13 +351,11 @@ object Layouts {
             width = 150,
             a11y = "Symbols"
         )
-        b.functional(
+        b.language(
             row = 3 + rowOffset,
-            kind = KEY_LANGUAGE,
             label = "EN",
             compact = "EN",
             width = 110,
-            a11y = "Switch language"
         )
         b.text(
             row = 3 + rowOffset,
@@ -641,13 +640,11 @@ object Layouts {
             width = 180,
             a11y = "Symbols"
         )
-        b.functional(
+        b.language(
             row = row,
-            kind = KEY_LANGUAGE,
             label = "TH",
             compact = "TH",
             width = 140,
-            a11y = "Switch language"
         )
         b.text(
             row = row,
@@ -750,13 +747,11 @@ object Layouts {
             width = 150,
             a11y = "Alphabet"
         )
-        b.functional(
+        b.language(
             row = 3,
-            kind = KEY_LANGUAGE,
             label = "EN/TH",
             compact = "LANG",
             width = 110,
-            a11y = "Switch language"
         )
         b.text(row = 3, output = ",", width = 90, a11y = "Comma")
         b.space(row = 3, width = 410)
@@ -1032,6 +1027,7 @@ object Layouts {
         private var hintLabels = arrayOfNulls<String>(INITIAL_CAPACITY)
         private var secondaryOutputs = arrayOfNulls<Array<String>>(INITIAL_CAPACITY)
         private var secondaryLabels = arrayOfNulls<Array<String>>(INITIAL_CAPACITY)
+        private var secondaryKinds = arrayOfNulls<ByteArray>(INITIAL_CAPACITY)
         private var kinds = ByteArray(INITIAL_CAPACITY)
         private var rows = ByteArray(INITIAL_CAPACITY)
         private var widths = ShortArray(INITIAL_CAPACITY)
@@ -1105,6 +1101,23 @@ object Layouts {
             )
         }
 
+        fun language(row: Int, label: String, compact: String?, width: Int) {
+            add(
+                row = row,
+                kind = KEY_LANGUAGE,
+                primaryOutput = null,
+                displayLabel = label,
+                compactLabel = compact,
+                hintLabel = null,
+                secondaries = arrayOf(""),
+                secondaryLbls = arrayOf("Paste"),
+                secondaryKnds = byteArrayOf(KEY_PASTE),
+                width = width,
+                flags = (FLAG_NO_PREVIEW.toInt() or FLAG_FUNCTIONAL.toInt() or FLAG_HAS_SECONDARIES.toInt()).toByte(),
+                a11y = "Switch language",
+            )
+        }
+
         fun delete(row: Int, width: Int) {
             add(
                 row = row,
@@ -1165,6 +1178,7 @@ object Layouts {
             width: Int,
             flags: Byte,
             a11y: String,
+            secondaryKnds: ByteArray? = null,
         ) {
             val idx = size
             if (idx == kinds.size) {
@@ -1175,6 +1189,7 @@ object Layouts {
                 hintLabels = hintLabels.copyOf(newCap)
                 secondaryOutputs = secondaryOutputs.copyOf(newCap)
                 secondaryLabels = secondaryLabels.copyOf(newCap)
+                secondaryKinds = secondaryKinds.copyOf(newCap)
                 kinds = kinds.copyOf(newCap)
                 rows = rows.copyOf(newCap)
                 widths = widths.copyOf(newCap)
@@ -1189,6 +1204,7 @@ object Layouts {
             hintLabels[idx] = hintLabel
             secondaryOutputs[idx] = secondaries
             secondaryLabels[idx] = secondaryLbls
+            secondaryKinds[idx] = secondaryKnds
             widths[idx] = width.toShort()
             this.flags[idx] = flags
             this.a11y[idx] = a11y
@@ -1207,6 +1223,7 @@ object Layouts {
                 hintLabels = hintLabels.copyOf(n),
                 secondaryOutputs = secondaryOutputs.copyOf(n),
                 secondaryLabels = secondaryLabels.copyOf(n),
+                secondaryKinds = secondaryKinds.copyOf(n),
                 kinds = kinds.copyOf(n),
                 rows = rows.copyOf(n),
                 widthUnits = widths.copyOf(n),

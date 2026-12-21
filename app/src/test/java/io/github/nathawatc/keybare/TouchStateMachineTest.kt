@@ -357,6 +357,67 @@ class TouchStateMachineTest {
         sm.onUp(0, isLastPointerUp = true, spec)
     }
 
+    @Test
+    fun languageKeyTapLongPressReleaseAndCancelBehavior() {
+        val cb = FakeTouchCallbacks()
+        val sm = TouchStateMachine(cb, moveHysteresisPx = 8f)
+        val langIdx = (0 until spec.keyCount).single { spec.kind(it) == LayoutSpec.KEY_LANGUAGE }
+        val lx = (geometry.visualLeft(langIdx) + geometry.visualRight(langIdx)) * 0.5f
+        val ly = (geometry.visualTop(langIdx) + geometry.visualBottom(langIdx)) * 0.5f
+
+        // 1. Normal tap commits primary language switch only.
+        sm.onDown(0, lx, ly, spec, geometry, generation = 1, layoutEpoch = 1)
+        assertThat(sm.mode, equalTo(TouchMode.PRESSED))
+        assertThat(cb.scheduledLongPress, notNullValue())
+        sm.onUp(0, isLastPointerUp = true, spec)
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(cb.primaryCommits, equalTo(listOf(langIdx)))
+        assertThat(cb.secondaryCommits.isEmpty(), equalTo(true))
+
+        // 2. Long-press opens secondary popup and release commits Paste secondary instead of primary.
+        cb.primaryCommits.clear()
+        cb.secondaryCommits.clear()
+        sm.onDown(0, lx, ly, spec, geometry, generation = 1, layoutEpoch = 1)
+        val token = cb.scheduledLongPress!!
+        sm.onLongPressTimeout(token)
+        assertThat(sm.mode, equalTo(TouchMode.LONG_PRESS_PANEL))
+        assertThat(sm.selectedSecondaryIndex, equalTo(0))
+        sm.onUp(0, isLastPointerUp = true, spec)
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(cb.primaryCommits.isEmpty(), equalTo(true))
+        assertThat(cb.secondaryCommits, equalTo(listOf(langIdx to 0)))
+
+        // 3. Cancellation while popup is open triggers neither primary nor secondary.
+        cb.primaryCommits.clear()
+        cb.secondaryCommits.clear()
+        sm.onDown(0, lx, ly, spec, geometry, generation = 1, layoutEpoch = 1)
+        sm.onLongPressTimeout(cb.scheduledLongPress!!)
+        assertThat(sm.mode, equalTo(TouchMode.LONG_PRESS_PANEL))
+        sm.onCancel()
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(cb.primaryCommits.isEmpty(), equalTo(true))
+        assertThat(cb.secondaryCommits.isEmpty(), equalTo(true))
+
+        // 4. Rollover while popup is open cancels without triggering either action.
+        sm.onDown(0, lx, ly, spec, geometry, generation = 1, layoutEpoch = 1)
+        sm.onLongPressTimeout(cb.scheduledLongPress!!)
+        assertThat(sm.prepareForRollover(spec), equalTo(false))
+        assertThat(sm.mode, equalTo(TouchMode.CANCELLED))
+        sm.onUp(0, isLastPointerUp = true, spec)
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(cb.primaryCommits.isEmpty(), equalTo(true))
+        assertThat(cb.secondaryCommits.isEmpty(), equalTo(true))
+
+        // 5. Sliding outside bounds before long-press triggers neither action.
+        sm.onDown(0, lx, ly, spec, geometry, generation = 1, layoutEpoch = 1)
+        sm.onMove(0, 0f, ly, spec, geometry)
+        assertThat(sm.mode, equalTo(TouchMode.CANCELLED))
+        sm.onUp(0, isLastPointerUp = true, spec)
+        assertThat(sm.mode, equalTo(TouchMode.IDLE))
+        assertThat(cb.primaryCommits.isEmpty(), equalTo(true))
+        assertThat(cb.secondaryCommits.isEmpty(), equalTo(true))
+    }
+
     private fun findKey(output: String): Int =
         (0 until spec.keyCount).first { spec.primaryOutput(it) == output }
 

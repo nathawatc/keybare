@@ -40,6 +40,7 @@ interface EditorConnection {
     fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingSnapshot?
     fun setSelection(start: Int, end: Int): Boolean
     fun performEditorAction(editorAction: Int): Boolean
+    fun performContextMenuAction(id: Int): Boolean
     fun sendDeleteKeyPair(): Boolean
     fun sendEnterKeyPair(): Boolean
     fun sendDpadKeyPair(direction: Int): Boolean
@@ -74,6 +75,9 @@ class PlatformEditorConnection(
 
     override fun performEditorAction(editorAction: Int): Boolean =
         ic.performEditorAction(editorAction)
+
+    override fun performContextMenuAction(id: Int): Boolean =
+        ic.performContextMenuAction(id)
 
     override fun sendDeleteKeyPair(): Boolean = sendKeyPair(KeyEvent.KEYCODE_DEL)
 
@@ -581,6 +585,12 @@ class EditorSession(
                 EnterAction.LEGACY_KEY_EVENT -> c.sendEnterKeyPair()
             }
         }
+    }
+
+    /** Triggers system Paste via [InputConnection.performContextMenuAction]. */
+    fun performPaste(expectedGeneration: Int = generation): EditorOutcome {
+        val conn = requireActiveConnection(expectedGeneration) ?: return EditorOutcome.INVALIDATED
+        return executeMutation(conn) { it.performContextMenuAction(android.R.id.paste) }
     }
 
     private inline fun executeMutation(

@@ -502,13 +502,55 @@ class LayoutsTest {
         for (spec in all24) {
             for (i in 0 until spec.keyCount) {
                 if (spec.secondaryCount(i) > 0) {
-                    assertThat(
-                        "Missing/mismatched hold hint on key $i (${spec.primaryOutput(i)}) in ${spec.id}",
-                        spec.hintLabel(i),
-                        equalTo(spec.secondaryLabel(i, 0)),
-                    )
+                    if (spec.secondaryKind(i, 0) == LayoutSpec.KEY_TEXT) {
+                        assertThat(
+                            "Missing/mismatched hold hint on key $i (${spec.primaryOutput(i)}) in ${spec.id}",
+                            spec.hintLabel(i),
+                            equalTo(spec.secondaryLabel(i, 0)),
+                        )
+                    } else {
+                        assertThat(
+                            "Action secondary key $i in ${spec.id} must not expose a text corner hint",
+                            spec.hintLabel(i),
+                            nullValue(),
+                        )
+                    }
                 }
             }
+        }
+    }
+
+    @Test
+    fun languageKeyExposesPasteSecondaryAcrossAllLayoutsWithLanguageKey() {
+        val layoutsWithLanguage = listOf(
+            Layouts.EN_BASE,
+            Layouts.EN_SHIFT,
+            Layouts.EN_BASE_NUM,
+            Layouts.EN_SHIFT_NUM,
+            Layouts.EN_BASE_PLAIN,
+            Layouts.EN_SHIFT_PLAIN,
+            Layouts.EN_BASE_NUM_PLAIN,
+            Layouts.EN_SHIFT_NUM_PLAIN,
+            Layouts.TH_BASE,
+            Layouts.TH_SHIFT,
+            Layouts.TH_BASE_NUM,
+            Layouts.TH_SHIFT_NUM,
+            Layouts.SYM_BASE,
+            Layouts.SYM_SHIFT,
+            Layouts.SYM_SHIFT_ASCII,
+        )
+        for (spec in layoutsWithLanguage) {
+            val langIdx =
+                (0 until spec.keyCount).single { spec.kind(it) == LayoutSpec.KEY_LANGUAGE }
+            assertThat(
+                "Language key in ${spec.id} must have secondaries",
+                spec.hasSecondaries(langIdx),
+                equalTo(true)
+            )
+            assertThat(spec.secondaryCount(langIdx), equalTo(1))
+            assertThat(spec.secondaryKind(langIdx, 0), equalTo(LayoutSpec.KEY_PASTE))
+            assertThat(spec.secondaryLabel(langIdx, 0), equalTo("Paste"))
+            assertThat(spec.hintLabel(langIdx), nullValue())
         }
     }
 
@@ -631,7 +673,9 @@ class LayoutsTest {
         for (i in 0 until spec.keyCount) {
             spec.primaryOutput(i)?.let { result.add(it) }
             for (j in 0 until spec.secondaryCount(i)) {
-                result.add(spec.secondaryOutput(i, j))
+                if (spec.secondaryKind(i, j) == LayoutSpec.KEY_TEXT) {
+                    result.add(spec.secondaryOutput(i, j))
+                }
             }
         }
         return result

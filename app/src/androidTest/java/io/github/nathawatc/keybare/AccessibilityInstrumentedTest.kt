@@ -44,6 +44,7 @@ class AccessibilityInstrumentedTest {
 
                     override fun onToggleSymbols() = Unit
                     override fun onToggleLanguage() = Unit
+                    override fun onPaste() = Unit
                     override fun onTogglePhoneSymbols() = Unit
                     override fun onSpaceCursorStep(direction: Int): Boolean = false
                     override fun onSpaceCursorDragEnd() = Unit

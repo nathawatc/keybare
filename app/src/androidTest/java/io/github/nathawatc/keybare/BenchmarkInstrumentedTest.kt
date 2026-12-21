@@ -54,6 +54,7 @@ class BenchmarkInstrumentedTest {
                     override fun onShiftTap() = Unit
                     override fun onToggleSymbols() = Unit
                     override fun onToggleLanguage() = Unit
+                    override fun onPaste() = Unit
                     override fun onTogglePhoneSymbols() = Unit
                     override fun onSpaceCursorStep(direction: Int): Boolean =
                         session.stepSpaceCursor(
@@ -325,6 +326,11 @@ class BenchmarkInstrumentedTest {
         }
 
         override fun performEditorAction(editorAction: Int): Boolean {
+            performActionCalls++
+            return true
+        }
+
+        override fun performContextMenuAction(id: Int): Boolean {
             performActionCalls++
             return true
         }

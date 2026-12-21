@@ -40,6 +40,7 @@ class KeyboardPopupAndPreviewInstrumentedTest {
                     override fun onShiftTap() = Unit
                     override fun onToggleSymbols() = Unit
                     override fun onToggleLanguage() = Unit
+                    override fun onPaste() = Unit
                     override fun onTogglePhoneSymbols() = Unit
                     override fun onSpaceCursorStep(direction: Int): Boolean = false
                     override fun onSpaceCursorDragEnd() = Unit
@@ -191,6 +192,7 @@ class KeyboardPopupAndPreviewInstrumentedTest {
                     override fun onShiftTap() = Unit
                     override fun onToggleSymbols() = Unit
                     override fun onToggleLanguage() = Unit
+                    override fun onPaste() = Unit
                     override fun onTogglePhoneSymbols() = Unit
                     override fun onSpaceCursorStep(direction: Int): Boolean = false
                     override fun onSpaceCursorDragEnd() = Unit
@@ -573,6 +575,7 @@ class KeyboardPopupAndPreviewInstrumentedTest {
                     override fun onShiftTap() = Unit
                     override fun onToggleSymbols() = Unit
                     override fun onToggleLanguage() = Unit
+                    override fun onPaste() = Unit
                     override fun onTogglePhoneSymbols() = Unit
                     override fun onSpaceCursorStep(direction: Int): Boolean = false
                     override fun onSpaceCursorDragEnd() = Unit
@@ -759,6 +762,182 @@ class KeyboardPopupAndPreviewInstrumentedTest {
                 )
                 assertThat(view.isSecondaryPanelShowing(), equalTo(false))
                 assertThat(commits.removeAt(commits.lastIndex), equalTo("+"))
+            }
+        }
+    }
+
+    @Test
+    fun languageKeyTapLongPressPasteReleaseAndCancel() {
+        var toggleLanguageCount = 0
+        var pasteCount = 0
+        lateinit var view: KeyboardView
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val host = ImeTestHostFixture(activity)
+                val state = KeyboardState().apply {
+                    onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+                }
+                val ref = ReferenceMetrics(1080, 2400, isLandscape = false)
+                val config = Config()
+
+                view = KeyboardView(activity)
+                view.actionListener = object : KeyboardActionListener {
+                    override fun onCommitText(text: String, keyKind: Byte) = Unit
+                    override fun onDelete(): Boolean = false
+                    override fun onEnter() = Unit
+                    override fun onShiftTap() = Unit
+                    override fun onToggleSymbols() = Unit
+                    override fun onToggleLanguage() {
+                        toggleLanguageCount++
+                    }
+
+                    override fun onPaste() {
+                        pasteCount++
+                    }
+
+                    override fun onTogglePhoneSymbols() = Unit
+                    override fun onSpaceCursorStep(direction: Int): Boolean = false
+                    override fun onSpaceCursorDragEnd() = Unit
+                    override fun onDeleteSwipeStep(direction: Int): Boolean = false
+                    override fun onDeleteSwipeEnd(commit: Boolean) = Unit
+                }
+
+                host.keyboardSlot.addView(view)
+                view.bindState(state, config, ref, generation = 1)
+                view.measure(
+                    MeasureSpec.makeMeasureSpec(1080, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(2400, MeasureSpec.AT_MOST),
+                )
+                view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+            }
+
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            var langIdx = -1
+            var lx = 0f
+            var ly = 0f
+            var langVisualTop = 0
+
+            // 1. Normal tap switches language without pasting.
+            scenario.onActivity {
+                val spec = view.currentLayoutSpec
+                val geom = view.currentGeometry
+                langIdx =
+                    (0 until spec.keyCount).single { spec.kind(it) == LayoutSpec.KEY_LANGUAGE }
+                langVisualTop = geom.visualTop(langIdx)
+                lx = (geom.visualLeft(langIdx) + geom.visualRight(langIdx)) * 0.5f
+                ly = (geom.visualTop(langIdx) + geom.visualBottom(langIdx)) * 0.5f
+                val t0 = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t0,
+                        t0,
+                        MotionEvent.ACTION_DOWN,
+                        lx,
+                        ly,
+                        0
+                    )
+                )
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t0,
+                        t0 + 40,
+                        MotionEvent.ACTION_UP,
+                        lx,
+                        ly,
+                        0
+                    )
+                )
+                assertThat(toggleLanguageCount, equalTo(1))
+                assertThat(pasteCount, equalTo(0))
+            }
+
+            // 2. Long-press shows secondary popup with Paste node and release invokes Paste only.
+            scenario.onActivity {
+                val t1 = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t1,
+                        t1,
+                        MotionEvent.ACTION_DOWN,
+                        lx,
+                        ly,
+                        0
+                    )
+                )
+            }
+            SystemClock.sleep(430L)
+            instrumentation.waitForIdleSync()
+
+            scenario.onActivity {
+                assertThat(view.isSecondaryPanelShowing(), equalTo(true))
+                assertThat(view.openPanelSelectedIndex, equalTo(0))
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
+                val panelRect = Rect()
+                assertThat(view.copySecondaryPanelRect(panelRect), equalTo(true))
+                assertTrue(
+                    "Expected Paste popup above language key ($panelRect vs top=$langVisualTop)",
+                    panelRect.bottom < langVisualTop,
+                )
+                // Verify accessibility exposes Paste on the open secondary popup node.
+                val provider = view.accessibilityNodeProvider
+                val pasteNodeId = KeyboardAccessibilityProvider.encodeSecondaryId(
+                    view.currentLayoutEpoch,
+                    langIdx,
+                    0,
+                )
+                val pasteNode = provider.createAccessibilityNodeInfo(pasteNodeId)
+                assertThat(pasteNode?.contentDescription?.toString(), equalTo("Paste"))
+
+                val tUp = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        tUp - 430L,
+                        tUp,
+                        MotionEvent.ACTION_UP,
+                        lx,
+                        ly,
+                        0
+                    )
+                )
+                assertThat(view.isSecondaryPanelShowing(), equalTo(false))
+                assertThat(toggleLanguageCount, equalTo(1))
+                assertThat(pasteCount, equalTo(1))
+            }
+
+            // 3. Long-press followed by ACTION_CANCEL triggers neither action.
+            scenario.onActivity {
+                val t2 = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        t2,
+                        t2,
+                        MotionEvent.ACTION_DOWN,
+                        lx,
+                        ly,
+                        0
+                    )
+                )
+            }
+            SystemClock.sleep(430L)
+            instrumentation.waitForIdleSync()
+
+            scenario.onActivity {
+                assertThat(view.isSecondaryPanelShowing(), equalTo(true))
+                val tCancel = SystemClock.uptimeMillis()
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(
+                        tCancel - 430L,
+                        tCancel,
+                        MotionEvent.ACTION_CANCEL,
+                        lx,
+                        ly,
+                        0
+                    )
+                )
+                assertThat(view.isSecondaryPanelShowing(), equalTo(false))
+                assertThat(toggleLanguageCount, equalTo(1))
+                assertThat(pasteCount, equalTo(1))
             }
         }
     }

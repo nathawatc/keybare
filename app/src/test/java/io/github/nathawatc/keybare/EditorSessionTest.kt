@@ -344,6 +344,38 @@ class EditorSessionTest {
         }
     }
 
+    @Test
+    fun performPasteInvokesSystemPasteContextMenuActionWithSessionGuards() {
+        val fake = FakeEditorConnection("hello", cursor = 5)
+        val session = EditorSession(RecordingJvmStepper())
+
+        session.onStartInput(EditorFieldSpec.DEFAULT)
+        session.onStartInputView(fake, Locale.US)
+        val gen = session.generation
+
+        assertThat(session.performPaste(gen), equalTo(EditorOutcome.ACCEPTED))
+        assertThat(fake.contextMenuActions, equalTo(listOf(android.R.id.paste)))
+        assertThat(fake.surroundingReadCount, equalTo(0))
+
+        // Stale generation is invalidated without touching connection.
+        assertThat(session.performPaste(gen - 1), equalTo(EditorOutcome.INVALIDATED))
+        assertThat(fake.contextMenuActions.size, equalTo(1))
+
+        // Rejected mutation returns REJECTED.
+        fake.rejectNextMutation = true
+        assertThat(session.performPaste(gen), equalTo(EditorOutcome.REJECTED))
+        assertThat(fake.contextMenuActions.size, equalTo(1))
+
+        // Runtime exception invalidates transport cleanly.
+        fake.throwOnNextCall = true
+        assertThat(session.performPaste(gen), equalTo(EditorOutcome.INVALIDATED))
+        assertThat(session.performPaste(gen), equalTo(EditorOutcome.INVALIDATED))
+
+        // After finish, operations are invalidated.
+        session.onFinishInput()
+        assertThat(session.performPaste(gen), equalTo(EditorOutcome.INVALIDATED))
+    }
+
     private class FakeEditorConnection(initialText: String, cursor: Int) : EditorConnection {
         val document = StringBuilder(initialText)
         var selStart = cursor
@@ -362,6 +394,7 @@ class EditorSessionTest {
         val dpadKeyPairs = ArrayList<Int>()
         val commits = ArrayList<Pair<String, Int>>()
         val editorActions = ArrayList<Int>()
+        val contextMenuActions = ArrayList<Int>()
 
         override fun commitText(text: String, newCursorPosition: Int): Boolean {
             checkThrow()
@@ -441,6 +474,16 @@ class EditorSessionTest {
                 return false
             }
             editorActions.add(editorAction)
+            return true
+        }
+
+        override fun performContextMenuAction(id: Int): Boolean {
+            checkThrow()
+            if (rejectNextMutation) {
+                rejectNextMutation = false
+                return false
+            }
+            contextMenuActions.add(id)
             return true
         }
 

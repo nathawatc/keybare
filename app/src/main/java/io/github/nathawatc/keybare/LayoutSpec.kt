@@ -13,6 +13,7 @@ class LayoutSpec internal constructor(
     private val hintLabels: Array<String?>,
     private val secondaryOutputs: Array<Array<String>?>,
     private val secondaryLabels: Array<Array<String>?>,
+    private val secondaryKinds: Array<ByteArray?> = arrayOfNulls(kinds.size),
     private val kinds: ByteArray,
     private val rows: ByteArray,
     private val widthUnits: ShortArray,
@@ -30,6 +31,7 @@ class LayoutSpec internal constructor(
         require(hintLabels.size == keyCount)
         require(secondaryOutputs.size == keyCount)
         require(secondaryLabels.size == keyCount)
+        require(secondaryKinds.size == keyCount)
         require(rows.size == keyCount)
         require(widthUnits.size == keyCount)
         require(flags.size == keyCount)
@@ -49,9 +51,11 @@ class LayoutSpec internal constructor(
             require(accessibilityDescriptions[i].isNotBlank()) { "Accessibility description blank at key $i" }
             val secOut = secondaryOutputs[i]
             val secLbl = secondaryLabels[i]
+            val secKinds = secondaryKinds[i]
             if (secOut != null) {
                 require(secOut.isNotEmpty())
                 require(secLbl == null || secLbl.size == secOut.size)
+                require(secKinds == null || secKinds.size == secOut.size)
             }
         }
         for (r in 0 until rowCount) {
@@ -95,6 +99,9 @@ class LayoutSpec internal constructor(
         return if (customLabels != null) customLabels[secondaryIndex] else secondaryOutputs[index]!![secondaryIndex]
     }
 
+    fun secondaryKind(index: Int, secondaryIndex: Int): Byte =
+        secondaryKinds[index]?.get(secondaryIndex) ?: KEY_TEXT
+
     fun accessibilityDescription(index: Int): String = accessibilityDescriptions[index]
 
     companion object {
@@ -106,6 +113,7 @@ class LayoutSpec internal constructor(
         const val KEY_LANGUAGE: Byte = 5
         const val KEY_SYMBOLS: Byte = 6
         const val KEY_NUMERIC_TOGGLE: Byte = 7
+        const val KEY_PASTE: Byte = 8
 
         const val FLAG_NONE: Byte = 0
         const val FLAG_REPEATABLE: Byte = 1

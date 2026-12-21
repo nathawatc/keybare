@@ -198,6 +198,10 @@ open class KeyboardImeService : InputMethodService(), KeyboardActionListener {
         keyboardView?.applyStateChange(keyboardState, editorSession.generation)
     }
 
+    override fun onPaste() {
+        editorSession.performPaste()
+    }
+
     override fun onTogglePhoneSymbols() {
         keyboardState.onTogglePhoneSymbols()
         keyboardView?.applyStateChange(keyboardState, editorSession.generation)

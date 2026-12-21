@@ -37,6 +37,7 @@ class KeyboardViewInstrumentedTest {
                     override fun onShiftTap() = Unit
                     override fun onToggleSymbols() = Unit
                     override fun onToggleLanguage() = Unit
+                    override fun onPaste() = Unit
                     override fun onTogglePhoneSymbols() = Unit
                     override fun onSpaceCursorStep(direction: Int): Boolean {
                         spaceSteps.add(direction)
@@ -306,6 +307,7 @@ class KeyboardViewInstrumentedTest {
                         }
                     }
 
+                    override fun onPaste() = Unit
                     override fun onTogglePhoneSymbols() = Unit
                     override fun onSpaceCursorStep(direction: Int): Boolean = false
                     override fun onSpaceCursorDragEnd() = Unit
@@ -434,6 +436,7 @@ class KeyboardViewInstrumentedTest {
                     override fun onShiftTap() = Unit
                     override fun onToggleSymbols() = Unit
                     override fun onToggleLanguage() = Unit
+                    override fun onPaste() = Unit
                     override fun onTogglePhoneSymbols() = Unit
                     override fun onSpaceCursorStep(direction: Int): Boolean = false
                     override fun onSpaceCursorDragEnd() = Unit
