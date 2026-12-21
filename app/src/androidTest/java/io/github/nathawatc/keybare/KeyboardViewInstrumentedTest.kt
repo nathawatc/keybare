@@ -521,10 +521,12 @@ class KeyboardViewInstrumentedTest {
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(ts, ts, MotionEvent.ACTION_DOWN, sx, sy, 0)
                 )
-                assertThat(view.isKeyPreviewShowing(), equalTo(false))
+                assertThat(view.isKeyPreviewShowing(), equalTo(true))
+                assertThat(view.activePreviewLabel, equalTo(","))
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(ts, ts + 20, MotionEvent.ACTION_UP, sx, sy, 0)
                 )
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
                 assertThat(commits.removeAt(commits.lastIndex), equalTo(","))
             }
         }

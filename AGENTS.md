@@ -116,8 +116,9 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
 - **Single Canvas & Rounded styling (`allocation-free` `onDraw()`)**: Reuse `Paint`, `Rect`/`RectF`,
   `MeasuredLabel`, and cached 24dp pure-white `VectorDrawable`s tinted with cached
   `BlendModeColorFilter`s. Normal/space keys use `6dp` corners; functional and action (`KEY_ENTER`)
-  keys use `25dp` pill corners in `ALPHABET` layouts and `6dp` corners in non-alphabet
-  (`SYMBOLS`/`NUMERIC`) layouts to preserve a uniform grid while retaining functional/action fill
+  keys use `25dp` pill corners in standard full-keyboard layouts (`LayoutFamily.ALPHABET`, covering
+  alphabet and symbols pages) and `6dp` corners in compact specialized `InputType` layouts
+  (`LayoutFamily.NUMERIC`) to preserve a uniform grid while retaining functional/action fill
   colors. Enter uses dynamic accent fill (`keyActionFill`) + accent content (`keyActionContent`);
   active/locked Alphabet Shift keeps `keyFunctionalFill` with an accent icon
   (`keyShiftActiveContent`), while Symbols-page Shift retains text. Reuse `FittedLabels` across
@@ -132,10 +133,12 @@ history, emoji UI, haptics, networking, NDK/JNI, and background worker threads.
       accent selection highlight; long press pre-selects item `0` directly above the anchor key.
       Preserved on all layouts with secondaries (including numeric layouts).
     - **Key-press preview**: Transient `10dp` rounded stem-and-bubble (width capped at `1:1.5` of
-      height) enabled only in `ALPHABET` layouts for preview-eligible keys (`!noPreview`, mutually
-      exclusive with the secondary panel) and disabled in all non-alphabet layouts, strictly
-      synchronized with active touch state (showing on press, updating on active-key change, and
-      dismissing immediately on release, panel open, cancel, or lifecycle reset).
+      height) enabled across standard full-keyboard layouts (`LayoutFamily.ALPHABET`, covering
+      alphabet and symbols pages) for preview-eligible keys (`!noPreview`, mutually exclusive with
+      the secondary panel) and disabled in compact specialized `InputType` layouts
+      (`LayoutFamily.NUMERIC`), strictly synchronized with active touch state (showing on press,
+      updating on active-key change, and dismissing immediately on release, panel open, cancel, or
+      lifecycle reset).
 - **Two-finger rollover**: `ACTION_POINTER_DOWN` commits a `PRESSED` key in press order before
   tracking the new pointer and cancels open panels, space drags, or delete swipes without
   committing.

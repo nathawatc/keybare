@@ -597,6 +597,7 @@ class KeyboardView(context: Context) : View(context) {
         val pressedKey = touchMachine.activeKeyIndex
         val shiftState = state.shiftState
         val isAlphabet = state.page == KeyboardPage.ALPHABET
+        val isStandardLayout = isStandardFullLayout()
         val isSymbolsShifted = state.page == KeyboardPage.SYMBOLS && state.symbolsShifted
         val fontScale = config.fontScalePercent / 100f
         val rowIconMax = geometry.rowHeightPx * 0.36f
@@ -639,7 +640,7 @@ class KeyboardView(context: Context) : View(context) {
                 geometry.visualBottom(i).toFloat(),
             )
             val cornerRadius =
-                if (isAlphabet && (isActionKey || isFunctionalKey)) functionalKeyCornerRadiusPx else keyCornerRadiusPx
+                if (isStandardLayout && (isActionKey || isFunctionalKey)) functionalKeyCornerRadiusPx else keyCornerRadiusPx
             canvas.drawRoundRect(reusableRectF, cornerRadius, cornerRadius, fillPaint)
 
             val icon = resolveKeyIcon(kind)
@@ -1109,9 +1110,12 @@ class KeyboardView(context: Context) : View(context) {
         palette = next
     }
 
+    private fun isStandardFullLayout(): Boolean =
+        state.fieldSpec.layoutFamily == LayoutFamily.ALPHABET
+
     private fun showPreviewForKey(keyIndex: Int) {
         val spec = activeSpec
-        if (state.page != KeyboardPage.ALPHABET ||
+        if (!isStandardFullLayout() ||
             !geometry.isUsable ||
             panelKeyIndex >= 0 ||
             keyIndex !in 0 until spec.keyCount ||

@@ -362,7 +362,7 @@ class RenderedBoundsInstrumentedTest {
     }
 
     @Test
-    fun specialKeyShapeIsPillInAlphabetAndUniformGridInNonAlphabetWithRetainedColors() {
+    fun specialKeyShapeIsPillInStandardFullLayoutsAndUniformGridInSpecializedLayoutsWithRetainedColors() {
         val baseContext = InstrumentationRegistry.getInstrumentation().targetContext
         val density = baseContext.resources.displayMetrics.density
         val cornerProbeDx = (7f * density).toInt().coerceAtLeast(2)
@@ -384,105 +384,100 @@ class RenderedBoundsInstrumentedTest {
             return renderBitmap(view)
         }
 
-        // 1. Alphabet (EN_BASE): special keys (Delete, Enter) are pill-shaped with functional/action fills.
-        val alphaState = KeyboardState().apply {
-            onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
-        }
-        val alphaBmp = renderFor(alphaState, gen = 1)
-        try {
-            val spec = view.currentLayoutSpec
-            val geom = view.currentGeometry
-            val deleteIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_DELETE }
-            val enterIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_ENTER }
-
-            assertThat(
-                "Alphabet Delete should have pill corner (background at 7dp,2dp)",
-                alphaBmp.getPixel(
-                    geom.visualLeft(deleteIdx) + cornerProbeDx,
-                    geom.visualTop(deleteIdx) + cornerProbeDy,
-                ),
-                equalTo(palette.background),
-            )
-            assertThat(
-                "Alphabet Enter should have pill corner (background at 7dp,2dp)",
-                alphaBmp.getPixel(
-                    geom.visualLeft(enterIdx) + cornerProbeDx,
-                    geom.visualTop(enterIdx) + cornerProbeDy,
-                ),
-                equalTo(palette.background),
-            )
-        } finally {
-            alphaBmp.recycle()
-        }
-
-        // 2. Symbols (SYM_BASE): special keys use regular 6dp corner radius while retaining functional/action colors.
-        val symState = KeyboardState().apply {
-            onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
-            onToggleSymbols()
-        }
-        val symBmp = renderFor(symState, gen = 2)
-        try {
-            val spec = view.currentLayoutSpec
-            val geom = view.currentGeometry
-            val deleteIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_DELETE }
-            val enterIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_ENTER }
-
-            assertThat(
-                "Symbols Delete should use regular 6dp corner with functional fill",
-                symBmp.getPixel(
-                    geom.visualLeft(deleteIdx) + cornerProbeDx,
-                    geom.visualTop(deleteIdx) + cornerProbeDy,
-                ),
-                equalTo(palette.keyFunctionalFill),
-            )
-            assertThat(
-                "Symbols Enter should use regular 6dp corner with action fill",
-                symBmp.getPixel(
-                    geom.visualLeft(enterIdx) + cornerProbeDx,
-                    geom.visualTop(enterIdx) + cornerProbeDy,
-                ),
-                equalTo(palette.keyActionFill),
-            )
-        } finally {
-            symBmp.recycle()
-        }
-
-        // 3. Numeric (NUM_PHONE): special keys use regular 6dp corner radius while retaining functional/action colors.
-        val phoneSpec = EditorFieldSpec.fromRaw(
-            inputType = android.text.InputType.TYPE_CLASS_PHONE,
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE,
-            actionId = 0,
-            hasActionLabel = false,
+        // 1. Alphabet (EN_BASE), Symbols (SYM_BASE), and Shifted Symbols (SYM_SHIFT):
+        // special keys (Delete, Enter) are pill-shaped while retaining functional/action fills.
+        val standardStates = listOf(
+            "Alphabet" to KeyboardState().apply {
+                onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+            },
+            "Symbols base" to KeyboardState().apply {
+                onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+                onToggleSymbols()
+            },
+            "Symbols shift" to KeyboardState().apply {
+                onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
+                onToggleSymbols()
+                onShiftTapped(100L)
+            },
         )
-        val numState = KeyboardState().apply {
-            onStartInput(phoneSpec, SubtypeId.EN_US)
-        }
-        val numBmp = renderFor(numState, gen = 3)
-        try {
-            val spec = view.currentLayoutSpec
-            val geom = view.currentGeometry
-            val toggleIdx =
-                (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_NUMERIC_TOGGLE }
-            val enterIdx = (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_ENTER }
+        var gen = 1
+        for ((label, state) in standardStates) {
+            val bmp = renderFor(state, gen = gen++)
+            try {
+                val spec = view.currentLayoutSpec
+                val geom = view.currentGeometry
+                val deleteIdx =
+                    (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_DELETE }
+                val enterIdx =
+                    (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_ENTER }
 
-            assertThat(
-                "Numeric toggle should use regular 6dp corner with functional fill",
-                numBmp.getPixel(
-                    geom.visualLeft(toggleIdx) + cornerProbeDx,
-                    geom.visualTop(toggleIdx) + cornerProbeDy,
-                ),
-                equalTo(palette.keyFunctionalFill),
+                assertThat(
+                    "$label Delete should have pill corner (background at 7dp,2dp)",
+                    bmp.getPixel(
+                        geom.visualLeft(deleteIdx) + cornerProbeDx,
+                        geom.visualTop(deleteIdx) + cornerProbeDy,
+                    ),
+                    equalTo(palette.background),
+                )
+                assertThat(
+                    "$label Enter should have pill corner (background at 7dp,2dp)",
+                    bmp.getPixel(
+                        geom.visualLeft(enterIdx) + cornerProbeDx,
+                        geom.visualTop(enterIdx) + cornerProbeDy,
+                    ),
+                    equalTo(palette.background),
+                )
+            } finally {
+                bmp.recycle()
+            }
+        }
+
+        // 2. Specialized InputType layouts (numeric, decimal, phone):
+        // special keys use regular 6dp corner radius while retaining functional/action colors.
+        val specializedInputs = listOf(
+            "Numeric plain" to (android.text.InputType.TYPE_CLASS_NUMBER to LayoutSpec.KEY_DELETE),
+            "Numeric decimal" to ((android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL) to LayoutSpec.KEY_DELETE),
+            "Numeric phone" to (android.text.InputType.TYPE_CLASS_PHONE to LayoutSpec.KEY_NUMERIC_TOGGLE),
+        )
+        for ((label, pair) in specializedInputs) {
+            val (inputType, functionalKind) = pair
+            val fieldSpec = EditorFieldSpec.fromRaw(
+                inputType = inputType,
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE,
+                actionId = 0,
+                hasActionLabel = false,
             )
-            assertThat(
-                "Numeric Enter should use regular 6dp corner with action fill",
-                numBmp.getPixel(
-                    geom.visualLeft(enterIdx) + cornerProbeDx,
-                    geom.visualTop(enterIdx) + cornerProbeDy,
-                ),
-                equalTo(palette.keyActionFill),
-            )
-        } finally {
-            numBmp.recycle()
+            val numState = KeyboardState().apply {
+                onStartInput(fieldSpec, SubtypeId.EN_US)
+            }
+            val numBmp = renderFor(numState, gen = gen++)
+            try {
+                val spec = view.currentLayoutSpec
+                val geom = view.currentGeometry
+                val functionalIdx =
+                    (0 until spec.keyCount).first { spec.kind(it) == functionalKind }
+                val enterIdx =
+                    (0 until spec.keyCount).first { spec.kind(it) == LayoutSpec.KEY_ENTER }
+
+                assertThat(
+                    "$label functional key should use regular 6dp corner with functional fill",
+                    numBmp.getPixel(
+                        geom.visualLeft(functionalIdx) + cornerProbeDx,
+                        geom.visualTop(functionalIdx) + cornerProbeDy,
+                    ),
+                    equalTo(palette.keyFunctionalFill),
+                )
+                assertThat(
+                    "$label Enter should use regular 6dp corner with action fill",
+                    numBmp.getPixel(
+                        geom.visualLeft(enterIdx) + cornerProbeDx,
+                        geom.visualTop(enterIdx) + cornerProbeDy,
+                    ),
+                    equalTo(palette.keyActionFill),
+                )
+            } finally {
+                numBmp.recycle()
+            }
         }
     }
 

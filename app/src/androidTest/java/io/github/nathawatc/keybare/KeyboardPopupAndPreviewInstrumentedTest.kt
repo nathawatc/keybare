@@ -551,7 +551,7 @@ class KeyboardPopupAndPreviewInstrumentedTest {
     }
 
     @Test
-    fun nonAlphabetLayoutsDisableKeyPreviewsWhilePreservingLongPressSecondaries() {
+    fun symbolPagesEnableKeyPreviewsWhileSpecializedLayoutsDisableThemAndPreserveSecondaries() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
             lateinit var view: KeyboardView
@@ -581,7 +581,7 @@ class KeyboardPopupAndPreviewInstrumentedTest {
                 }
                 hostFixture.keyboardSlot.addView(view)
                 val h = computeDesiredKeyboardHeightPx(ref, config, 2400) +
-                        (120 * view.resources.displayMetrics.density).toInt()
+                        (120 * activity.resources.displayMetrics.density).toInt()
 
                 fun bindAndLayout(gen: Int) {
                     view.bindState(state, config, ref, generation = gen)
@@ -592,10 +592,11 @@ class KeyboardPopupAndPreviewInstrumentedTest {
                     view.layout(0, 0, view.measuredWidth, view.measuredHeight)
                 }
 
-                // 1. Symbols base & shifted disable key-press previews while still committing.
+                // 1. Symbols base & shifted enable key-press previews on text keys and hide them on release/functional keys.
                 state.onStartInput(EditorFieldSpec.DEFAULT, SubtypeId.EN_US)
                 state.onToggleSymbols()
                 bindAndLayout(1)
+                val symBaseSpec = view.currentLayoutSpec
                 val symBaseGeom = view.currentGeometry
                 val s0x = (symBaseGeom.visualLeft(0) + symBaseGeom.visualRight(0)) * 0.5f
                 val s0y = (symBaseGeom.visualTop(0) + symBaseGeom.visualBottom(0)) * 0.5f
@@ -610,7 +611,9 @@ class KeyboardPopupAndPreviewInstrumentedTest {
                         0
                     )
                 )
-                assertThat(view.isKeyPreviewShowing(), equalTo(false))
+                assertThat(view.isKeyPreviewShowing(), equalTo(true))
+                assertThat(view.activePreviewKeyIndex, equalTo(0))
+                assertThat(view.activePreviewLabel, equalTo("1"))
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
                         t0,
@@ -621,7 +624,22 @@ class KeyboardPopupAndPreviewInstrumentedTest {
                         0
                     )
                 )
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
                 assertThat(commits.removeAt(commits.lastIndex), equalTo("1"))
+
+                val symDeleteIdx =
+                    (0 until symBaseSpec.keyCount).first { symBaseSpec.kind(it) == LayoutSpec.KEY_DELETE }
+                val sdx =
+                    (symBaseGeom.visualLeft(symDeleteIdx) + symBaseGeom.visualRight(symDeleteIdx)) * 0.5f
+                val sdy =
+                    (symBaseGeom.visualTop(symDeleteIdx) + symBaseGeom.visualBottom(symDeleteIdx)) * 0.5f
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(t0 + 25, t0 + 25, MotionEvent.ACTION_DOWN, sdx, sdy, 0)
+                )
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
+                view.dispatchTouchEvent(
+                    MotionEvent.obtain(t0 + 25, t0 + 28, MotionEvent.ACTION_UP, sdx, sdy, 0)
+                )
 
                 state.onShiftTapped(t0 + 30)
                 bindAndLayout(2)
@@ -639,7 +657,9 @@ class KeyboardPopupAndPreviewInstrumentedTest {
                         0
                     )
                 )
-                assertThat(view.isKeyPreviewShowing(), equalTo(false))
+                assertThat(view.isKeyPreviewShowing(), equalTo(true))
+                assertThat(view.activePreviewKeyIndex, equalTo(0))
+                assertThat(view.activePreviewLabel, equalTo("~"))
                 view.dispatchTouchEvent(
                     MotionEvent.obtain(
                         t1,
@@ -650,9 +670,42 @@ class KeyboardPopupAndPreviewInstrumentedTest {
                         0
                     )
                 )
+                assertThat(view.isKeyPreviewShowing(), equalTo(false))
                 assertThat(commits.removeAt(commits.lastIndex), equalTo("~"))
 
-                // 2. Numeric phone disables key-press previews, yet preserves long-press secondary '+' on '0'.
+                // 2. Specialized numeric & decimal layouts disable key-press previews while still committing.
+                val specializedCases = listOf(
+                    android.text.InputType.TYPE_CLASS_NUMBER to "1",
+                    (android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL) to ".",
+                )
+                var gen = 3
+                for ((inputType, expectedChar) in specializedCases) {
+                    val spec = EditorFieldSpec.fromRaw(
+                        inputType = inputType,
+                        imeOptions = EditorInfo.IME_ACTION_DONE,
+                        actionId = 0,
+                        hasActionLabel = false,
+                    )
+                    state.onStartInput(spec, SubtypeId.EN_US)
+                    bindAndLayout(gen++)
+                    val layout = view.currentLayoutSpec
+                    val idx =
+                        (0 until layout.keyCount).single { layout.primaryOutput(it) == expectedChar }
+                    val geom = view.currentGeometry
+                    val kx = (geom.visualLeft(idx) + geom.visualRight(idx)) * 0.5f
+                    val ky = (geom.visualTop(idx) + geom.visualBottom(idx)) * 0.5f
+                    val tn = SystemClock.uptimeMillis()
+                    view.dispatchTouchEvent(
+                        MotionEvent.obtain(tn, tn, MotionEvent.ACTION_DOWN, kx, ky, 0)
+                    )
+                    assertThat(view.isKeyPreviewShowing(), equalTo(false))
+                    view.dispatchTouchEvent(
+                        MotionEvent.obtain(tn, tn + 20, MotionEvent.ACTION_UP, kx, ky, 0)
+                    )
+                    assertThat(commits.removeAt(commits.lastIndex), equalTo(expectedChar))
+                }
+
+                // 3. Numeric phone disables key-press previews, yet preserves long-press secondary '+' on '0'.
                 val phoneSpec = EditorFieldSpec.fromRaw(
                     inputType = android.text.InputType.TYPE_CLASS_PHONE,
                     imeOptions = EditorInfo.IME_ACTION_DONE,
@@ -660,7 +713,7 @@ class KeyboardPopupAndPreviewInstrumentedTest {
                     hasActionLabel = false,
                 )
                 state.onStartInput(phoneSpec, SubtypeId.EN_US)
-                bindAndLayout(3)
+                bindAndLayout(gen)
                 val phoneLayout = view.currentLayoutSpec
                 val zeroIdx =
                     (0 until phoneLayout.keyCount).single { phoneLayout.primaryOutput(it) == "0" }
